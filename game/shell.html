@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#222821">
+<title>Multiverse — Amaltas Lane</title>
+<style>
+/* GAME_STYLES */
+</style>
+</head>
+<body>
+<main id="game" aria-label="Multiverse game">
+  <canvas id="view" aria-label="Playable neighbourhood. Walk with WASD, arrow keys, or by clicking the ground." tabindex="0"></canvas>
+  <div class="hud">
+    <button id="life" class="life" data-cmd="lives" title="Switch life (L)"><span class="crest">◇</span><span><strong>MULTIVERSE</strong><small id="life-name"></small></span></button>
+    <button id="clock" class="clock" data-cmd="time" title="Time and routines (T)"><strong id="clock-time"></strong><small id="clock-date"></small></button>
+  </div>
+  <div id="arrival"><div id="area-kicker">DELHI, INDIA · 2007</div><h1 id="area-name">Amaltas Lane</h1></div>
+  <div id="feedback" role="status"></div>
+  <div class="footer">
+    <div class="keys" aria-hidden="true"><kbd>W A S D</kbd> Walk <kbd>E</kbd> Interact</div>
+    <button id="prompt" data-cmd="interact" hidden><kbd>E</kbd><span></span></button>
+    <button id="pocket" class="pocket" data-cmd="pocket" title="Pocket and timelines (J)"><span aria-hidden="true">▤</span> Pocket<i id="signal" hidden></i></button>
+  </div>
+  <div class="touch" aria-label="Movement controls">
+    <button class="up" data-move="up" aria-label="Walk up">▲</button>
+    <button class="left" data-move="left" aria-label="Walk left">◀︎</button>
+    <button class="down" data-move="down" aria-label="Walk down">▼</button>
+    <button class="right" data-move="right" aria-label="Walk right">▶︎</button>
+  </div>
+</main>
+<dialog id="dialog"><div id="dialog-content"></div></dialog>
+<script>
+/* GAME_CODE */
+</script>
+</body>
+</html>

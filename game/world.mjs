@@ -35,6 +35,8 @@ export const actions = {
   depot:{title:'Check the duty rota', desc:'Talk to drivers and dispatch', icon:'train', time:90, spend:18, person:'iqbal', gain:1200, result:'You cover an open route and take in ₹1,200 after operating costs.', learn:'rota'},
   temp:{title:'Ask about weekend work', desc:'Check with the dispatcher', icon:'case', time:45, spend:9, person:'iqbal', result:'Iqbal takes your number in case the depot needs temporary help.', schedule:'shift', repeat:'Iqbal already has your number.'},
   observe:{title:'Walk the forecourt', desc:'See how the queues move', icon:'compass', time:25, spend:4, result:'You see unloading buses block one of the exits. Drivers say it happens most days.', learn:'depot'},
+  petition:{title:'File a resident’s petition',desc:'Ask the ward to review a public concern',icon:'civic',time:55,spend:12,person:'tara',result:'Tara registers your petition. The clerk will review it during the next petition window.',schedule:'petitionReply',repeat:'Your petition is already in the register.'},
+  followPetition:{title:'Speak at the petition window',desc:'Show the clerk what you observed',icon:'civic',time:45,spend:10,person:'tara',result:'The clerk adds your evidence to the ward’s inspection list.',miss:'The clerk keeps the petition open and asks for a specific location and date.',opportunity:'petitionReply'},
   records:{title:'Consult the ward register', desc:'Read a public filing', icon:'book', time:45, spend:6, person:'tara', result:'You find a record of outstanding street access and drainage complaints.', learn:'drains'},
   dinnerLead:{title:'Go home for dinner', desc:'Keep a family commitment', icon:'home', time:105, spend:-12, person:'family', cost:55, result:'Your family had hoped you would make it. You stay until the tea is finished.'},
   interviewAction:{title:'Attend the interview', desc:'Present your bookkeeping experience', icon:'case', time:75, spend:15, person:'neha', result:'The hiring manager offers you a trial shift with a higher hourly rate.', miss:'The hiring manager wants someone with more practice and keeps your details.', opportunity:'interview'},
@@ -55,6 +57,7 @@ const opening = {
   client:{title:'A trial delivery', summary:'Iqbal says the client has one shipment ready to assign.', action:'delivery', place:'market', delay:17},
   hearing:{title:'Depot hearing scheduled', summary:'Tara has a hearing slot at Town Hall. Nearby residents will attend.', action:'hearingAction', place:'civic', delay:20},
   inspection:{title:'Engineers are available', summary:'A zonal engineer can meet you at Town Hall for a site visit.', action:'inspectAction', place:'civic', delay:18},
+  petitionReply:{title:'Petition review',summary:'The ward clerk has a slot to hear you at the Ward Office.',action:'followPetition',place:'civic',delay:18},
   shift:{title:'Depot cover needed', summary:'Iqbal can offer you a paid shift at Kashmere Gate.', action:'shiftAction', place:'market', delay:15}
 };
 
@@ -92,7 +95,7 @@ export function unavailable(s,id) {
   if (s.cash < (a.cost ?? 0)) return 'There is not enough cash on hand.';
   if (s.energy < a.spend) return 'You need to rest first.';
   if (a.opportunity && s.pending.find(p=>p.id===a.opportunity)?.until < s.minute + a.time) return 'The appointment ends before this can finish.';
-  if (['ledger','depot','visit','records','invite','lobby'].includes(id) && (hour(s) < 8 || hour(s) >= 18)) return 'Available during the day, 08:00–18:00.';
+  if (['ledger','depot','visit','records','invite','lobby','petition'].includes(id) && (hour(s) < 8 || hour(s) >= 18)) return 'Available during the day, 08:00–18:00.';
   if (['depot','ledger','visit'].includes(id) && s.daysAtWork.includes(day(s))) return 'You have already handled your work for today.';
   return '';
 }
@@ -165,6 +168,10 @@ export function perform(s,id) {
       s.cash+=knows('rota')?3600:700;
       if (!knows('rota')) result=a.miss;
     }
+    if (id==='followPetition') {
+      if(knows('drains')||knows('depot')) (s.changes??=[]).push({id,day:day(s)});
+      else result=a.miss;
+    }
     if (id==='hearingAction' || id==='inspectAction') {
       if (knows('drains')) (s.changes??=[]).push({id,day:day(s)});
       else result=a.miss;
@@ -200,6 +207,7 @@ export function routine(s) {
 }
 
 const outcomes = {
+  followPetition:{title:'A resident’s petition enters the inspection list',summary:'The ward office posted the case reference this afternoon.',detail:'Fictional public notice generated after the clerk accepted your evidence.'},
   hearingAction:{title:'Ward office posts a loading-hours trial',summary:'A revised morning slot will be tested with residents and drivers.', detail:'This fictional public notice appears because your hearing changed the ward’s decision.'},
   inspectAction:{title:'Engineer files drainage work orders',summary:'Two drains are on the maintenance crew’s list.',detail:'This fictional public notice appears because you documented the complaints and joined the inspection.'}
 };

@@ -1,0 +1,1170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#222821">
+<title>Multiverse — Amaltas Lane</title>
+<style>
+:root{color-scheme:dark;--ink:#1d231d;--panel:#252b23;--paper:#f5e9d3;--pale:#c8c2ac;--gold:#f2d28c;--line:#80795e;--mono:ui-monospace,"Cascadia Mono",monospace;--body:system-ui,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;overflow:hidden;background:var(--ink);color:var(--paper);font:1rem var(--body)}
+button,a,input,select{font:inherit}
+button{border:1px solid transparent;background:none;color:inherit;cursor:pointer;text-align:left}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+button:disabled{opacity:.55;cursor:default}
+#game{width:100vw;height:100dvh;min-height:300px;position:relative;isolation:isolate;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none;image-rendering:pixelated;cursor:crosshair}
+canvas:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+#game::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;box-shadow:inset 0 110px 92px -85px #121913eb,inset 0 -110px 84px -96px #15190fe0}
+.hud,.footer{position:absolute;left:0;right:0;z-index:2;padding:clamp(9px,2.7vw,32px);display:flex;justify-content:space-between;align-items:start;pointer-events:none;gap:10px}
+.hud{top:0}
+.hud>* ,.footer>*{pointer-events:auto}
+.life,.clock,.pocket{display:flex;align-items:center;gap:8px;background:#20261ddf;border-color:#ac9a676b;box-shadow:0 3px 12px #24261750;border-radius:5px;padding:8px 11px}
+.life:hover,.clock:hover,.pocket:hover,#prompt:hover{border-color:var(--gold)}
+.life strong,.life small,.clock strong,.clock small{display:block}
+.life strong,.clock strong{font:700 .99rem var(--mono);letter-spacing:.13em}
+.life small,.clock small{font:.69rem var(--mono);color:#e1dcc5;margin-top:4px}
+.crest{background:#454632;border:1px solid #c8aa72;color:var(--gold);font-size:1.45rem;line-height:1.15;width:30px;text-align:center;border-radius:4px}
+.clock{display:block;color:var(--gold);text-align:right}
+.footer{bottom:0;align-items:end}
+.keys{background:#20261dbd;border:1px solid #9090617e;border-radius:4px;padding:7px 8px;color:#e6ddc7;font-size:.76rem;white-space:nowrap}
+kbd{background:#393d30;border:1px solid #9a8e68;color:var(--gold);font:600 .74rem var(--mono);border-radius:3px;padding:3px 5px}
+.keys kbd+span,.keys kbd:nth-child(2){margin-left:4px}
+#prompt{position:absolute;left:50%;bottom:calc(clamp(9px,2.7vw,32px) + 1px);transform:translateX(-50%);max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:8px;background:#1d251df2;border-color:#d9bc80;color:#fff1d1;padding:8px 11px;font-size:.9rem;font-weight:650;border-radius:5px;box-shadow:0 3px 16px #101a1594}
+.pocket{font-size:.82rem;position:relative}
+.pocket span{color:var(--gold);font-size:1.05rem}
+.pocket i{position:absolute;right:4px;top:4px;background:var(--gold);width:6px;height:6px;border-radius:100%}
+#arrival{position:absolute;left:clamp(12px,4vw,60px);bottom:clamp(70px,12vh,129px);z-index:2;pointer-events:none;text-shadow:0 2px 5px #24281c,0 0 20px #202317;transition:opacity .55s}
+#arrival.faded{opacity:0}
+#area-kicker{color:#ffe3a3;font:700 clamp(.64rem,1.3vw,.83rem) var(--mono);letter-spacing:.13em}
+h1{font:600 clamp(2.35rem,6vw,5.6rem)/.95 Georgia,serif;letter-spacing:-.05em;margin:6px 0}
+#feedback{position:absolute;z-index:2;left:50%;top:15%;transform:translateX(-50%);max-width:min(90vw,550px);pointer-events:none;text-align:center;color:var(--paper);font:.91rem/1.35 var(--body)}
+#feedback:not(:empty){padding:8px 13px;background:#21291fef;border:1px solid #b89459;border-radius:4px;box-shadow:0 4px 18px #18221866}
+.touch{display:none}
+dialog{width:min(91vw,480px);max-height:min(80dvh,630px);border:1px solid #ad9665;background:#222a22f9;color:var(--paper);border-radius:7px;padding:0;box-shadow:0 12px 55px #12180fc4}
+dialog::backdrop{background:#11171062}
+dialog[data-mode="local"]{margin:auto auto min(11vh,84px)}
+dialog[data-mode="local"]::backdrop{background:linear-gradient(transparent 25%,#15171182)}
+#dialog-content{padding:17px 18px 19px}
+.dialog-head{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:12px}
+.eyebrow{font:600 .73rem var(--mono);letter-spacing:.09em;color:var(--gold)}
+h2{font:600 1.83rem/1.1 Georgia,serif;margin:3px 0 0}
+.dialog-head button{font-size:1.35rem;line-height:1;border-color:#76765b;border-radius:4px;min-width:33px;min-height:33px;text-align:center}
+p{margin:0 0 11px;color:var(--pale);line-height:1.46}
+.quote{color:var(--paper);font:1.2rem/1.36 Georgia,serif}
+.list{display:grid;gap:5px}
+.choice,.entry,.field{padding:8px 10px;background:#30392d;border:1px solid #545d4c;border-radius:4px;width:100%}
+.choice{display:block}
+.choice:not(:disabled):hover,.entry button:hover,.secondary:hover,.tabs button:hover{border-color:var(--gold);color:var(--gold)}
+.choice strong,.choice small{display:block}
+.choice small{color:var(--pale);margin-top:3px;line-height:1.32}
+.entry{margin-top:6px}
+.entry strong{display:block;margin:3px 0}
+.entry p{font-size:.88rem;margin:3px 0}
+.entry button{padding:0}
+.meta{font:.71rem var(--mono);color:var(--gold)}
+.actions,.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.secondary,.primary,.tabs button{border:1px solid #807a60;border-radius:4px;padding:7px 10px;font-size:.88rem}
+.primary,.tabs button.active{background:var(--gold);color:#27251b;border-color:var(--gold);font-weight:700}
+.primary:hover{background:#ffdda0}
+.tabs{margin:0 0 11px}
+.fields{display:flex;align-items:end;gap:5px;flex-wrap:wrap}
+.field{color:var(--paper);width:130px;font:1rem var(--mono)}
+.moneyline{font:.86rem var(--mono);margin-bottom:10px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.branch{display:flex;gap:5px;align-items:center;margin-top:6px;padding-left:6px;border-left:2px solid #a78b53}
+.branch strong{flex:1}
+a{color:var(--gold)}
+@media(max-width:680px){.keys{display:none}.life strong{font-size:.82rem}.life small,.clock small{font-size:.64rem}.life,.clock,.pocket{padding:6px 8px}.crest{width:24px;font-size:1.15rem}.footer{padding-bottom:max(12px,env(safe-area-inset-bottom));justify-content:end}#prompt{bottom:68px}}
+@media(pointer:coarse){
+  .keys{display:none}.touch{display:grid;position:absolute;bottom:max(10px,env(safe-area-inset-bottom));left:12px;z-index:3;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(2,38px);gap:2px}
+  .touch button{touch-action:none;background:#21291fc9;color:var(--gold);border:1px solid #bdab766e;border-radius:4px;text-align:center;padding:0}
+  .touch .up{grid-column:2}.touch .left{grid-row:2;grid-column:1}.touch .down{grid-row:2;grid-column:2}.touch .right{grid-row:2;grid-column:3}
+  #arrival{bottom:102px}.footer{justify-content:end}
+}
+@media(prefers-reduced-motion:reduce){#arrival{transition:none}}
+
+</style>
+</head>
+<body>
+<main id="game" aria-label="Multiverse game">
+  <canvas id="view" aria-label="Playable neighbourhood. Walk with WASD, arrow keys, or by clicking the ground." tabindex="0"></canvas>
+  <div class="hud">
+    <button id="life" class="life" data-cmd="lives" title="Switch life (L)"><span class="crest">◇</span><span><strong>MULTIVERSE</strong><small id="life-name"></small></span></button>
+    <button id="clock" class="clock" data-cmd="time" title="Time and routines (T)"><strong id="clock-time"></strong><small id="clock-date"></small></button>
+  </div>
+  <div id="arrival"><div id="area-kicker">DELHI, INDIA · 2007</div><h1 id="area-name">Amaltas Lane</h1></div>
+  <div id="feedback" role="status"></div>
+  <div class="footer">
+    <div class="keys" aria-hidden="true"><kbd>W A S D</kbd> Walk <kbd>E</kbd> Interact</div>
+    <button id="prompt" data-cmd="interact" hidden><kbd>E</kbd><span></span></button>
+    <button id="pocket" class="pocket" data-cmd="pocket" title="Pocket and timelines (J)"><span aria-hidden="true">▤</span> Pocket<i id="signal" hidden></i></button>
+  </div>
+  <div class="touch" aria-label="Movement controls">
+    <button class="up" data-move="up" aria-label="Walk up">▲</button>
+    <button class="left" data-move="left" aria-label="Walk left">◀︎</button>
+    <button class="down" data-move="down" aria-label="Walk down">▼</button>
+    <button class="right" data-move="right" aria-label="Walk right">▶︎</button>
+  </div>
+</main>
+<dialog id="dialog"><div id="dialog-content"></div></dialog>
+<script>
+(function(){
+"use strict";
+const lives = [
+  {name:'Arjun Mehta', role:'Accounts clerk', age:26, cash:6850, goal:'A steadier income and time for family.', contact:'neha', duty:'A shift at Batra & Co.'},
+  {name:'Kavita Rao', role:'Transport business owner', age:43, cash:48200, goal:'Keep her depot solvent and her word intact.', contact:'iqbal', duty:'Manage the depot'},
+  {name:'Dev Malik', role:'Municipal councillor', age:54, cash:21600, goal:'Keep his ward functioning and his family close.', contact:'tara', duty:'Handle ward cases'}
+];
+
+const places = {
+  circle:{name:'Connaught Place', label:'CENTRAL DELHI • OUTER CIRCLE', index:'OUTER CIRCLE', icon:'city', minutes:20, text:'Shop shutters rise along the colonnade. A chai seller calls to the first office workers.'},
+  home:{name:'Home', label:'RESIDENTIAL DELHI • YOUR NEIGHBOURHOOD', index:'RESIDENTIAL LANE', icon:'home', minutes:25, text:'Pressure cookers hiss behind half-open windows. Someone upstairs has the radio on.'},
+  market:{name:'Kashmere Gate', label:'NORTH DELHI • BUS TERMINUS', index:'ISBT FORECOURT', icon:'train', minutes:35, text:'Drivers compare departure times over chai. A queue coils around the ticket window.'},
+  civic:{name:'Town Hall', label:'OLD DELHI • CHANDNI CHOWK', index:'MUNICIPAL OFFICES', icon:'civic', minutes:40, text:'Inside the old municipal offices, petitioners wait with files tied in cotton tape.'}
+};
+
+const people = {
+  neha:{name:'Neha Sethi', role:'Former colleague', place:'circle', first:'You have a minute? I heard one of the firms upstairs needs someone who knows the books.'},
+  iqbal:{name:'Iqbal Khan', role:'Depot dispatcher', place:'market', first:'The morning drivers want a predictable rota. They’re tired of finding out at the gate.'},
+  tara:{name:'Tara Sen', role:'Ward clerk', place:'civic', first:'The drainage complaints keep piling up. I can show you what’s on the public register.'},
+  family:{name:'Family', role:'At home', place:'home', first:'Will you be around for dinner this week? We can work around your hours.'},
+  seller:{name:'Farida Ali', role:'Chai stall owner', place:'circle', first:'Regular or extra ginger? The Metro crowd has already gone through twice today.'}
+};
+
+const actions = {
+  tea:{title:'Stop for chai', desc:'A hot cup and local talk', icon:'cup', time:20, cost:5, spend:3, person:'seller', result:'Farida puts on another kettle and tells you who has been asking about depot jobs.', learn:'depot'},
+  call:{title:'Call home', desc:'Check in with family', icon:'phone', time:15, cost:2, spend:2, person:'family', result:'You agree on a time to catch up. At home, the evening feels easier to plan.'},
+  referral:{title:'Ask about a better job', desc:'Speak with Neha Sethi', icon:'person', time:35, spend:6, person:'neha', result:'Neha agrees to introduce you to a bookkeeping firm.', schedule:'interview', repeat:'Neha has already put in a word. The firm will call when it has an opening.'},
+  ledger:{title:'Work an office shift', desc:'Earn wages at Batra & Co.', icon:'case', time:240, spend:25, gain:350, result:'You balance the purchase ledger and collect ₹350 for the shift.'},
+  pitch:{title:'Meet a freight client', desc:'Discuss rates and delivery', icon:'case', time:75, spend:18, person:'iqbal', result:'The client asks Iqbal to run checks before agreeing to a trial delivery.', schedule:'client', repeat:'Iqbal is handling this lead. The client will respond after the checks.'},
+  lobby:{title:'Ask for a hearing', desc:'Raise a depot access issue', icon:'civic', time:70, spend:13, person:'tara', result:'Tara adds your request to the ward office’s hearing list. Residents can submit objections.', schedule:'hearing', repeat:'The hearing is already on the ward office’s docket.'},
+  outreach:{title:'Hear from shopkeepers', desc:'Discuss street access', icon:'people', time:45, spend:12, person:'seller', result:'Several shopkeepers bring up loading hours. Farida offers to bring the group’s proposal to the ward office.', learn:'shops'},
+  visit:{title:'Open ward hours', desc:'Hear a resident’s complaint', icon:'people', time:85, spend:19, person:'tara', result:'Residents give you dates and addresses for three waterlogging complaints.', learn:'drains', gain:0},
+  invite:{title:'Request a site inspection', desc:'Put a case before engineers', icon:'civic', time:70, spend:15, person:'tara', result:'Tara forwards the inspection request to the zonal engineers.', schedule:'inspection', repeat:'The engineers already have the request.'},
+  rest:{title:'Take a break', desc:'Recover some energy', icon:'moon', time:90, spend:-35, result:'You make something to eat and get a little rest.'},
+  dinner:{title:'Spend time with family', desc:'Eat together at home', icon:'home', time:90, spend:-12, person:'family', cost:45, result:'Dinner runs long. You catch up without watching the clock.'},
+  study:{title:'Practise bookkeeping', desc:'Work through a course booklet', icon:'book', time:105, spend:18, result:'The practice helps you spot errors faster. You have an example ready for an interview.', learn:'skills'},
+  depot:{title:'Check the duty rota', desc:'Talk to drivers and dispatch', icon:'train', time:90, spend:18, person:'iqbal', gain:1200, result:'You cover an open route and take in ₹1,200 after operating costs.', learn:'rota'},
+  temp:{title:'Ask about weekend work', desc:'Check with the dispatcher', icon:'case', time:45, spend:9, person:'iqbal', result:'Iqbal takes your number in case the depot needs temporary help.', schedule:'shift', repeat:'Iqbal already has your number.'},
+  observe:{title:'Walk the forecourt', desc:'See how the queues move', icon:'compass', time:25, spend:4, result:'You see unloading buses block one of the exits. Drivers say it happens most days.', learn:'depot'},
+  petition:{title:'File a resident’s petition',desc:'Ask the ward to review a public concern',icon:'civic',time:55,spend:12,person:'tara',result:'Tara registers your petition. The clerk will review it during the next petition window.',schedule:'petitionReply',repeat:'Your petition is already in the register.'},
+  followPetition:{title:'Speak at the petition window',desc:'Show the clerk what you observed',icon:'civic',time:45,spend:10,person:'tara',result:'The clerk adds your evidence to the ward’s inspection list.',miss:'The clerk keeps the petition open and asks for a specific location and date.',opportunity:'petitionReply'},
+  records:{title:'Consult the ward register', desc:'Read a public filing', icon:'book', time:45, spend:6, person:'tara', result:'You find a record of outstanding street access and drainage complaints.', learn:'drains'},
+  dinnerLead:{title:'Go home for dinner', desc:'Keep a family commitment', icon:'home', time:105, spend:-12, person:'family', cost:55, result:'Your family had hoped you would make it. You stay until the tea is finished.'},
+  interviewAction:{title:'Attend the interview', desc:'Present your bookkeeping experience', icon:'case', time:75, spend:15, person:'neha', result:'The hiring manager offers you a trial shift with a higher hourly rate.', miss:'The hiring manager wants someone with more practice and keeps your details.', opportunity:'interview'},
+  delivery:{title:'Take the trial delivery', desc:'Allocate a vehicle and driver', icon:'train', time:120, spend:23, person:'iqbal', cost:1400, result:'The load arrives on schedule. The client pays ₹3,600.', miss:'A vehicle arrives late. The client pays ₹700 for the partial delivery.', opportunity:'client'},
+  hearingAction:{title:'Make your case', desc:'Meet the ward office and residents', icon:'civic', time:85, spend:19, person:'tara', result:'The ward office agrees to test an earlier loading slot.', miss:'Residents object and the current loading hours stand.', opportunity:'hearing'},
+  inspectAction:{title:'Join the inspection', desc:'Walk the sites with an engineer', icon:'civic', time:100, spend:23, person:'tara', result:'The engineer records two blocked drains for the maintenance crew.', miss:'The engineer asks for addresses and photos before filing a work order.', opportunity:'inspection'},
+  shiftAction:{title:'Cover a depot shift', desc:'Check ticket stubs at the gate', icon:'train', time:180, spend:22, gain:280, result:'The afternoon buses go out on time and Iqbal pays you ₹280.', opportunity:'shift'}
+};
+
+const menus = {
+  circle:[['referral','ledger','tea'],['pitch','tea','call'],['outreach','tea','call']],
+  home:[['study','dinner','rest'],['dinner','rest','call'],['dinnerLead','rest','call']],
+  market:[['temp','observe','call'],['depot','pitch','observe'],['observe','outreach','call']],
+  civic:[['records','call','tea'],['lobby','records','call'],['visit','invite','records']]
+};
+const opening = {
+  interview:{title:'Interview invitation', summary:'Neha says the firm is ready to see you in Connaught Place.', action:'interviewAction', place:'circle', delay:18},
+  client:{title:'A trial delivery', summary:'Iqbal says the client has one shipment ready to assign.', action:'delivery', place:'market', delay:17},
+  hearing:{title:'Depot hearing scheduled', summary:'Tara has a hearing slot at Town Hall. Nearby residents will attend.', action:'hearingAction', place:'civic', delay:20},
+  inspection:{title:'Engineers are available', summary:'A zonal engineer can meet you at Town Hall for a site visit.', action:'inspectAction', place:'civic', delay:18},
+  petitionReply:{title:'Petition review',summary:'The ward clerk has a slot to hear you at the Ward Office.',action:'followPetition',place:'civic',delay:18},
+  shift:{title:'Depot cover needed', summary:'Iqbal can offer you a paid shift at Kashmere Gate.', action:'shiftAction', place:'market', delay:15}
+};
+
+const bulletins = [
+  {day:1, source:'AT THE STALL • LOCAL', title:'The city wakes under a winter haze', summary:'Drivers on the Outer Circle are taking it slow. Farida is already serving tea.', detail:'Fictional neighbourhood bulletin for this scenario.'},
+  {day:1, source:'TRANSIT • DELHI', title:'The Metro is part of the morning commute', summary:'Passengers stream out at Rajiv Chowk and head for the offices around Connaught Place.', detail:'Rajiv Chowk was already open by 2007. The crowd described here is part of the fictional scenario.', link:'https://www.delhimetrorail.com/'},
+  {day:2, source:'SPORT • RADIO', title:'India face South Africa in Cape Town', summary:'The third Test starts today. You catch the news on the radio.', detail:'Historical anchor. The third Test of the 2006–07 series ran 2–6 January 2007 at Newlands.', link:'https://en.wikipedia.org/wiki/Indian_cricket_team_in_South_Africa_in_2006%E2%80%9307#Test_series'},
+  {day:3, source:'DEPOT NOTICE • LOCAL', title:'Drivers ask for earlier rotas', summary:'Iqbal posts a new sign-up sheet at the depot.', detail:'Fictional world development. Iqbal posts the notice even if you stay home.', place:'market'},
+  {day:4, source:'WARD REGISTER • LOCAL', title:'Residents file street access complaints', summary:'Tara adds the latest petitions to the public register.', detail:'Fictional world development. Available when you visit Town Hall or learn about the complaints.', place:'civic', learn:'drains'},
+  {day:6, source:'SPORT • RADIO', title:'South Africa take the Test series', summary:'South Africa win in Cape Town by five wickets and take the series 2–1.', detail:'Historical anchor. The match ended on 6 January 2007.', link:'https://en.wikipedia.org/wiki/Indian_cricket_team_in_South_Africa_in_2006%E2%80%9307#Test_series'}
+];
+
+const START = 8 * 60 + 10;
+const END = 7 * 1440 - 1;
+const day = s => 1 + Math.floor(s.minute / 1440);
+const hour = s => Math.floor(s.minute % 1440 / 60);
+const time = s => [hour(s),s.minute % 60].map(n => String(n).padStart(2,'0')).join(':');
+const money = n => '₹' + n.toLocaleString('en-IN');
+const copy = value => structuredClone(value);
+const stamp = s => 'JAN ' + day(s) + ' · ' + time(s);
+const initial = life => ({
+  life, minute:START, place:'circle', cash:lives[life].cash, energy:86,
+  ties:{[lives[life].contact]:2, family:3}, knowledge:[], pending:[], log:[],
+  duty:false, daysAtWork:[], rank:null, changes:[]
+});
+
+const opportunities = s => [
+  ...s.pending.filter(p => p.status === 'ready' && opening[p.id].place === s.place).map(p => opening[p.id].action),
+  ...menus[s.place][s.life]
+];
+
+function unavailable(s,id) {
+  const a=actions[id];
+  if (s.minute + a.time > END) return 'The week ends before this can finish.';
+  if (s.cash < (a.cost ?? 0)) return 'There is not enough cash on hand.';
+  if (s.energy < a.spend) return 'You need to rest first.';
+  if (a.opportunity && s.pending.find(p=>p.id===a.opportunity)?.until < s.minute + a.time) return 'The appointment ends before this can finish.';
+  if (['ledger','depot','visit','records','invite','lobby','petition'].includes(id) && (hour(s) < 8 || hour(s) >= 18)) return 'Available during the day, 08:00–18:00.';
+  if (['depot','ledger','visit'].includes(id) && s.daysAtWork.includes(day(s))) return 'You have already handled your work for today.';
+  return '';
+}
+
+function log(s,title,detail) {
+  s.log.unshift({when:stamp(s),title,detail});
+}
+
+function advance(s, minutes, interrupt = false) {
+  let limit=Math.min(s.minute+minutes,END);
+  let interruption='';
+  const next=s.pending.filter(p=>p.status==='pending' && p.due<=limit).sort((a,b)=>a.due-b.due)[0];
+  if (interrupt && next) limit = next.due;
+  const before=day(s);
+  s.minute=limit;
+  for (let date=before+1;date<=day(s);date++) {
+    s.energy=Math.min(100,s.energy+50);
+    if (date===4 && s.life===1 && !s.knowledge.includes('rota')) {
+      const expense=Math.min(650,s.cash);
+      s.cash-=expense;
+      log(s,'A route ran short', 'Drivers rearranged the morning rota. Cover cost ' + money(expense) + '.');
+      if (interrupt) interruption='The depot calls about an unstaffed route.';
+    }
+    if (date===5 && (s.ties.family??0)<4) {
+      s.ties.family=Math.max(0,(s.ties.family??0)-1);
+      log(s,'Family plans changed','Dinner went ahead while you were out.');
+    }
+  }
+  for (const p of s.pending) {
+    const offer=opening[p.id];
+    if (p.status==='pending' && p.due<=limit) {
+      p.status='ready';
+      log(s,offer.title,offer.summary);
+      if (interrupt) interruption=offer.title+' · check Journal.';
+    }
+    if (p.status==='ready' && p.until<limit) {
+      p.status='expired';
+      log(s,'Window closed',offer.title+' went ahead without you.');
+    }
+  }
+  return interruption;
+}
+
+function perform(s,id) {
+  const a=actions[id];
+  const blocked=unavailable(s,id);
+  if (blocked) return blocked;
+  s.energy=Math.max(0,Math.min(100,s.energy-a.spend));
+  s.cash+=(a.gain??0)-(a.cost??0);
+  if (id==='ledger' && s.rank) s.cash+=100;
+  if (a.person) s.ties[a.person]=Math.min(8,(s.ties[a.person]??0)+1);
+  if (a.learn && !s.knowledge.includes(a.learn)) s.knowledge.push(a.learn);
+  let result=id==='ledger' && s.rank?'Your trial pays ₹450 for the shift.':a.result;
+  if (['depot','ledger','visit'].includes(id)) s.daysAtWork.push(day(s));
+  if (a.schedule) {
+    if (s.pending.some(p=>p.id===a.schedule)) result=a.repeat;
+    else {
+      const due=s.minute+a.time+opening[a.schedule].delay*60;
+      s.pending.push({id:a.schedule,due,until:due+30*60,status:'pending'});
+    }
+  }
+  if (a.opportunity) {
+    s.pending.find(p=>p.id===a.opportunity).status='done';
+    const knows=k=>s.knowledge.includes(k);
+    if (id==='interviewAction') {
+      if (knows('skills') || s.ties.neha>=5) s.rank='Trial bookkeeper';
+      else result=a.miss;
+    }
+    if (id==='delivery') {
+      s.cash+=knows('rota')?3600:700;
+      if (!knows('rota')) result=a.miss;
+    }
+    if (id==='followPetition') {
+      if(knows('drains')||knows('depot')) (s.changes??=[]).push({id,day:day(s)});
+      else result=a.miss;
+    }
+    if (id==='hearingAction' || id==='inspectAction') {
+      if (knows('drains')) (s.changes??=[]).push({id,day:day(s)});
+      else result=a.miss;
+    }
+  }
+  advance(s,a.time);
+  log(s,a.title,result);
+  return result;
+}
+
+function routine(s) {
+  const duty=['ledger','depot','visit'][s.life];
+  let target=s.duty && !s.daysAtWork.includes(day(s)) && hour(s)>=8 && hour(s)<16 && !unavailable(s,duty);
+  if (!target) {
+    const nextMorning = (day(s)-(hour(s)<8?1:0))*1440 + 8*60 - s.minute;
+    return advance(s,Math.min(nextMorning, (day(s)===3&&s.life===1&&!s.knowledge.includes('rota'))?1440-s.minute%1440:nextMorning),true);
+  }
+  const place=['circle','market','civic'][s.life];
+  if (s.place!==place) {
+    const old=s.minute;
+    const interruption=advance(s,places[place].minutes,true);
+    if (s.minute-old < places[place].minutes) return interruption;
+    s.place=place;
+    if (interruption) return interruption;
+  }
+  target=!unavailable(s,duty);
+  if (target) {
+    const imminent=s.pending.some(p=>p.status==='pending' && p.due<=s.minute+actions[duty].time);
+    if (imminent) return advance(s,actions[duty].time,true);
+    perform(s,duty);
+  } else return advance(s,60,true);
+  return '';
+}
+
+const outcomes = {
+  followPetition:{title:'A resident’s petition enters the inspection list',summary:'The ward office posted the case reference this afternoon.',detail:'Fictional public notice generated after the clerk accepted your evidence.'},
+  hearingAction:{title:'Ward office posts a loading-hours trial',summary:'A revised morning slot will be tested with residents and drivers.', detail:'This fictional public notice appears because your hearing changed the ward’s decision.'},
+  inspectAction:{title:'Engineer files drainage work orders',summary:'Two drains are on the maintenance crew’s list.',detail:'This fictional public notice appears because you documented the complaints and joined the inspection.'}
+};
+const visibleNews = s => [
+  ...bulletins.filter(b=>b.day<=day(s)&&(!b.place||b.place===s.place||s.knowledge.includes(b.learn))),
+  ...(s.changes??[]).filter(()=>s.place==='civic'||s.knowledge.includes('drains')).map(change=>({...outcomes[change.id],day:change.day,source:'WARD REGISTER • LOCAL'}))
+].sort((a,b)=>b.day-a.day);
+const availablePeople = s => Object.entries(people).filter(([id,p])=>p.place===s.place||s.ties[id]);
+const offers = s => s.pending.filter(p=>p.status==='ready').map(p=>({...p,...opening[p.id]}));
+
+const districtSize={w:1080,h:650};
+const buildings=[
+  {id:'home',name:'Home',sign:'24 • AMALTAS LANE',x:89,y:100,w:194,h:135,wall:'#caa072',shade:'#a67957',roof:'#a36b4a',door:184,place:'home',hint:'At home'},
+  {id:'office',name:'Batra & Co.',sign:'BATRA & CO.',x:390,y:100,w:218,h:135,wall:'#d0b286',shade:'#a88763',roof:'#78695b',door:500,place:'circle',hint:'Accounts office'},
+  {id:'bank',name:'Co-operative Bank',sign:'CO-OPERATIVE BANK',x:752,y:101,w:242,h:134,wall:'#b4b89c',shade:'#8e967f',roof:'#596e63',door:876,place:'circle',hint:'Neighbourhood branch'},
+  {id:'market',name:'Amaltas Market',sign:'AMALTAS MARKET',x:83,y:413,w:231,h:138,wall:'#bf8d63',shade:'#9d684e',roof:'#985446',door:198,place:'market',hint:'Market and depot'},
+  {id:'ward',name:'Ward Office',sign:'MUNICIPAL WARD OFFICE',x:763,y:407,w:229,h:144,wall:'#d0b696',shade:'#a18c71',roof:'#7e6361',door:874,place:'civic',hint:'Municipal office'}
+];
+const rooms={
+  home:{title:'Home',floor:'#a17e66',wall:'#b49a75',rug:'#767f68',fixtures:[
+    {id:'bed',label:'Rest',x:151,y:123,w:92,h:43,icon:'bed',actions:['rest']},
+    {id:'table',label:'Dining table',x:327,y:155,w:86,h:53,icon:'table',actions:['dinner']},
+    {id:'desk',label:'Desk & telephone',x:532,y:120,w:88,h:38,icon:'desk',actions:['study','call']}
+  ]},
+  office:{title:'Batra & Co.',floor:'#8a8876',wall:'#aea98e',rug:'#777b60',fixtures:[
+    {id:'ledger',label:'Accounts desk',x:168,y:121,w:103,h:45,icon:'desk',actions:['ledger']},
+    {id:'interview',label:'Interview room',x:432,y:120,w:133,h:49,icon:'table',actions:['interviewAction']},
+    {id:'bulletin',label:'Notice board',x:583,y:93,w:39,h:20,icon:'notice',actions:[]}
+  ]},
+  bank:{title:'Co-operative Bank',floor:'#918e78',wall:'#a9ad94',rug:'#667b68',fixtures:[
+    {id:'teller',label:'Teller counter',x:228,y:126,w:232,h:32,icon:'counter',actions:[]},
+    {id:'bench',label:'Waiting bench',x:101,y:188,w:48,h:67,icon:'bench',actions:[]}
+  ]},
+  market:{title:'Amaltas Market',floor:'#a98763',wall:'#bd9b75',rug:'#92795d',fixtures:[
+    {id:'stall',label:'Grocer',x:148,y:121,w:118,h:47,icon:'goods',actions:[]},
+    {id:'depot',label:'Depot dispatch desk',x:423,y:117,w:178,h:49,icon:'counter',actions:['depot','temp','pitch','delivery','shiftAction']},
+    {id:'rota',label:'Drivers’ notice board',x:551,y:208,w:56,h:27,icon:'notice',actions:['observe']}
+  ]},
+  ward:{title:'Ward Office',floor:'#95917c',wall:'#b6a489',rug:'#7f766a',fixtures:[
+    {id:'register',label:'Public register',x:142,y:122,w:116,h:40,icon:'desk',actions:['records']},
+    {id:'service',label:'Ward counter',x:319,y:128,w:188,h:35,icon:'counter',actions:['petition','followPetition','lobby','visit','invite','hearingAction','inspectAction']},
+    {id:'waiting',label:'Waiting bench',x:570,y:163,w:44,h:86,icon:'bench',actions:[]}
+  ]}
+};
+const outdoorObjects=[
+  {id:'tea',label:'Chai stall',x:337,y:404,actions:['tea']},
+  {id:'plaza',label:'Public square',x:548,y:492,actions:['outreach']},
+  {id:'news',label:'Newspaper stand',x:654,y:258,actions:[]},
+  {id:'phone',label:'STD / PCO booth',x:92,y:260,actions:['call']},
+  {id:'market-board',label:'Depot notice board',x:302,y:573,actions:['observe']}
+];
+const roomSize={w:716,h:350};
+const streetStart={x:454,y:316};
+const exitPoint={id:'exit',label:'Back to the street',x:358,y:306};
+const actorPlans=[
+  {id:'neha',look:['#c18a72','#442c23','#77688b','#413a50'],path:[[461,247],[506,260],[569,274],[528,280],[470,267]],room:'office',inside:[[327,174],[350,187],[399,186],[462,182]],shift:[9,17],phase:23},
+  {id:'seller',look:['#ad734e','#272322','#b77256','#463b52'],path:[[322,393],[377,391],[419,400],[374,428],[335,417]],phase:8},
+  {id:'family',look:['#b78562','#39322b','#a78c5a','#483b48'],path:[[165,246],[233,250],[277,264],[216,287],[159,271]],room:'home',inside:[[304,232],[265,232],[297,216],[413,218],[443,235]],shift:[0,24],phase:4},
+  {id:'iqbal',look:['#926041','#302c28','#778e73','#474a42'],path:[[180,564],[254,566],[284,580],[226,586]],room:'market',inside:[[386,184],[423,184],[505,192],[551,190]],shift:[7,18],phase:57},
+  {id:'tara',look:['#ad785b','#302c29','#a97a6d','#5c464e'],path:[[823,571],[885,568],[947,580],[893,598]],room:'ward',inside:[[288,182],[342,182],[396,190],[464,184],[451,208]],shift:[8,18],phase:31},
+  {id:'teller',label:'Shalini • bank clerk',look:['#bd8064','#352a25','#698a79','#3e534e'],path:[[862,248],[920,254],[951,272],[887,282]],room:'bank',inside:[[281,161],[332,166],[402,166],[444,165]],shift:[8,18],phase:16},
+  {id:'shopper',label:'A shopper',look:['#a87554','#3c2a26','#b98a66','#554a48'],path:[[88,388],[171,393],[288,389],[396,396],[579,382],[662,368],[596,396],[375,394],[200,389]],phase:49},
+  {id:'commuter',label:'A commuter',look:['#bd8365','#2d2827','#6e857d','#3f4650'],path:[[24,263],[204,266],[368,276],[530,257],[708,257],[941,258],[1040,258],[1040,375],[847,379],[640,370],[458,378],[228,381],[45,388]],phase:0},
+  {id:'reader',label:'Mr. Das',look:['#a47655','#88837c','#b4a279','#453f45'],path:[[470,500],[509,450],[570,437],[613,461],[581,503],[523,512]],phase:94},
+  {id:'student',label:'A student',look:['#bb7f61','#322a28','#ac6558','#46475d'],path:[[688,585],[711,409],[719,283],[697,246],[680,315],[647,424],[623,551],[655,590]],phase:50},
+  {id:'driver',label:'A driver',look:['#946047','#2c2825','#c5a47b','#374541'],path:[[344,573],[370,477],[360,390],[298,382],[198,381],[73,388],[42,477],[50,583],[140,593],[260,586]],phase:111}
+];
+function walkable(room,x,y){
+  const bounds=room?roomSize:districtSize;
+  if(x<12||x>bounds.w-12||y<12||y>bounds.h-12) return false;
+  if(room){
+    if(x<77||x>639||y<91||y>318) return false;
+    return !rooms[room].fixtures.some(o=>x>o.x-7&&x<o.x+o.w+7&&y>o.y-4&&y<o.y+o.h+3);
+  }
+  return !buildings.some(b=>x>b.x-6&&x<b.x+b.w+6&&y>b.y-5&&y<b.y+b.h+2);
+}
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function route(room,from,to){
+  if(!walkable(room,to.x,to.y))return [];
+  const grid=12, size=room?roomSize:districtSize, cols=Math.ceil(size.w/grid), rows=Math.ceil(size.h/grid);
+  const point=i=>({x:(i%cols+.5)*grid,y:(Math.floor(i/cols)+.5)*grid});
+  const get=p=>Math.floor(p.y/grid)*cols+Math.floor(p.x/grid);
+  const start=get(from),target=get(to),path=[],seen=new Int32Array(cols*rows).fill(-2),queue=[start];
+  seen[start]=-1;
+  for(let i=0;i<queue.length;i++){
+    const id=queue[i];
+    if(id===target){
+      let node=id;
+      while(seen[node]>=0){
+        path.push(point(node));
+        node=seen[node];
+      }
+      path.reverse();
+      path.push(to);
+      return path;
+    }
+    const x=id%cols,y=Math.floor(id/cols);
+    for(const [dx,dy] of [[0,-1],[1,0],[0,1],[-1,0]]){
+      if(x+dx<0||x+dx>=cols||y+dy<0||y+dy>=rows) continue;
+      const next=id+dx+dy*cols,p=point(next);
+      if(seen[next]!==-2||(!walkable(room,p.x,p.y)&&next!==target)) continue;
+      seen[next]=id;
+      queue.push(next);
+    }
+  }
+  return [];
+}
+function pathPosition(path,phase){
+  const edges=path.map((p,i)=>Math.hypot(path[(i+1)%path.length][0]-p[0],path[(i+1)%path.length][1]-p[1]));
+  const length=edges.reduce((a,b)=>a+b,0);
+  let left=((phase%length)+length)%length;
+  let i=0;
+  while(left>edges[i])left-=edges[i++];
+  const [ax,ay]=path[i],[bx,by]=path[(i+1)%path.length],f=left/(edges[i]||1);
+  return {x:ax+(bx-ax)*f,y:ay+(by-ay)*f,dir:Math.abs(bx-ax)>Math.abs(by-ay)?(bx>ax?'right':'left'):(by>ay?'down':'up')};
+}
+
+
+const colors={ink:'#282c27',road:'#77766b',chalk:'#b9ab83',pave:'#b7a48a',green:'#50654e'};
+const fill=(ctx,color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h);};
+function polygon(ctx,points,color){
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);
+  ctx.closePath();ctx.fill();
+}
+function line(ctx,x,y,ex,ey,color,width=1){
+  ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(ex,ey);ctx.stroke();
+}
+function ellipse(ctx,x,y,rx,ry,color){
+  ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();
+}
+function sign(ctx,text,x,y,size=10,color='#eee0bd'){
+  ctx.textAlign='center';ctx.font='700 '+size+'px monospace';ctx.fillStyle=color;ctx.fillText(text,x,y);ctx.textAlign='start';
+}
+function seeded(seed){
+  return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+}
+function tree(ctx,x,y,s=1){
+  ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+  ellipse(ctx,16,3,35,12,'#353a2951');
+  fill(ctx,'#614936',-4,-25,8,27);fill(ctx,'#826149',-2,-24,3,25);
+  polygon(ctx,[[-30,-21],[-34,-37],[-25,-47],[-23,-62],[-10,-70],[11,-71],[24,-61],[29,-48],[36,-38],[27,-20],[15,-15],[-4,-17],[-16,-13]],'#394d3c');
+  polygon(ctx,[[-28,-28],[-28,-42],[-16,-49],[-17,-58],[-6,-66],[11,-65],[21,-59],[21,-47],[32,-38],[22,-25],[5,-28],[-7,-20],[-18,-24]],'#617450');
+  polygon(ctx,[[-21,-40],[-13,-52],[-6,-51],[-3,-64],[10,-64],[17,-55],[11,-48],[-3,-48],[-11,-36]],'#7d8858');
+  fill(ctx,'#9c9866',-11,-55,9,2);fill(ctx,'#4b6548',14,-35,11,5);fill(ctx,'#72815a',-23,-33,13,4);ctx.restore();
+}
+function lamp(ctx,x,y){
+  ellipse(ctx,x+9,y,13,3,'#282c2650');
+  fill(ctx,'#343f3c',x-2,y-42,3,43);fill(ctx,'#8b9884',x-1,y-39,1,38);
+  fill(ctx,'#35423c',x-2,y-44,12,3);fill(ctx,'#d9c789',x+7,y-41,6,3);
+}
+function windowPane(ctx,x,y,w=26,h=28,accent='#837056'){
+  fill(ctx,'#554b40',x-2,y-2,w+4,h+5);fill(ctx,'#495c57',x,y,w,h);
+  fill(ctx,'#677d74',x+2,y+2,w-4,5);line(ctx,x+3,y+h-4,x+w-3,y+4,'#a2b3a28c');
+  fill(ctx,accent,x+w/2-1,y,2,h);fill(ctx,accent,x,y+h/2,w,2);
+  fill(ctx,'#4b4438',x-2,y+h+1,w+4,4);
+}
+function facade(ctx,b){
+  const {x,y,w,h,door,wall,shade,roof}=b;
+  polygon(ctx,[[x+w-5,y+8],[x+w+25,y+24],[x+w+36,y+h+16],[x+28,y+h+21],[x,y+h]],'#4e412945');
+  fill(ctx,shade,x,y+36,w,h-36);
+  fill(ctx,wall,x+6,y+38,w-12,h-47);
+  fill(ctx,'#9d8266',x+6,y+h-10,w-12,10);
+  fill(ctx,'#655649',x,y+33,w,9);
+  polygon(ctx,[[x-7,y+33],[x+5,y],[x+w-5,y],[x+w+7,y+33]],roof);
+  const random=seeded(x);
+  for(let row=0;row<5;row++){
+    const base=y+4+row*6;
+    fill(ctx,'#2f2d2629',x+7,base,w-14,1);
+    for(let xx=x+9+(row%2)*8;xx<x+w-9;xx+=15){
+      fill(ctx,random()>.5?'#efc99428':'#242c2529',xx,base+1,random()*12+2,2);
+      fill(ctx,'#252a2545',xx,base+2,1,5);
+    }
+  }
+  fill(ctx,'#e5c6a0',x+7,y+44,w-14,3);
+  for(let xx=x+16;xx<x+w-28;xx+=39) if(Math.abs(xx+13-door)>32)windowPane(ctx,xx,y+64,25,28,shade);
+  for(let i=0;i<17;i++){
+    const xx=x+10+random()*(w-22),yy=y+53+random()*(h-59);
+    if(Math.abs(xx-door)>30)fill(ctx,random()>.45?'#55433429':'#ffdcaf4d',xx,yy,5+random()*9,2);
+  }
+  fill(ctx,'#514c3b',door-24,y+h-55,48,54);
+  fill(ctx,'#25352c',door-16,y+h-49,32,48);
+  fill(ctx,'#53624e',door-13,y+h-45,5,43);
+  fill(ctx,'#98846b',door-23,y+h-5,46,5);
+  fill(ctx,'#c7b18e',door-27,y+h,54,3);fill(ctx,'#896f5a',door-31,y+h+3,62,4);
+  const panel=Math.min(w-30,b.sign.length*7+25);
+  fill(ctx,'#685740',door-panel/2-2,y+46,panel+4,23);
+  fill(ctx,b.id==='bank'?'#456254':b.id==='market'?'#74473a':'#514c41',door-panel/2,y+48,panel,18);
+  sign(ctx,b.sign,door,y+61,b.id==='ward'?9:10);
+  if(b.id==='market'||b.id==='office'){
+    const color=b.id==='market'?'#a55542':'#67745c';
+    for(let i=0;i<11;i++)polygon(ctx,[[door-56+i*10,y+92],[door-46+i*10,y+92],[door-45+i*10,y+105],[door-55+i*10,y+105]],i%2===0?color:'#d1b48a');
+    fill(ctx,'#634e3d',door-55,y+105,110,3);
+  }
+  if(b.id==='ward'){
+    const fx=x+w-35;
+    fill(ctx,'#555b51',fx,y-13,2,39);
+    fill(ctx,'#c47b49',fx+2,y-12,23,5);fill(ctx,'#eddfbc',fx+2,y-7,23,5);fill(ctx,'#5d805f',fx+2,y-2,23,5);
+    fill(ctx,'#596376',fx+12,y-6,3,3);
+  }
+}
+function scooter(ctx,x,y,color){
+  ellipse(ctx,x+13,y+12,18,5,'#3438284d');
+  for(const dx of [0,24]){ellipse(ctx,x+dx,y+9,6,6,'#2b302b');ellipse(ctx,x+dx,y+9,3,3,'#aaa28d');}
+  polygon(ctx,[[x-3,y+4],[x+1,y-1],[x+8,y-1],[x+14,y+7],[x+19,y+7],[x+20,y-7],[x+24,y-10],[x+29,y-6],[x+25,y+3],[x+30,y+7],[x+28,y+9],[x+15,y+9],[x+10,y+7]],color);
+  fill(ctx,'#474139',x+3,y-4,13,4);fill(ctx,'#f0d4a1',x+27,y-6,3,3);
+}
+function rickshaw(ctx,x,y){
+  ellipse(ctx,x+21,y+13,30,7,'#35392d77');
+  fill(ctx,'#32362c',x+3,y+7,7,11);fill(ctx,'#32362c',x+41,y+7,7,11);
+  polygon(ctx,[[x,y+7],[x+4,y-15],[x+30,y-17],[x+42,y-7],[x+48,y-4],[x+50,y+9],[x+8,y+12]],'#537b5b');
+  polygon(ctx,[[x+2,y-1],[x+5,y-18],[x+29,y-19],[x+39,y-8],[x+40,y-3],[x+32,y-5],[x+28,y-12],[x+6,y-11]],'#dfb65e');
+  fill(ctx,'#313a30',x+10,y-10,14,10);fill(ctx,'#9bba9b',x+25,y-9,6,9);fill(ctx,'#e8dd9f',x+44,y-3,5,4);
+  fill(ctx,'#73916c',x+4,y+3,36,2);
+}
+function outdoor(ctx){
+  const {w,h}=districtSize;
+  fill(ctx,'#8a8b72',0,0,w,h);
+  fill(ctx,'#b2a284',19,62,1042,532);
+  fill(ctx,'#989572',32,75,1016,506);
+  fill(ctx,'#777b64',0,9,1080,48);fill(ctx,'#a08f73',0,54,1080,7);fill(ctx,'#4e5141',0,57,1080,4);
+  for(let x=12;x<w;x+=37){fill(ctx,'#8c8067',x,28,31,23);fill(ctx,'#a19175',x,27,30,3);}
+  fill(ctx,'#7c8066',0,603,1080,47);
+  const r=seeded(2007);
+  for(let i=0;i<3100;i++){
+    const x=r()*w,y=r()*h;
+    fill(ctx,['#f6deaf13','#554b3820','#b9a98555','#e4c8983b'][i%4],x,y,1+r()*6,1+r()*2);
+  }
+  for(const x of [324,700]){
+    fill(ctx,'#a69880',x-12,70,68,528);fill(ctx,'#827d6e',x,70,43,528);
+    line(ctx,x+4,70,x+4,599,'#aaa18b',2);line(ctx,x+40,70,x+40,599,'#aaa18b',2);
+  }
+  fill(ctx,'#d1bc96',0,247,w,150);
+  fill(ctx,'#ac9d81',0,250,w,22);fill(ctx,'#93866e',0,268,w,7);
+  fill(ctx,'#746f62',0,276,w,94);fill(ctx,'#8a8270',0,281,w,3);
+  fill(ctx,'#988d76',0,369,w,5);fill(ctx,'#bbab8d',0,375,w,20);
+  for(let x=0;x<w;x+=21){
+    fill(ctx,'#8d7e6785',x,250,1,19);fill(ctx,'#8d7e6785',x+10,375,1,20);
+    if(x%42===0)fill(ctx,'#c2ab795e',x+3,321,21,2);
+  }
+  for(let i=0;i<450;i++){
+    const x=r()*w,y=281+r()*85;
+    fill(ctx,i%3===0?'#4d4c402b':'#d2bb8b25',x,y,1+r()*5,1);
+  }
+  for(const x of [314,707]){
+    for(let y=294;y<=350;y+=10)fill(ctx,'#cabc9c85',x,y,22,5);
+  }
+  fill(ctx,'#928e6f',425,414,236,161);fill(ctx,'#c9ae85',437,423,212,141);
+  for(let i=0;i<23;i++)line(ctx,438+i*9,425,438+i*9,560,'#866c5a47');
+  for(let y=434;y<563;y+=11)line(ctx,437,y,649,y,'#836a5540');
+  fill(ctx,'#a38b69',472,465,153,55);fill(ctx,'#b49d76',479,472,139,41);
+  fill(ctx,'#5b5643',510,438,54,6);fill(ctx,'#9b7c59',508,435,58,4);
+  fill(ctx,'#5b5643',570,537,54,6);fill(ctx,'#9b7c59',568,535,58,4);
+  fill(ctx,'#6e6450',467,492,6,22);fill(ctx,'#a4855e',464,489,7,27);
+  sign(ctx,'AMALTAS CHOWK',545,498,10,'#5c5847');
+  for(const b of buildings)facade(ctx,b);
+  for(const [x,y,s] of [[51,249,1],[319,186,.73],[656,214,1.06],[1032,245,.9],[30,466,1],[405,551,.9],[637,549,.85],[674,448,.83],[1031,550,1.06],[382,106,.74],[1066,575,.72],[95,586,.75]])tree(ctx,x,y,s);
+  for(const [x,y] of [[294,263],[596,264],[999,268],[136,376],[433,373],[740,379],[1001,379],[455,555],[645,423]])lamp(ctx,x,y);
+  scooter(ctx,236,251,'#887f5b');scooter(ctx,795,249,'#735e54');scooter(ctx,927,565,'#7e6255');
+  rickshaw(ctx,747,352);rickshaw(ctx,64,346);
+  fill(ctx,'#70503d',316,391,42,10);fill(ctx,'#a67a55',316,387,42,6);
+  fill(ctx,'#4b4739',318,399,4,8);fill(ctx,'#4b4739',353,399,4,8);
+  polygon(ctx,[[305,374],[319,357],[355,357],[370,374]],'#a55848');
+  polygon(ctx,[[319,357],[333,357],[329,374],[313,374]],'#d39765');
+  polygon(ctx,[[346,357],[352,357],[365,374],[350,374]],'#d39765');
+  fill(ctx,'#6b5742',336,373,3,15);fill(ctx,'#d8b98b',320,386,6,3);fill(ctx,'#d8b98b',348,386,5,3);
+  sign(ctx,'CHAI',336,372,8);
+  fill(ctx,'#615443',640,242,30,12);fill(ctx,'#afa583',640,240,30,4);
+  for(let x=643;x<668;x+=6){fill(ctx,'#e2d3b3',x,239,5,5);fill(ctx,'#77735c',x+1,240,3,1);}
+  fill(ctx,'#715846',81,230,23,21);fill(ctx,'#423d33',85,237,15,14);fill(ctx,'#d0a55c',82,231,21,6);
+  sign(ctx,'PCO',92,236,6,'#4b4035');
+  sign(ctx,'AMALTAS LANE',545,303,11,'#d6c5ab');
+}
+function room(ctx,id){
+  const {w,h}=roomSize,r=rooms[id];
+  fill(ctx,'#343b32',0,0,w,h);
+  polygon(ctx,[[62,79],[651,79],[672,315],[653,334],[72,334],[57,312]],'#1b241c');
+  fill(ctx,'#4d4638',67,73,584,251);
+  fill(ctx,r.floor,76,86,564,231);
+  for(let y=89;y<315;y+=12){
+    fill(ctx,'#3c352742',76,y,564,1);
+    for(let x=77+((y%24)*2);x<639;x+=34)fill(ctx,'#f3dcad29',x,y+1,1,11);
+  }
+  fill(ctx,r.wall,76,74,564,25);
+  fill(ctx,'#716956',76,97,564,5);
+  for(const x of [118,307,583]) windowPane(ctx,x,79,26,12,r.floor);
+  fill(ctx,r.rug,239,221,241,63);fill(ctx,'#d4bf9967',245,227,229,51);fill(ctx,r.rug,248,230,223,45);
+  for(let x=250;x<470;x+=12){fill(ctx,'#dfc99867',x,232,6,2);fill(ctx,'#dfc99867',x,271,6,2);}
+  fill(ctx,'#786d56',329,310,58,13);fill(ctx,'#b5a581',329,309,58,4);
+  fill(ctx,'#cab695',74,308,253,6);fill(ctx,'#cab695',389,308,253,6);
+  fill(ctx,'#484235',326,301,4,20);fill(ctx,'#484235',386,301,4,20);
+  for(const o of r.fixtures){
+    const {x,y,w,h,icon}=o;
+    fill(ctx,'#322f235a',x+5,y+9,w+6,h-2);
+    fill(ctx,'#574c3c',x,y,w,h);fill(ctx,icon==='bed'?'#a59b8b':icon==='bench'?'#907457':'#a17b54',x+2,y+2,w-4,h-7);
+    fill(ctx,'#caab79',x+2,y+2,w-4,2);
+    fill(ctx,'#46382d',x+4,y+h-7,w-8,2);
+    if(icon==='bed'){
+      fill(ctx,'#d0c1a5',x+5,y+5,23,h-14);fill(ctx,'#557569',x+32,y+5,w-38,h-13);
+      fill(ctx,'#6a8876',x+37,y+9,w-48,h-22);
+    }
+    if(icon==='desk'||icon==='counter'||icon==='notice'){
+      for(let i=0;i<Math.min(6,Math.floor(w/35));i++){
+        fill(ctx,'#e0cea5',x+10+i*30,y+7,13,9);fill(ctx,'#9c8c6e',x+12+i*30,y+11,8,1);
+      }
+      if(icon==='desk'){fill(ctx,'#464c45',x+w-29,y+14,18,10);fill(ctx,'#767f6c',x+w-27,y+12,14,3);}
+    }
+    if(icon==='table')ellipse(ctx,x+w/2,y+h/2-4,18,11,'#c6ae7d');
+    if(icon==='goods')for(let i=0;i<7;i++)ellipse(ctx,x+10+i*14,y+15,5,5,['#ce9861','#738955','#b36a54'][i%3]);
+  }
+}
+function makeBackdrop(id){
+  const c=document.createElement('canvas'),size=id?roomSize:districtSize;
+  c.width=size.w;c.height=size.h;
+  const ctx=c.getContext('2d'); ctx.imageSmoothingEnabled=false;
+  if(id)room(ctx,id);else outdoor(ctx);
+  return c;
+}
+const playerLooks=[
+  ['#b98264','#2d2725','#cad0b0','#3e5550'],
+  ['#ad7857','#322824','#bc695a','#534458'],
+  ['#a97c5d','#686861','#e0d2ae','#555749']
+];
+function sprite(ctx,p,look,step=0,isPlayer=false,scale=1){
+  const [skin,hair,top,bottom]=look;
+  const stride=p.moving?Math.round(Math.sin(step/68)*2):0;
+  const x=Math.round(p.x), y=Math.round(p.y);
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+  ellipse(ctx,1,0,9,3,'#252a2485');
+  if(isPlayer){ctx.strokeStyle='#f0d092';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(0,0,10,3.5,0,0,Math.PI*2);ctx.stroke();}
+  fill(ctx,'#292d29',-5,-8+stride,4,8);fill(ctx,'#292d29',1,-8-stride,4,8);
+  fill(ctx,bottom,-4,-9+stride,3,6);fill(ctx,bottom,1,-9-stride,3,6);
+  fill(ctx,'#292e28',-7,-20,14,13);
+  fill(ctx,top,-5,-19,10,11);
+  fill(ctx,skin,-7,-15-stride,2,6);fill(ctx,skin,5,-15+stride,2,6);
+  fill(ctx,'#292d28',-5,-29,10,10);fill(ctx,skin,-4,-27,8,7);
+  fill(ctx,hair,-4,-28,8,p.dir==='up'?8:3);
+  if(p.dir!=='up'){
+    if(p.dir!=='right')fill(ctx,'#43342e',-3,-24,1,1);
+    if(p.dir!=='left')fill(ctx,'#43342e',2,-24,1,1);
+  }
+  fill(ctx,'#ecdaba70',-2,-19,4,1);ctx.restore();
+}
+
+
+const $=selector=>document.querySelector(selector);
+const canvas=$('#view'), ctx=canvas.getContext('2d',{alpha:false}), dialog=$('#dialog');
+const saveKey='multiverse-delhi-2007-character-v2';
+const previousSave='multiverse-delhi-2007-v1';
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const defaults=()=>({active:0,next:3,selected:[0,1,2],branches:lives.map((_,id)=>({id,parent:null,name:'Original life',start:START,archived:false,state:initial(id)}))});
+function loadGame(){
+  for(const key of [saveKey,previousSave]){
+    try{
+      const saved=JSON.parse(localStorage.getItem(key));
+      if(saved?.branches?.some(b=>b.id===saved.active&&!b.archived)&&saved.selected?.length===3) return saved;
+    }catch{}
+  }
+  return defaults();
+}
+const game=loadGame();
+const current=()=>game.branches.find(b=>b.id===game.active);
+const playerState=()=>current().state;
+const exactPlaces=Object.fromEntries(buildings.map(b=>[b.id,b]));
+const directions={w:'up',arrowup:'up',a:'left',arrowleft:'left',s:'down',arrowdown:'down',d:'right',arrowright:'right'};
+const backdrop={};
+const keysDown=new Set();
+const touchDown=new Map();
+let player,camera={x:0,y:0,w:720,h:430,scale:1,ox:0,oy:0},npc=[],targets=[],nearby=null;
+let routePoints=[],autoTarget=null,prevFrame=0,worldStep=0,lastMinute=0,lastSave=0,toastTimer,arrivalTimer,fastTimer;
+let width=0,height=0,storageFailed=false,compareId=null,pocketTab='journal',previousFocus=null,openedTarget=null;
+
+function save(){
+  if(player){
+    const {room,x,y,dir}=player;
+    current().position={room,x,y,dir};
+  }
+  try{localStorage.setItem(saveKey,JSON.stringify(game));}
+  catch{storageFailed=true;}
+}
+function spawn(){
+  const remembered=current().position;
+  player=remembered&&walkable(remembered.room,remembered.x,remembered.y)?
+    {...remembered,moving:false}:{...streetStart,room:null,dir:'down',moving:false};
+  routePoints=[];autoTarget=null;nearby=null;openedTarget=null;
+  playerState().place=player.room?exactPlaces[player.room].place:'circle';
+  setCamera(true);
+  arrival();
+  hud();
+}
+function hud(){
+  const s=playerState();
+  $('#life-name').textContent=lives[s.life].name+' · '+(s.rank??lives[s.life].role);
+  $('#clock-time').textContent=(fastTimer?'≫ ':'')+time(s);
+  $('#clock-date').textContent=['MON','TUE','WED','THU','FRI','SAT','SUN'][day(s)-1]+' '+day(s)+' JAN 2007';
+  $('#signal').hidden=!offers(s).length;
+}
+function toast(message){
+  clearTimeout(toastTimer);
+  $('#feedback').textContent=message;
+  toastTimer=setTimeout(()=>{$('#feedback').textContent='';},5800);
+}
+function arrival(){
+  clearTimeout(arrivalTimer);
+  $('#area-kicker').textContent=player.room?'AMALTAS LANE':'DELHI, INDIA · 2007';
+  $('#area-name').textContent=player.room?rooms[player.room].title:'Amaltas Lane';
+  $('#arrival').classList.remove('faded');
+  arrivalTimer=setTimeout(()=>$('#arrival').classList.add('faded'),3200);
+}
+function sizeCanvas(){
+  const rect=canvas.getBoundingClientRect(),dpr=Math.min(devicePixelRatio||1,2);
+  width=Math.round(rect.width*dpr);height=Math.round(rect.height*dpr);
+  canvas.width=width;canvas.height=height;
+  ctx.imageSmoothingEnabled=false;
+  if(player)setCamera(true);
+}
+function setCamera(jump=false,dt=16){
+  const size=player?.room?roomSize:districtSize;
+  const aspect=width/Math.max(1,height);
+  const w=Math.min(size.w,Math.max(333,aspect*(player?.room?345:468)));
+  const h=Math.min(size.h,Math.max(271,w/Math.max(.35,aspect)));
+  const x=clamp((player?.x??0)-w*.50,0,size.w-w);
+  const y=clamp((player?.y??0)-h*.53,0,size.h-h);
+  const fraction=jump?1:Math.min(1,dt*.014);
+  camera.x+=(x-camera.x)*fraction;camera.y+=(y-camera.y)*fraction;
+  camera.w=w;camera.h=h;
+  camera.scale=Math.min(width/w,height/h);
+  camera.ox=(width-w*camera.scale)/2;camera.oy=(height-h*camera.scale)/2;
+}
+function showPrompt(){
+  const button=$('#prompt');
+  if(dialog.open||fastTimer||!nearby){button.hidden=true;return;}
+  button.hidden=false;
+  const label=nearby.type==='door'?'Enter '+nearby.label:nearby.type==='actor'?'Talk to '+nearby.label:nearby.label;
+  if(button.lastElementChild.textContent!==label)button.lastElementChild.textContent=label;
+}
+function presentActors(){
+  const s=playerState(), clockHour=hour(s);
+  return actorPlans.flatMap(a=>{
+    const indoors=a.room&&clockHour>=a.shift[0]&&clockHour<a.shift[1];
+    const room=indoors?a.room:null;
+    if(room!==player.room) return [];
+    if(!indoors&&clockHour<6&& !['driver','commuter'].includes(a.id))return [];
+    const pos=pathPosition(indoors?a.inside:a.path,a.phase*10+worldStep*(indoors?.32:1)*.021+(s.minute%1440)*.83);
+    return [{...pos,...a,id:'person:'+a.id,person:a.id,type:'actor',label:people[a.id]?.name??a.label,moving:!dialog.open}];
+  });
+}
+function getTargets(){
+  if(player.room)return [
+    {...exitPoint,type:'exit'},...rooms[player.room].fixtures.map(f=>({...f,x:f.x+f.w/2,y:f.y+f.h+15,type:'object'})),...npc
+  ];
+  return [
+    ...buildings.map(b=>({id:'door:'+b.id,room:b.id,label:b.name,x:b.door,y:b.y+b.h+10,type:'door'})),
+    ...outdoorObjects.map(o=>({...o,type:'object'})),...npc
+  ];
+}
+function findNear(){
+  let closest=37,target=null;
+  for(const t of targets){
+    const d=distance(player,t);
+    if(d<closest){closest=d;target=t;}
+  }
+  return target;
+}
+function paint(){
+  const room=player.room,key=room??'outdoors';
+  if(!backdrop[key])backdrop[key]=makeBackdrop(room);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#293026';ctx.fillRect(0,0,width,height);
+  ctx.setTransform(camera.scale,0,0,camera.scale,camera.ox-Math.round(camera.x*camera.scale),camera.oy-Math.round(camera.y*camera.scale));
+  ctx.drawImage(backdrop[key],0,0);
+  if(routePoints.length){
+    const p=routePoints.at(-1);ctx.strokeStyle='#e8cd8ac7';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p.x,p.y,4,2,0,0,Math.PI*2);ctx.stroke();
+  }
+  const s=playerState();
+  if(!room&&(hour(s)>=19||hour(s)<6)){
+    ctx.fillStyle='#24345295';ctx.fillRect(0,0,districtSize.w,districtSize.h);
+    for(const x of [184,500,876,198,874]){
+      const y=x===198||x===874?557:242;
+      const light=ctx.createRadialGradient(x,y,2,x,y,38);
+      light.addColorStop(0,'#ead6a158');light.addColorStop(1,'#ead6a100');
+      ctx.fillStyle=light;ctx.fillRect(x-38,y-38,76,76);
+    }
+  }
+  if(!room&&hour(s)>16&&hour(s)<19){ctx.fillStyle='#b5694d30';ctx.fillRect(0,0,districtSize.w,districtSize.h);}
+  const drawList=[...npc,{...player,look:playerLooks[s.life],isPlayer:true}].sort((a,b)=>a.y-b.y);
+  for(const p of drawList)sprite(ctx,p,p.look,worldStep,p.isPlayer,p.isPlayer?1.17:1);
+  if(nearby&&!dialog.open&&!fastTimer){
+    const target=nearby,x=Math.round(target.x),y=Math.round(target.y)-(target.type==='actor'?38:15);
+    ctx.fillStyle='#f6daa0';ctx.fillRect(x-2,y,5,3);ctx.fillRect(x-1,y+3,3,2);
+  }
+}
+function step(dx,dy){
+  if(!dx&&!dy){player.moving=false;return;}
+  const nx=player.x+dx,ny=player.y+dy;
+  const oldX=player.x,oldY=player.y;
+  if(walkable(player.room,nx,player.y)) player.x=nx;
+  if(walkable(player.room,player.x,ny)) player.y=ny;
+  player.moving=oldX!==player.x||oldY!==player.y;
+  player.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?'left':'right'):(dy<0?'up':'down');
+}
+function motion(dt){
+  const input=new Set([...keysDown,...touchDown.values()]);
+  const x=Number(input.has('right'))-Number(input.has('left'));
+  const y=Number(input.has('down'))-Number(input.has('up'));
+  const speed=dt*.143;
+  if(x||y){
+    routePoints=[];autoTarget=null;
+    const scale=Math.hypot(x,y);
+    step(x*speed/scale,y*speed/scale);
+  }else if(routePoints.length){
+    const next=routePoints[0],dx=next.x-player.x,dy=next.y-player.y,d=Math.hypot(dx,dy);
+    if(d<=speed){
+      if(walkable(player.room,next.x,next.y)){player.x=next.x;player.y=next.y;}
+      routePoints.shift();
+    }else{
+      step(dx*speed/d,dy*speed/d);
+      if(!player.moving)routePoints.shift();
+    }
+    if(!routePoints.length&&autoTarget){
+      const target=targets.find(t=>t.id===autoTarget);
+      autoTarget=null;
+      if(target&&distance(player,target)<39)interact(target);
+    }
+  }else player.moving=false;
+}
+function frame(now){
+  const dt=Math.min(40,now-(prevFrame||now));
+  prevFrame=now;
+  if(!document.hidden&&!dialog.open&&!fastTimer){
+    worldStep+=dt;
+    lastMinute+=dt;
+    if(lastMinute>=4500&&playerState().minute<END){
+      lastMinute-=4500;
+      const interruption=advance(playerState(),1,true);
+      if(interruption)toast(interruption.replace(' · check Journal.',' · check your pocket.'));
+      hud();
+    }
+    lastSave+=dt;
+    if(lastSave>2400){save();lastSave=0;}
+  }
+  npc=presentActors();
+  targets=getTargets();
+  if(!dialog.open&&!fastTimer)motion(dt);else player.moving=false;
+  nearby=findNear();
+  setCamera(false,dt);
+  showPrompt();
+  paint();
+  requestAnimationFrame(frame);
+}
+function changeRoom(id){
+  const old=player.room, b=exactPlaces[id??old];
+  player.room=id;
+  player.x=id?358:b.door;player.y=id?286:b.y+b.h+17;
+  player.dir=id?'up':'down';player.moving=false;
+  playerState().place=id?b.place:'circle';
+  routePoints=[];autoTarget=null;nearby=null;
+  setCamera(true);
+  arrival();
+  save();
+}
+function approach(ev){
+  if(dialog.open||fastTimer||ev.button!==0)return;
+  canvas.focus({preventScroll:true});
+  const rect=canvas.getBoundingClientRect();
+  const dest={x:camera.x+((ev.clientX-rect.left)*width/rect.width-camera.ox)/camera.scale,y:camera.y+((ev.clientY-rect.top)*height/rect.height-camera.oy)/camera.scale};
+  let target=null,d=20;
+  for(const t of targets){
+    const offset=t.type==='actor'?13:t.type==='door'?12:4;
+    const delta=distance(dest,{x:t.x,y:t.y-offset});
+    if(delta<d){d=delta;target=t;}
+  }
+  if(target&&distance(player,target)<39){interact(target);return;}
+  const goal=target?{x:target.x,y:target.y}:dest;
+  routePoints=route(player.room,player,goal);
+  autoTarget=routePoints.length?target?.id??null:null;
+}
+function open(title,kicker,body,mode='local'){
+  if(!dialog.open)previousFocus=document.activeElement;
+  dialog.dataset.mode=mode;
+  $('#dialog-content').innerHTML='<div class="dialog-head"><div><div class="eyebrow">'+kicker+'</div><h2 id="dialog-title">'+title+'</h2></div><button data-cmd="close" aria-label="Close">×</button></div>'+body;
+  dialog.setAttribute('aria-labelledby','dialog-title');
+  keysDown.clear();touchDown.clear();routePoints=[];autoTarget=null;
+  if(!dialog.open)dialog.showModal();
+}
+const p=text=>'<p>'+text+'</p>';
+const quote=text=>'<p class="quote">“'+text+'”</p>';
+const list=text=>'<div class="list">'+text+'</div>';
+const buttons=text=>'<div class="actions">'+text+'</div>';
+const cmd=(command,label,value='',cls='secondary')=>'<button class="'+cls+'" data-cmd="'+command+'" data-value="'+value+'">'+label+'</button>';
+const choice=(command,value,title,text='',disabled=false)=>'<button class="choice" data-cmd="'+command+'" data-value="'+value+'" '+(disabled?'disabled':'')+'><strong>'+title+'</strong>'+(text?'<small>'+text+'</small>':'')+'</button>';
+const entry=(tag,title,text)=>'<article class="entry"><span class="meta">'+tag+'</span><strong>'+title+'</strong><p>'+text+'</p></article>';
+const shut=()=>{if(dialog.open)dialog.close();};
+function actionList(ids){
+  const s=playerState();
+  const place=player.room?exactPlaces[player.room].place:s.place;
+  const allow=new Set([...opportunities({...s,place}),'call','tea','observe','records']);
+  if(player.room==='ward'&&s.life===0)allow.add('petition');
+  if(player.room==='home'&&s.life===2)allow.add('dinnerLead');
+  if(player.room==='home')allow.add('dinner');
+  if(s.life===1&&player.room==='market')allow.add('pitch');
+  if(s.life===2&&!player.room)allow.add('outreach');
+  if(s.life===1&&!player.room)allow.add('outreach');
+  return [...new Set(ids)].filter(id=>allow.has(id)).map(id=>{
+    const reason=unavailable(s,id);
+    return choice('inspect',id,actions[id].title,reason||actions[id].desc,Boolean(reason));
+  }).join('');
+}
+function context(t){
+  openedTarget=t;
+  if(t.id==='teller'||t.person==='teller'){bankDialog();return;}
+  if(['news','bulletin','rota','market-board'].includes(t.id)&&!t.actions?.length){reading();return;}
+  if(t.id==='stall'){
+    const s=playerState();
+    open('The grocer','AMALTAS MARKET',quote('Oranges are good this morning. Six rupees for one.')+list(choice('purchase','orange','Buy an orange','₹6 · recover 8 energy',s.cash<6||s.minute+5>END)));
+    return;
+  }
+  if(t.type==='actor'){
+    const person=people[t.person];
+    const options={
+      neha:player.room==='office'?['referral','interviewAction']:['referral'],
+      iqbal:player.room==='market'?['depot','temp','pitch','delivery','shiftAction']:['temp'],
+      tara:player.room==='ward'?['records','petition','followPetition','lobby','visit','invite','hearingAction','inspectAction']:[],
+      seller:['tea','outreach'],family:['dinnerLead','dinner']
+    }[t.person]??[];
+    const greeting=person?.first??{
+      commuter:'The crossing is easier down by the bank.',
+      shopper:'The grocer’s already open if you need anything.',
+      reader:'I leave the paper at the stand when I’m finished.',
+      student:'I stop here on the walk to my classes.',
+      driver:'Catch the dispatcher inside if you’re asking about a route.'
+    }[t.person]??'Good morning.';
+    open(t.label,person?.role?.toUpperCase()??'AMALTAS LANE',quote(greeting)+list(choice('talk',t.person,'Stop and talk','15 minutes',playerState().minute+15>END)+actionList(options)));
+    return;
+  }
+  const local=t.id==='table'&&playerState().life===2?['dinnerLead','dinner']:t.actions??[];
+  const available=actionList(local);
+  const description={
+    bed:'A quiet place to sleep off the morning.',table:'A chair is pulled out at the table.',desk:'A notebook and the house telephone are within reach.',
+    ledger:'The purchase ledger is open on the desk.',interview:'An empty chair faces the long table.',
+    depot:'Iqbal posts shifts and work orders here.',rota:'Drivers have pinned handwritten notes to the board.',
+    register:'The register is open for anyone to inspect.',service:'Requests and hearings go through the ward clerk.',
+    waiting:'Residents wait here to see the clerk.',bench:'A wooden bench faces the teller windows.',
+    tea:'Ginger and cardamom drift across the lane.',plaza:'People stop here to talk between errands.',
+    phone:'Use the public telephone to make a call.','market-board':'A handwritten dispatch notice hangs by the entrance.'
+  }[t.id]??'';
+  const extra=t.id==='plaza'||t.id==='rota'||t.id==='market-board'?choice('read','','Read the local notices'):t.id==='waiting'||t.id==='bench'?choice('wait','20','Sit for a while','20 minutes'):'';
+  open(t.label,player.room?rooms[player.room].title.toUpperCase():'AMALTAS LANE',p(description)+list(available+extra)+(available||extra?'':p('There’s nothing to arrange here right now.')));
+}
+function interact(t=nearby){
+  if(!t||dialog.open||fastTimer)return;
+  if(t.type==='exit'){changeRoom(null);return;}
+  if(t.type==='door'){changeRoom(t.room);return;}
+  context(t);
+}
+function inspect(id){
+  const a=actions[id],s=playerState(),reason=unavailable(s,id);
+  const info=[a.time+' min',a.cost?money(a.cost)+' cost':'',a.gain?money(a.gain)+' base pay':'',a.spend>0?'−'+a.spend+' energy':a.spend<0?'+'+(-a.spend)+' energy':''].filter(Boolean).join(' · ');
+  open(a.title,openedTarget?.label?.toUpperCase()??'AMALTAS LANE',p(a.desc)+p('<span class="meta">'+info+'</span>')+(reason?p(reason):buttons(cmd('perform','Go ahead',id,'primary')+cmd('back','Back'))));
+}
+function bankDialog(){
+  const s=playerState();
+  open('At the counter','CO-OPERATIVE BANK',quote('Will you be paying in or taking money out?')+
+    '<div class="moneyline">On hand '+money(s.cash)+' · In the bank '+money(s.balance??0)+'</div>'+
+    '<form id="bank-form" class="fields"><label>Amount (₹)<br><input class="field" type="number" name="amount" min="1" step="1" max="'+Math.max(s.cash,s.balance??0)+'" inputmode="numeric" required></label>'+
+    '<button class="primary" type="submit" value="deposit">Deposit</button><button class="secondary" type="submit" value="withdraw">Withdraw</button></form>');
+}
+function reading(){
+  const s=playerState(), items=visibleNews(s);
+  open('The local notices','WHAT YOU CAN HEAR AROUND HERE',items.map((n,i)=>'<article class="entry"><button data-cmd="read-news" data-value="'+i+'"><span class="meta">'+n.source+'</span><strong>'+n.title+'</strong><p>'+n.summary+'</p></button></article>').join(''));
+}
+function playerLife(){
+  const s=playerState();
+  open('Switch life','DELHI · JANUARY 2007',p('Each person walks the same streets. Their work and relationships differ.')+list(lives.map((person,i)=>choice('life',i,person.name,person.role+' · '+person.goal,i===s.life)).join('')),'panel');
+}
+function timeDialog(){
+  const s=playerState();
+  open('Pass the time',time(s)+' · JAN '+day(s),list(
+    choice('wait',60,'Wait here','1 hour',s.minute===END)+
+    choice('wait',day(s)*1440+480-s.minute,'Wait until tomorrow','08:00 or the end of this week',s.minute===END)+
+    choice('routine','',s.duty?'Scheduled · '+lives[s.life].duty:'Schedule · '+lives[s.life].duty,s.duty?'Select to clear the routine.':'Handle work once a day when possible.')+
+    choice('fast','','Fast-forward',s.duty?'Run your routine and stop for important calls.':'Skip ahead and stop for important calls.',s.minute===END)),'panel');
+}
+function pocket(){
+  const s=playerState();
+  const tabs='<div class="tabs">'+['journal','contacts','timelines'].map(key=>cmd('pocket-tab',key[0].toUpperCase()+key.slice(1),key,key===pocketTab?'active':'')).join('')+'</div>';
+  let body='';
+  if(pocketTab==='journal'){
+    body=offers(s).map(o=>entry('OPEN APPOINTMENT',o.title,o.summary)).join('')+
+      (s.log.length?s.log.map(l=>entry(l.when,l.title,l.detail)).join(''):p('Notes on your decisions and what happens next will appear here.'));
+  }else if(pocketTab==='contacts'){
+    body=p('A few numbers you know. Calls cost ₹2.')+list(Object.keys(s.ties).filter(key=>people[key]).map(key=>choice('phone',key,people[key].name,people[key].role,s.cash<2||s.minute+15>END)).join(''));
+  }else{
+    const b=current(),others=game.branches.filter(x=>x.state.life===s.life&&x.id!==b.id);
+    const other=others.find(x=>x.id===compareId)??others.at(-1);
+    const row=(parent,depth=0)=>game.branches.filter(x=>x.state.life===s.life&&x.parent===parent).map(x=>
+      '<div class="branch" style="margin-left:'+Math.min(3,depth)*11+'px"><strong>'+escapeHTML(x.name)+'</strong>'+
+      (x.id===b.id?'<span class="meta">PLAYING</span>':x.archived?cmd('restore','Restore',x.id):cmd('resume','Resume',x.id)+(x.parent===null?'':cmd('archive','Archive',x.id)))+'</div>'+row(x.id,depth+1)).join('');
+    const summary=(x,y)=>entry(escapeHTML(x.name),'JAN '+day(x.state)+' · '+time(x.state),
+      money(x.state.cash)+' on hand · '+money(x.state.balance??0)+' in bank<br>'+
+      escapeHTML(x.state.log.find(l=>!y.state.log.some(k=>k.when===l.when&&k.title===l.title&&k.detail===l.detail))?.title??'No unique journal entry yet.'));
+    body=p('Fork the current moment or replay the week on a new branch.')+
+      buttons(cmd('fork','Fork here','now','primary')+cmd('fork','Fork January 1','start'))+row(null)+
+      (other?'<label class="moneyline">Compare with <select id="compare">'+others.map(x=>'<option value="'+x.id+'" '+(x.id===other.id?'selected':'')+'>'+escapeHTML(x.name)+'</option>').join('')+'</select></label><div class="compare">'+summary(b,other)+summary(other,b)+'</div>':'');
+  }
+  const stats=p('<span class="meta">'+money(s.cash)+' ON HAND · '+s.energy+'% ENERGY</span>');
+  open('Pocket','YOUR NOTES AND NUMBERS',tabs+stats+body,'panel');
+}
+function update(message){
+  save();hud();
+  if(message)toast(message);
+  else if(storageFailed)toast('This browser is blocking local saves. This session is still playable.');
+}
+function wait(minutes){
+  const s=playerState();
+  const event=advance(s,minutes,true);
+  shut();update(event?event.replace(' · check Journal.',' · check your pocket.'):s.minute===END?'January 7 has ended. You can switch lives or branch from your pocket.':'It’s '+time(s)+' now.');
+}
+function stopFast(message){
+  clearInterval(fastTimer);fastTimer=null;update(message);
+}
+function fastForward(){
+  shut();
+  lastMinute=0;
+  fastTimer=setInterval(()=>{
+    const s=playerState(),before=s.daysAtWork.length;
+    const event=routine(s);
+    worldStep+=490;
+    if(s.daysAtWork.length>before){
+      const work=['office','market','ward'][s.life];
+      if(player.room!==work)changeRoom(work);
+    }else if(player.room&&s.place!==exactPlaces[player.room].place)s.place=exactPlaces[player.room].place;
+    if(event||s.minute===END){
+      stopFast(event?event.replace(' · check Journal.',' · check your pocket.'):'January 7 has ended.');
+    }else update();
+  },750);
+  hud();toast('Fast-forwarding · tap the clock or press T to stop.');
+}
+function switchLife(id){
+  const b=game.branches.find(b=>b.id===id&&!b.archived);
+  if(!b)return;
+  save();game.active=b.id;game.selected[b.state.life]=b.id;compareId=null;
+  shut();spawn();update();
+}
+canvas.addEventListener('pointerdown',approach);
+window.addEventListener('resize',sizeCanvas);
+window.addEventListener('blur',()=>{keysDown.clear();touchDown.clear();save();});
+window.addEventListener('pagehide',save);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){keysDown.clear();touchDown.clear();save();}});
+for(const btn of document.querySelectorAll('[data-move]')){
+  btn.addEventListener('pointerdown',e=>{if(!dialog.open&&!fastTimer){btn.setPointerCapture(e.pointerId);touchDown.set(e.pointerId,btn.dataset.move);}});
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])btn.addEventListener(name,e=>touchDown.delete(e.pointerId));
+}
+window.addEventListener('keydown',e=>{
+  const key=e.key.toLowerCase();
+  if(dialog.open||e.altKey||e.metaKey||e.ctrlKey)return;
+  if(directions[key]){e.preventDefault();if(!fastTimer)keysDown.add(directions[key]);return;}
+  if(e.repeat)return;
+  if(key==='t'||(key==='escape'&&fastTimer)){e.preventDefault();if(fastTimer)stopFast('Fast-forward paused.');else timeDialog();return;}
+  if(fastTimer)return;
+  if(key==='e'){e.preventDefault();interact();}
+  else if(key==='l'){e.preventDefault();playerLife();}
+  else if(key==='j'){e.preventDefault();pocket();}
+});
+window.addEventListener('keyup',e=>{if(directions[e.key.toLowerCase()])keysDown.delete(directions[e.key.toLowerCase()]);});
+dialog.addEventListener('close',()=>{if(previousFocus?.isConnected)previousFocus.focus({preventScroll:true});});
+dialog.addEventListener('click',e=>{if(e.target===dialog)shut();});
+document.addEventListener('change',e=>{
+  if(e.target.id==='compare'){compareId=Number(e.target.value);pocket();$('#compare').focus();}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='bank-form')return;
+  e.preventDefault();
+  const s=playerState(),amount=Number(new FormData(e.target).get('amount')),deposit=e.submitter?.value==='deposit';
+  const balance=s.balance??0,available=deposit?s.cash:balance;
+  if(hour(s)<8||hour(s)>=18){bankDialog();toast('The branch handles transactions from 08:00 to 18:00.');return;}
+  if(!Number.isSafeInteger(amount)||amount<1||amount>available||s.minute+15>END){bankDialog();toast('That amount is unavailable for this transaction.');return;}
+  s.balance=balance+(deposit?amount:-amount);s.cash+=deposit?-amount:amount;
+  advance(s,15);
+  const text=(deposit?'Deposited ':'Withdrew ')+money(amount)+'.';
+  log(s,'At the bank',text);shut();update(text);
+});
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-cmd]');
+  if(!button)return;
+  const {cmd:command,value}=button.dataset,s=playerState();
+  if(fastTimer){if(command==='time')stopFast('Fast-forward paused.');return;}
+  switch(command){
+    case 'close':shut();break;
+    case 'interact':interact();break;
+    case 'lives':playerLife();break;
+    case 'life':switchLife(game.selected[Number(value)]);break;
+    case 'time':timeDialog();break;
+    case 'inspect':inspect(value);break;
+    case 'back':if(openedTarget)context(openedTarget);else shut();break;
+    case 'perform':shut();update(perform(s,value));break;
+    case 'talk':
+    case 'phone': {
+      const name=people[value]?.name??actorPlans.find(a=>a.id===value)?.label??'Your neighbour';
+      if(s.minute+15>END||(command==='phone'&&s.cash<2))break;
+      if(command==='phone')s.cash-=2;
+      if(people[value])s.ties[value]=Math.min(8,(s.ties[value]??0)+1);
+      advance(s,15);
+      const text=name+' made time to catch up.';
+      log(s,'A conversation',text);shut();update(text);break;
+    }
+    case 'purchase':
+      if(value==='orange'&&s.cash>=6&&s.minute+5<=END){
+        s.cash-=6;s.energy=Math.min(100,s.energy+8);advance(s,5);
+        log(s,'At the grocer','Bought an orange for ₹6.');shut();update('You eat the orange on the way out.');
+      }
+      break;
+    case 'read':reading();break;
+    case 'read-news':{
+      const n=visibleNews(s)[Number(value)];
+      if(n)open(n.title,n.source,p(n.summary)+p(n.detail)+(n.link?'<a href="'+n.link+'" rel="noopener" target="_blank">Read historical source</a>':''));
+      break;
+    }
+    case 'wait':wait(Number(value));break;
+    case 'routine':s.duty=!s.duty;update();timeDialog();break;
+    case 'fast':fastForward();break;
+    case 'pocket':pocket();break;
+    case 'pocket-tab':pocketTab=value;pocket();break;
+    case 'fork':{
+      save();const id=game.next++;
+      game.branches.push({id,parent:game.active,name:'Branch '+(id-2),start:value==='now'?s.minute:START,archived:false,state:value==='now'?copy(s):initial(s.life),position:value==='now'?copy(current().position):null});
+      switchLife(id);toast('You’ve entered '+current().name+'.');break;
+    }
+    case 'resume':switchLife(Number(value));break;
+    case 'archive':
+    case 'restore':{
+      const b=game.branches.find(x=>x.id===Number(value));
+      if(b&&b.id!==game.active){b.archived=command==='archive';save();pocket();}
+      break;
+    }
+  }
+});
+sizeCanvas();
+spawn();
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>

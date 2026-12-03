@@ -1,25 +1,24 @@
-# Multiverse — Delhi, 2007
+# Multiverse — Amaltas Lane
 
-A browser-playable interaction prototype for an alternate-history life simulation. The playable week spans January 1–7, 2007, in Delhi. All three playable characters and most local developments are fictional. Historical anchors are identified in the World panel.
+A top-down life simulation prototype set in a fictional Delhi neighbourhood during January 1–7, 2007. You inhabit one person while neighbours walk their routes, go to work, and make offers on their own schedules.
 
-## Play
+## Play offline
 
-Serve the static files with any local HTTP server:
+Download [Multiverse.html](https://raw.githubusercontent.com/raju151606/multiverse-alternate-reality/main/Multiverse.html), save it as an HTML file, and open the saved file in a current desktop browser. It is self-contained. There is no installation, HTTP server, game account, or AI service. The external links in historical notices are optional.
+
+- **WASD / arrow keys** walk. You can also click the ground to walk there, or click a doorway or person to approach and interact. Touch devices have directional controls.
+- **E** uses the prompt for a nearby person, door, or object.
+- **L** switches lives. **T** waits or schedules a routine and starts or stops fast-forward. **J** opens your pocket, where you can read notes, call contacts, and fork or compare timelines.
+- A branch stores its simulation state and the character's physical location in the browser when local saves are available.
+
+Try a referral with Neha near Batra & Co., a depot shift or shipment in the market, or documenting a complaint at the Ward Office. The bank transfers money between your cash and account. The public square and chai stall are open to all lives. Enter Home to eat, rest, or make a call.
+
+## Source
+
+The neighbourhood and interiors are procedural Canvas 2D art. The simulation is deterministic and runs locally. A build script combines the source and shell into the offline file.
 
 ```sh
-python3 -m http.server 8000 --directory dist
+node game/build.mjs
 ```
 
-Open http://localhost:8000. No build step, account, backend, or AI inference is required. The browser saves lives and branches locally.
-
-Choose a district to travel, open an activity to see its time and costs, and use World, People, or Journal to find information. **Advance time** waits in place. The fast-forward control can schedule your daily work and stops for meaningful developments. **Timelines** creates, resumes, compares, or archives branches.
-
-Try asking Neha for a referral as Arjun, preparing the drivers' rota before taking a client shipment as Kavita, or documenting complaints before an engineer's inspection as Dev. You can spend the week elsewhere and let each opportunity pass.
-
-## Structure
-
-- `dist/world.mjs` contains the week, player actions, persistent simulation state, and conditional outcomes.
-- `dist/game.mjs` connects the simulation to the interface and implements browser-local timelines.
-- `dist/index.html` and `dist/style.css` provide the game shell and responsive layout.
-
-This slice uses authored events and deterministic rules to explore the interaction model. Additional periods, character creation, a persistent server simulation, and Living Present updates are beyond this slice.
+This slice uses fictional playable characters and local institutions, with optional sourced historical notices. It models a week of local activity. It does not simulate the rest of civilization.
