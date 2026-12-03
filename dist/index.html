@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#161813">
+<meta name="description" content="A playable alternate-history life simulation set in Delhi, January 2007.">
+<title>Multiverse — Delhi, 2007</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="game.mjs"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="sigil" data-icon="orbit"></span><div><strong>MULTIVERSE</strong><small>ALTERNATE REALITY</small></div></div>
+  <div class="edition"><span>INDIA</span><i></i><span>JANUARY 2007</span></div>
+  <button class="life-switch" data-command="lives"><span data-icon="person"></span> Switch life <span data-icon="chevron"></span></button>
+</header>
+<main class="layout">
+  <aside class="sidebar">
+    <div id="identity"></div>
+    <nav class="districts" aria-label="Districts"><div class="section-label">EXPLORE DELHI</div><div id="districts"></div></nav>
+    <div class="sidebar-footer"><span data-icon="compass"></span><span>NEW DELHI, INDIA<br><small>28.63° N, 77.22° E</small></span></div>
+  </aside>
+  <section class="center" aria-label="Current location">
+    <div class="scene" id="scene">
+      <div class="scene-shading"></div>
+      <div class="scene-top"><div class="crumb"><span data-icon="pin"></span> DELHI <b>/</b> <span id="district-label"></span></div><div class="weather" id="weather"></div></div>
+      <div class="scene-text"><div class="scene-kicker" id="scene-kicker"></div><h1 id="scene-title"></h1><p id="scene-description"></p></div>
+      <div class="scene-index"><span></span> <span id="scene-index"></span></div>
+    </div>
+    <section class="opportunities">
+      <div class="op-header"><div><div class="section-label">AT THIS LOCATION</div><h2>What will you do?</h2></div><span class="slot" id="slot"></span></div>
+      <div class="actions" id="actions"></div>
+      <div id="feedback" role="status"></div>
+    </section>
+  </section>
+  <aside class="right">
+    <div class="tabs" role="group" aria-label="Activity panel"><button data-command="tab" data-value="world" class="selected">World</button><button data-command="tab" data-value="people">People</button><button data-command="tab" data-value="journal">Journal</button></div>
+    <div id="activity"></div>
+  </aside>
+</main>
+<footer class="timebar">
+  <div class="clock"><span class="clock-icon" data-icon="clock"></span><div><strong id="clock"></strong><small id="date"></small></div></div>
+  <div class="week" id="week" aria-label="January 1–7"></div>
+  <div class="time-controls"><button class="icon-button" id="auto" data-command="auto" aria-label="Schedule and fast-forward" title="Schedule and fast-forward"><span data-icon="fast"></span></button><button class="primary" id="advance" data-command="advance"><span data-icon="play"></span> Advance time</button><button class="icon-button" data-command="timeline" aria-label="Timelines" title="Timelines"><span data-icon="branch"></span></button></div>
+</footer>
+<dialog id="dialog"><div id="dialog-content"></div></dialog>
+</body>
+</html>
