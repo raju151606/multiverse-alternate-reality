@@ -14,6 +14,11 @@ export const names = {
   startupA:    { real: null, alt: 'Pixelvault.com', kind: 'startup' },
   startupB:    { real: null, alt: 'Fogline Networks', kind: 'startup' },
   startupC:    { real: null, alt: 'Loftware Labs', kind: 'startup' },
+  // Newspaper boxes (roads builder reads these for mastheads). All four papers were sold in SF in 2000; dates not yet checked against the history research.
+  paperA:      { real: 'San Francisco Chronicle', alt: 'Bay City Chronicle', kind: 'newspaper', verified: false },
+  paperB:      { real: 'San Francisco Examiner', alt: 'Golden Gate Examiner', kind: 'newspaper', verified: false },
+  paperC:      { real: 'SF Bay Guardian', alt: 'Bay Sentinel', kind: 'newspaper', verified: false },
+  paperD:      { real: 'SF Weekly', alt: 'City Weekly', kind: 'newspaper', verified: false },
 };
 
 /** Display name for a key: the real name when enabled and known, otherwise the stand-in. */

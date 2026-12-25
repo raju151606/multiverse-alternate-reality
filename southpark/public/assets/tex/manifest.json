@@ -1,6 +1,10 @@
 {
- "version": 1,
+ "version": 2,
  "generated": "tools/pack-textures.mjs",
+ "tools": {
+  "ktx2": "0.6.0",
+  "sharp": "0.35.6"
+ },
  "sets": {
   "asphalt_02": {
    "name": "Asphalt 02",
@@ -25,6 +29,12 @@
     0.3521,
     0.3314
    ],
+   "meanPacked": [
+    0.2997,
+    0.2975,
+    0.28
+   ],
+   "settings": "a225dbd7cdf3",
    "bytes": {
     "c": 575671,
     "n": 259706,
@@ -54,6 +64,12 @@
     0.2745,
     0.2753
    ],
+   "meanPacked": [
+    0.2533,
+    0.2582,
+    0.2589
+   ],
+   "settings": "97d9fe7f1eaa",
    "bytes": {
     "c": 121478,
     "n": 43560,
@@ -83,6 +99,12 @@
     0.2344,
     0.2126
    ],
+   "meanPacked": [
+    0.233,
+    0.2184,
+    0.1981
+   ],
+   "settings": "2625aa858887",
    "bytes": {
     "c": 142880,
     "n": 67205,
@@ -112,6 +134,12 @@
     0.3658,
     0.3002
    ],
+   "meanPacked": [
+    0.3944,
+    0.3445,
+    0.2827
+   ],
+   "settings": "777e619434e7",
    "bytes": {
     "c": 553192,
     "n": 208874,
@@ -141,6 +169,12 @@
     0.4136,
     0.3452
    ],
+   "meanPacked": [
+    0.4583,
+    0.4024,
+    0.3359
+   ],
+   "settings": "f3a2fde5bb70",
    "bytes": {
     "c": 154220,
     "n": 60259,
@@ -170,6 +204,12 @@
     0.3273,
     0.295
    ],
+   "meanPacked": [
+    0.3664,
+    0.2855,
+    0.2569
+   ],
+   "settings": "3128d300c0c2",
    "bytes": {
     "c": 167117,
     "n": 229386,
@@ -199,6 +239,12 @@
     0.2068,
     0.186
    ],
+   "meanPacked": [
+    0.238,
+    0.1827,
+    0.1665
+   ],
+   "settings": "e99a95e39f63",
    "bytes": {
     "c": 155516,
     "n": 209919,
@@ -228,6 +274,12 @@
     0.6012,
     0.5509
    ],
+   "meanPacked": [
+    0.6036,
+    0.5584,
+    0.5123
+   ],
+   "settings": "911f62dbf3dc",
    "bytes": {
     "c": 161766,
     "n": 65442,
@@ -257,6 +309,12 @@
     0.6526,
     0.617
    ],
+   "meanPacked": [
+    0.6882,
+    0.6347,
+    0.6003
+   ],
+   "settings": "0972b95ca325",
    "bytes": {
     "c": 87805,
     "n": 10846,
@@ -286,6 +344,12 @@
     0.8272,
     0.8147
    ],
+   "meanPacked": [
+    0.8352,
+    0.8193,
+    0.8069
+   ],
+   "settings": "f84aaa535ebf",
    "bytes": {
     "c": 130737,
     "n": 52699,
@@ -316,6 +380,12 @@
     0.3448,
     0.3179
    ],
+   "meanPacked": [
+    0.3214,
+    0.319,
+    0.2942
+   ],
+   "settings": "d2d774866408",
    "bytes": {
     "c": 126690,
     "n": 22817,
@@ -347,6 +417,12 @@
     0.5143,
     0.5251
    ],
+   "meanPacked": [
+    0.4683,
+    0.4816,
+    0.4918
+   ],
+   "settings": "5620b2a3f65b",
    "bytes": {
     "c": 120927,
     "n": 24873,
@@ -376,10 +452,51 @@
     0.5151,
     0.3495
    ],
+   "meanPacked": [
+    0.5078,
+    0.4417,
+    0.2995
+   ],
+   "settings": "424bec29dd10",
    "bytes": {
     "c": 186455,
     "n": 81519,
     "orh": 36773
+   }
+  },
+  "bark_platanus": {
+   "name": "Bark Platanus",
+   "tile": 1.5,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "bark_platanus_c.ktx2",
+    "n": "bark_platanus_n.ktx2",
+    "orh": "bark_platanus_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/bark_platanus",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "bark: London plane (Platanus) mottled bark",
+   "mean": [
+    0.3375,
+    0.2799,
+    0.2346
+   ],
+   "meanPacked": [
+    0.3283,
+    0.2723,
+    0.2284
+   ],
+   "settings": "e5ec984f43aa",
+   "bytes": {
+    "c": 170879,
+    "n": 86769,
+    "orh": 33725
    }
   },
   "stadium_limestone_gravel_floor": {
@@ -405,6 +522,12 @@
     0.645,
     0.5494
    ],
+   "meanPacked": [
+    0.6397,
+    0.5804,
+    0.4944
+   ],
+   "settings": "f058f7f7a67f",
    "bytes": {
     "c": 166022,
     "n": 79724,
@@ -412,5 +535,5 @@
    }
   }
  },
- "totalBytes": 4695380
+ "totalBytes": 4986753
 }

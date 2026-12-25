@@ -18,4 +18,5 @@ They are re-encoded to KTX2 by `tools/pack-textures.mjs` (sources fetched by `to
 | `corrugated_iron_02` | Corrugated Iron 02 | Jenelle van Heerden, Sergej Majboroda | corrugated: galvanised sheet | https://polyhaven.com/a/corrugated_iron_02 | CC0 |
 | `painted_metal_shutter` | Painted Metal Shutter | Dario Barresi, Rico Cilliers, Charlotte Baglioni | rollupDoor, metalPaint | https://polyhaven.com/a/painted_metal_shutter | CC0 |
 | `leafy_grass` | Leafy Grass | Charlotte Baglioni | lawn, lawnDry (tinted) | https://polyhaven.com/a/leafy_grass | CC0 |
+| `bark_platanus` | Bark Platanus | Dimitrios Savva | bark: London plane (Platanus) mottled bark | https://polyhaven.com/a/bark_platanus | CC0 |
 | `stadium_limestone_gravel_floor` | Stadium Limestone Gravel Floor | Dimitrios Savva | path: decomposed granite | https://polyhaven.com/a/stadium_limestone_gravel_floor | CC0 |

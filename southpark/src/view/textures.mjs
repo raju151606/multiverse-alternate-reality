@@ -15,8 +15,9 @@
 // Atlas materials (windowLit, signs, groundDecals, wallDecals, manhole, stormDrain, puddle, plate, foliage cards)
 // use 0–1 UVs inside a cell; cell rectangles are in `lib.atlas.<name>` as [u0, v0, u1, v1] (already inset).
 //
-// TINTING (§10): carPaint, cloth, skin, awning, woodSiding, paint* are white-based. InstancedMesh.setColorAt or
-// vertex colours (woodSiding/awningVC have vertexColors: true; use woodSidingPlain/awning without vertex colours).
+// TINTING (§10): carPaint, cloth, skin, awning, woodSiding are white-based: tint with InstancedMesh.setColorAt or
+// vertex colours. paintGreen/Red/Blue/Yellow are already coloured (tint with white to keep them, or clone for others);
+// instance colour multiplies them too (woodSiding/awningVC have vertexColors: true; use woodSidingPlain/awning without vertex colours).
 // signalLamp, streetLamp, headlight, taillight: emissive colour = instance/vertex colour × emissiveIntensity, so one
 // material serves red/amber/green heads (set a dark colour for "off").
 //
@@ -30,7 +31,8 @@ import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import {
   Fn, uv, vec2, vec3, vec4, float, texture, uniform, materialColor, materialEmissive, normalMap, bumpMap,
   mx_noise_float, positionWorld, normalWorld, parallaxDirection, triplanarTexture, mix, smoothstep, clamp, select,
-  floor, fract, min, max, time, diffuseColor, length, abs, sin, dot,
+  floor, fract, min, max, time, diffuseColor, length, abs, sin, dot, step, cameraPosition, screenCoordinate,
+  normalView, positionViewDirection, pow, normalize,
 } from 'three/tsl';
 import { makeRng } from '../sim/rng.mjs';
 import { nameOf } from '../sim/names.mjs';
@@ -164,18 +166,21 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     .mul(mx_noise_float(positionWorld.mul(vec3(0.05, 0.05, 0.05))).mul(0.5).add(0.6)));
 
   const configs = {};
+  const lin = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   /** linear tint that maps a set's mean colour onto a rulebook palette colour (§6); keeps the photo's own variation */
-  function tintFor(setId, target, k = 1) {
-    const mean = manifest.sets[setId]?.mean; const c = new THREE.Color(target);
+  function tintFor(setId, target, k = 1, sat = 1) {
+    const mean = manifest.sets[setId]?.meanPacked ?? manifest.sets[setId]?.mean; const c = new THREE.Color(target);
     if (!mean) return c;
-    const lin = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-    return new THREE.Color().setRGB(...[c.r, c.g, c.b].map((t, i) => Math.min(4, (t / Math.max(0.01, lin(mean[i]))) ** k)), THREE.LinearSRGBColorSpace);
+    let m = mean.map(lin); const L = 0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2];
+    m = m.map(v => L + (v - L) * sat); // tint against the (optionally desaturated) texture actually sampled
+    return new THREE.Color().setRGB(...[c.r, c.g, c.b].map((t, i) => Math.min(4, (t / Math.max(0.01, m[i])) ** k)), THREE.LinearSRGBColorSpace);
   }
-  const colorOf = (setId, o) => (o.target ? tintFor(setId, o.target, o.tintK ?? 1) : new THREE.Color(o.tint ?? 0xffffff));
+  const colorOf = (setId, o) => (o.target ? tintFor(setId, o.target, o.tintK ?? 1, o.sat ?? 1) : new THREE.Color(o.tint ?? 0xffffff));
   /**
    * Poly Haven PBR material. o: { tint, tile, rough (mul), roughAdd, metal, normal (scale), parallax (m),
    * macro: [amt, scale, stretchY], soot (0..1), wet (true = follows uniforms.wetness), vertexColors, side }
    */
+  const LUMA = vec3(0.2126, 0.7152, 0.0722);
   function pbr(name, setId, o = {}) {
     configs[name] = { setId, o };
     const S = sets[setId];
@@ -184,27 +189,119 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     const m = new THREE.MeshStandardNodeMaterial({ color: colorOf(setId, o), roughness: 1, metalness: o.metal ?? 0, vertexColors: !!o.vertexColors, side: o.side ?? THREE.FrontSide });
     m.name = name;
     let uvN = uv().mul(1 / tileM);
+    let slabK = null, slabNew = null;
+    if (o.slabs) {
+      // every tile is one slab: rotate/mirror it per slab (8 variants, joints stay on the edges) and vary its tone
+      const cell = floor(uvN);
+      const hA = fract(sin(dot(cell, vec2(12.9898, 78.233))).mul(43758.5453));
+      const hB = fract(sin(dot(cell, vec2(39.3468, 11.135))).mul(24634.6345));
+      const rot = floor(hA.mul(4));
+      const r1 = vec2(uvN.y, uvN.x.negate()), r2 = uvN.negate(), r3 = vec2(uvN.y.negate(), uvN.x);
+      let ru = select(rot.lessThan(1), uvN, select(rot.lessThan(2), r1, select(rot.lessThan(3), r2, r3)));
+      ru = select(hB.greaterThan(0.5), vec2(ru.x.negate(), ru.y), ru);
+      uvN = ru;
+      slabNew = step(0.93, hB);                             // ~7 % of slabs were replaced: lighter, cleaner, smoother
+      slabK = hA.sub(0.5).mul(o.slabs).add(1).mul(mix(float(1), float(1.13), slabNew));
+    }
     if (o.parallax && S.height && !LOW) {
       const h = texture(S.orh, uvN).b;
       const V = parallaxDirection.normalize();
       uvN = uvN.add(V.xy.div(max(V.z, 0.3)).mul(h.sub(0.5).mul(o.parallax / tileM)));
     }
-    const orh = texture(S.orh, uvN);
-    let col = texture(S.c, uvN).rgb.mul(materialColor);
+    // texture bombing: a second, rotated + offset sample blended in by world noise hides the photo's period
+    const bm = o.bomb && !LOW ? smoothstep(-0.25, 0.25, mx_noise_float(positionWorld.mul(vec3(0.21, 0, 0.21)))) : null;
+    const uvB = vec2(uvN.y.negate(), uvN.x).add(vec2(0.37, 0.61));
+    const samp = (t) => (bm ? mix(texture(t, uvN), texture(t, uvB), bm) : texture(t, uvN));
+    const orh = samp(S.orh);
+    let tx = samp(S.c).rgb;
+    if (o.contrast && manifest.sets[setId]) {
+      // expand the photo's local contrast around its mean (aggregate, grain) before tinting
+        const Lm = dot(vec3(...(manifest.sets[setId].meanPacked ?? manifest.sets[setId].mean).map(lin)), LUMA);
+      tx = tx.mul(pow(max(dot(tx, LUMA), 1e-4).div(Lm), o.contrast - 1)); // luminance-ratio stretch: no clipping, no hue shift
+    }
+    if (o.sat !== undefined) tx = mix(vec3(dot(tx, LUMA)), tx, o.sat); // tame the photo's own colour blotches before tinting
+    let col = tx.mul(materialColor);
+    if (o.worn) { // trampled / dry patches and bare dirt blended in by world-space noise
+      const n = mx_noise_float(positionWorld.mul(vec3(0.09, 0, 0.09))).add(mx_noise_float(positionWorld.mul(0.45)).mul(0.3));
+      const dry = smoothstep(0.25, 0.6, n), dirt = smoothstep(0.55, 0.85, n);
+      col = mix(col, tx.mul(tintFor(setId, o.worn.target)), dry.mul(0.8));
+      col = mix(col, tx.mul(tintFor(setId, o.worn.dirt)), dirt.mul(0.55));
+    }
+    if (slabK) col = col.mul(slabK).mul(mix(vec3(1), vec3(0.97, 0.99, 1.03), slabNew));
     if (o.macro) col = col.mul(macro(...o.macro));
+    if (o.grain) { // aggregate: 1–3 cm stones, light and dark, world-space so it never tiles
+      const g = mx_noise_float(positionWorld.mul(48)).mul(0.65).add(mx_noise_float(positionWorld.mul(115)).mul(0.35));
+      col = col.mul(g.mul(o.grain).add(1));
+    }
     if (o.soot) col = col.mul(float(1).sub(streaks().mul(o.soot)));
     let rough = orh.g.mul(o.rough ?? 1).add(o.roughAdd ?? 0);
+    if (slabNew) rough = rough.mul(mix(float(1), float(0.9), slabNew));
+    if (o.detail) { // sidewalk life: gum, stains, cracks, joint dirt (world-space overlay, non-commensurate tile)
+      const d = texture(detailTex, positionWorld.xz.div(o.detail));
+      col = mix(col, d.rgb, d.a);
+      rough = mix(rough, float(0.6), d.a.mul(0.5));
+      if (o.slabs) {
+        const f = fract(uv().mul(1 / tileM));
+        const e = min(min(f.x, float(1).sub(f.x)), min(f.y, float(1).sub(f.y))).mul(tileM); // metres to the nearest joint
+        col = col.mul(mix(vec3(0.6, 0.6, 0.6), vec3(1), smoothstep(0.003, 0.018, e)));          // grime packed into joints
+      }
+    }
+    let nScale = float(o.normal ?? 1);
     if (o.wet) {
-      const w = uniforms.wetness.mul(mx_noise_float(positionWorld.mul(0.09)).mul(0.35).add(0.75)).clamp(0, 1);
-      col = col.mul(mix(float(1), float(0.62), w));
-      rough = rough.mul(mix(float(1), float(0.45), w));
+      // broad damp: at most ~12 % darker; strong darkening only in real low spots (standing water)
+      const w = uniforms.wetness.mul(mx_noise_float(positionWorld.mul(0.09)).mul(0.3).add(0.85)).clamp(0, 1);
+      col = col.mul(mix(float(1), float(0.88), w));
+      rough = rough.mul(mix(float(1), float(0.72), w));
+      if (o.lowSpots) {
+        const heavy = o.lowSpots === 'heavy';
+        const ls = smoothstep(heavy ? 0.3 : 0.48, heavy ? 0.55 : 0.68, mx_noise_float(positionWorld.mul(vec3(0.11, 0, 0.11))).add(mx_noise_float(positionWorld.mul(0.6)).mul(0.18)))
+          .mul(uniforms.wetness.mul(heavy ? 3 : 2.2).clamp(0, 1));
+        col = col.mul(mix(float(1), float(0.6), ls));
+        rough = mix(rough, float(0.06), ls);
+        nScale = mix(nScale, float(0.12), ls);
+      }
+    }
+    if (o.tracks) { // wheel-track polish: lighter, glossier bands; an oil-drip strip between them
+      const { mask, oil } = o.tracks;
+      col = col.mul(mix(float(1), float(1.28), mask)).mul(mix(float(1), float(0.78), oil));
+      rough = rough.mul(mix(float(1), float(0.5), mask));
+      nScale = nScale.mul(mix(float(1), float(0.55), mask));
     }
     m.colorNode = col;
     m.roughnessNode = clamp(rough, 0.03, 1);
     m.aoNode = mix(float(1), orh.r, 0.6);
-    if (S.n && !LOW) m.normalNode = normalMap(texture(S.n, uvN), vec2(o.normal ?? 1));
+    if (S.n && !LOW) m.normalNode = normalMap(bm ? samp(S.n) : texture(S.n, uvN), vec2(nScale)); // (bomb: blended normals lose a little strength; fine)
     m.userData.tile = tileM; m.userData.set = setId;
     return (mats[name] = m);
+  }
+
+  /**
+   * Wheel-track mask (TSL) for a straight road: axis 'x' (road runs along X, lanes offset in Z) or 'z'.
+   * at = centreline coordinate; lanes = signed offsets of lane centres from the centreline (metres).
+   * Tracks sit ±trackHalf from each lane centre (cars are 1.8 m wide → wheels ~0.8 m off centre).
+   */
+  function trackMask({ axis = 'x', at = 0, lanes = [-1.65, 1.65], trackHalf = 0.8, width = 0.5 }) {
+    const d = (axis === 'x' ? positionWorld.z : positionWorld.x).sub(at);
+    const jitter = mx_noise_float(positionWorld.mul(vec3(0.15, 0, 0.15))).mul(0.12);
+    let mask = float(0), oil = float(0);
+    for (const c of lanes) {
+      for (const s of [-1, 1]) mask = max(mask, float(1).sub(smoothstep(width * 0.25, width * 0.75, abs(d.sub(c + s * trackHalf).add(jitter)))));
+      oil = max(oil, float(1).sub(smoothstep(0.1, 0.45, abs(d.sub(c).add(jitter)))));
+    }
+    const breakup = smoothstep(-0.4, 0.5, mx_noise_float(positionWorld.mul(vec3(0.35, 0, 0.35))));
+    return { mask: mask.mul(breakup.mul(0.5).add(0.5)), oil: oil.mul(smoothstep(0.1, 0.8, mx_noise_float(positionWorld.mul(1.3)).mul(0.5).add(0.5))).mul(0.8) };
+  }
+  const trackCache = {};
+  /** tex.asphaltTracks(base, {axis, at, lanes, trackHalf}) → cached asphalt material with wheel-track polish bands */
+  function asphaltTracks(base = 'asphaltWorn', opts = {}) {
+    const key = base + JSON.stringify(opts);
+    if (trackCache[key]) return trackCache[key];
+    const cfg = configs[base];
+    const keep = mats[base];
+    const m = pbr(base + 'Tracks', cfg.setId, { ...cfg.o, tracks: trackMask(opts) });
+    mats[base] = keep; delete mats[base + 'Tracks'];
+    m.name = base + 'Tracks';
+    return (trackCache[key] = m);
   }
 
   /** world-space triplanar version of a PBR material (no UVs needed, never stretches). Cached per name. */
@@ -229,30 +326,82 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   }
 
   // ================================================================ GROUND
-  pbr('asphalt', 'clean_asphalt', { target: '#3a3a3c', macro: [0.14, 0.06], wet: true, normal: 0.9 });
-  pbr('asphaltWorn', 'asphalt_02', { target: '#4a4846', macro: [0.16, 0.05], wet: true, normal: 1.0 });
-  pbr('asphaltPatch', 'tarred_gravel', { target: '#2e2e30', macro: [0.08, 0.1], wet: true, rough: 0.95 });
-  pbr('sidewalk', 'brushed_concrete_03', { target: '#a9a49a', macro: [0.12, 0.08], wet: true, parallax: 0.004 });
-  pbr('curb', 'brushed_concrete_03', { target: '#b5b0a5', macro: [0.1, 0.3], wet: true });
-  pbr('gutter', 'brushed_concrete_03', { target: '#77726a', macro: [0.18, 0.25], wet: true, rough: 0.75 });
-  pbr('lotPaving', 'cracked_concrete', { target: '#8d887e', macro: [0.15, 0.06], wet: true });
-  pbr('lawn', 'leafy_grass', { target: '#5d7a3a', macro: [0.2, 0.08] });
+  // sidewalk life overlay (gum, drink stains, drips, hairline cracks), world-space, 4.7 m tile so it never lines up with slabs
+  const detailTex = (() => {
+    const N = C(1024), P = 4.7, px = N / P; // px per metre
+    return makeCanvasTexture(N, N, (ctx) => {
+      const rng = rngFor('swdetail');
+      const wrap = (x, y, r, fn) => { for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) if (x + ox > -r && x + ox < N + r && y + oy > -r && y + oy < N + r) fn(x + ox, y + oy); };
+      for (let k = 0; k < 7; k++) { // drink / coffee stains and damp patches
+        const x = rng.range(0, N), y = rng.range(0, N), r = px * rng.range(0.15, 0.5), dark = rng.chance(0.5);
+        wrap(x, y, r, (X, Y) => { const g = ctx.createRadialGradient(X, Y, r * 0.2, X, Y, r); const c = dark ? '52,44,34' : '70,62,50';
+          g.addColorStop(0, `rgba(${c},0.22)`); g.addColorStop(0.85, `rgba(${c},0.3)`); g.addColorStop(1, `rgba(${c},0)`); blob(ctx, X, Y, r, g, 1, rng); });
+      }
+      for (let c = 0; c < 9; c++) { // gum clusters (old gum is flattened, dark grey to near black)
+        const cx = rng.range(0, N), cy = rng.range(0, N), n = rng.int(10, 45), spread = px * rng.range(0.4, 1.2);
+        for (let k = 0; k < n; k++) {
+          const x = cx + rng.range(-1, 1) * spread * rng.next(), y = cy + rng.range(-1, 1) * spread * rng.next(), r = px * rng.range(0.008, 0.02);
+          const g = rng.int(28, 70);
+          wrap(x, y, r, (X, Y) => { ctx.fillStyle = `rgba(${g},${g},${g + 2},0.92)`; ctx.beginPath(); ctx.ellipse(X, Y, r, r * rng.range(0.7, 1), rng.range(0, 3), 0, 7); ctx.fill(); });
+        }
+      }
+      for (let k = 0; k < 120; k++) { // scattered gum and drips
+        const x = rng.range(0, N), y = rng.range(0, N), r = px * rng.range(0.006, 0.016), g = rng.int(30, 80);
+        wrap(x, y, r, (X, Y) => { ctx.fillStyle = `rgba(${g},${g - 2},${g - 4},0.85)`; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill(); });
+      }
+      ctx.strokeStyle = 'rgba(40,36,30,0.75)'; ctx.lineCap = 'round';
+      for (let k = 0; k < 6; k++) { // hairline slab cracks
+        const x = rng.range(px, N - px), y = rng.range(px, N - px);
+        crackPath(ctx, x, y, rng.range(0, 6.3), px * rng.range(0.5, 1.3), Math.max(1, px * 0.006), rng);
+      }
+      for (let k = 0; k < 25; k++) { // bits of leaf litter and paper
+        const x = rng.range(0, N), y = rng.range(0, N), r = px * rng.range(0.02, 0.04);
+        ctx.fillStyle = rng.pick(['rgba(120,86,40,0.8)', 'rgba(150,110,50,0.8)', 'rgba(220,215,200,0.7)']);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rng.range(0, 6)); ctx.fillRect(-r, -r * 0.5, r * 2, r); ctx.restore();
+      }
+    }, { srgb: true });
+  })();
+
+  pbr('asphalt', 'clean_asphalt', { target: '#4f4d4b', bomb: true, contrast: 2.6, grain: 0.32, macro: [0.12, 0.06], wet: true, lowSpots: true, normal: 1.5 });
+  pbr('asphaltWorn', 'asphalt_02', { target: '#55524f', bomb: true, contrast: 1.7, grain: 0.15, macro: [0.14, 0.05], wet: true, lowSpots: true, normal: 1.6 });
+  pbr('sidewalk', 'brushed_concrete_03', { target: '#ada89d', sat: 0.45, contrast: 1.3, slabs: 0.16, detail: 4.7, macro: [0.1, 0.08], wet: true, parallax: 0.004 });
+  pbr('curb', 'brushed_concrete_03', { target: '#b5b0a5', sat: 0.45, macro: [0.12, 0.3], wet: true });
+  pbr('gutter', 'brushed_concrete_03', { target: '#77726a', sat: 0.45, macro: [0.18, 0.25], wet: true, lowSpots: true, rough: 0.75 });
+  pbr('lotPaving', 'cracked_concrete', { target: '#8d887e', macro: [0.15, 0.06], wet: true, lowSpots: true });
+  // lawn: lifted toward #5d7a3a in sun, with worn / dry patches blended in (world-space)
+  pbr('lawn', 'leafy_grass', { target: '#6e8c48', contrast: 1.15, macro: [0.15, 0.08], worn: { target: '#8a8a52', dirt: '#6b5a43' }, normal: 0.8 });
   pbr('lawnDry', 'leafy_grass', { target: '#8a8a52', macro: [0.15, 0.1], tile: 2.3 });
   pbr('path', 'stadium_limestone_gravel_floor', { target: '#b8a27c', macro: [0.12, 0.12], wet: true });
+  // colours the roads builder's grass-blade shader should use so blades and ground agree (linear RGB)
+  uniforms.grassColor = uniform(new THREE.Color('#6a8a42'));
+  uniforms.grassDryColor = uniform(new THREE.Color('#9a9458'));
 
-  // wet asphalt with standing water in the low spots (layer 7)
-  {
-    const S = sets.clean_asphalt, k = 1 / S.tile;
-    tile.wetAsphalt = S.tile;
-    const m = new THREE.MeshStandardNodeMaterial({ color: tintFor('clean_asphalt', '#3a3a3c'), roughness: 1, metalness: 0 });
-    m.name = 'wetAsphalt';
-    const uvN = uv().mul(k);
-    const pm = smoothstep(0.25, 0.55, mx_noise_float(positionWorld.mul(vec3(0.16, 0, 0.16))).add(mx_noise_float(positionWorld.mul(0.7)).mul(0.25)));
-    m.colorNode = texture(S.c, uvN).rgb.mul(materialColor).mul(mix(float(0.72), float(0.5), pm)).mul(macro(0.1, 0.05));
-    m.roughnessNode = mix(texture(S.orh, uvN).g.mul(0.32), float(0.025), pm);
-    if (S.n && !LOW) m.normalNode = normalMap(texture(S.n, uvN), vec2(mix(float(0.7), float(0.04), pm)));
-    mats.wetAsphalt = m;
+  // asphalt patches: 0–1 UV across the patch rectangle (roads: oquad(..., unit=true)); a glossy tar-sealed band (~8 % of each side, noise-wobbled)
+  // runs round the edge; the grain is world-space (tarred_gravel, 2.2 m) so it stays metric on any patch size.
+  function patchMat(name, target, { band = 0.045 } = {}) {
+    const S = sets.tarred_gravel;
+    const m = new THREE.MeshStandardNodeMaterial({ color: tintFor('tarred_gravel', target), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    m.name = name;
+    const wuv = positionWorld.xz.div(S.tile);
+    const f = uv();
+    const e = min(min(f.x, float(1).sub(f.x)), min(f.y, float(1).sub(f.y))).add(mx_noise_float(positionWorld.mul(2.5)).mul(band * 0.25));
+    // band only with a 0–1 patch UV; with world-metre UVs (outside 0–1) the patch is grain only
+    const unitUV = step(-0.001, min(f.x, f.y)).mul(step(max(f.x, f.y), 1.001));
+    const seal = float(1).sub(smoothstep(band * 0.6, band, e)).mul(unitUV);
+    const Lm = dot(vec3(...(manifest.sets.tarred_gravel.meanPacked ?? manifest.sets.tarred_gravel.mean).map(lin)), LUMA);
+    const t0 = texture(S.c, wuv).rgb, tx = t0.mul(pow(max(dot(t0, LUMA), 1e-4).div(Lm), 1.0)); // grain x2 contrast
+    m.colorNode = mix(tx.mul(materialColor).mul(macro(0.08, 0.3)), vec3(0.035, 0.034, 0.033), seal.mul(0.85));
+    m.roughnessNode = mix(texture(S.orh, wuv).g.mul(mix(float(1), float(0.75), uniforms.wetness)), float(0.22), seal);
+    if (S.n && !LOW) m.normalNode = normalMap(texture(S.n, wuv), vec2(mix(float(1.3), float(0.15), seal)));
+    tile[name] = 'patch 0–1 UV (grain world-space 2.2 m)';
+    return (mats[name] = m);
   }
+  patchMat('asphaltPatch', '#38383a');
+  patchMat('asphaltPatchLight', '#66635e');
+
+  // wet asphalt (layer 7): the same recipe as `asphalt` (so it butts against it without a seam) with heavier standing
+  // water in the low spots and a slightly damper film everywhere
+  pbr('wetAsphalt', 'clean_asphalt', { target: '#4f4d4b', bomb: true, contrast: 2.6, grain: 0.32, macro: [0.12, 0.06], wet: true, lowSpots: 'heavy', normal: 1.5, rough: 0.85 });
 
   // ---- road markings: worn thermoplastic, white-based, 2 m tile (alpha = paint coverage) ----
   function markingTexture(seed, wear) {
@@ -362,22 +511,30 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     // ground: 0–3 oil stains, 4–6 cracks, 7–8 tyre marks, 9–10 gum spots, 11–12 water/rust stains, 13 leaves,
     // 14 "NO DUMPING" storm-drain stencil, 15 utility-cut patch
     const G = decalAtlas('groundDecals', (ctx, i, s, rng) => {
-      if (i <= 3) {
+      if (i <= 3) { // oil: near-black soaked core, darker tide-line rim, drips; glossy (see roughnessNode)
         const grd = ctx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s * 0.45);
-        grd.addColorStop(0, 'rgba(12,10,8,0.85)'); grd.addColorStop(0.6, 'rgba(20,16,12,0.5)'); grd.addColorStop(1, 'rgba(20,16,12,0)');
-        ctx.fillStyle = grd; blob(ctx, s / 2, s / 2, s * 0.42, grd, 1, rng);
-        for (let k = 0; k < 6; k++) blob(ctx, s / 2 + (rng.next() - 0.5) * s * 0.5, s / 2 + (rng.next() - 0.5) * s * 0.5, s * rng.range(0.04, 0.12), '#0c0a08', 0.5, rng);
+        grd.addColorStop(0, 'rgba(6,5,4,0.95)'); grd.addColorStop(0.55, 'rgba(10,8,6,0.82)'); grd.addColorStop(0.85, 'rgba(4,3,2,0.9)'); grd.addColorStop(1, 'rgba(10,8,6,0)');
+        blob(ctx, s / 2, s / 2, s * 0.42, grd, 1, rng);
+        for (let k = 0; k < 8; k++) blob(ctx, s / 2 + (rng.next() - 0.5) * s * 0.6, s / 2 + (rng.next() - 0.5) * s * 0.6, s * rng.range(0.03, 0.1), '#060504', 0.8, rng);
+        const hal = ctx.createRadialGradient(s / 2, s / 2, s * 0.15, s / 2, s / 2, s * 0.35); // faint rainbow film
+        hal.addColorStop(0, 'rgba(60,40,90,0)'); hal.addColorStop(0.5, 'rgba(70,60,110,0.18)'); hal.addColorStop(0.8, 'rgba(90,80,40,0.12)'); hal.addColorStop(1, 'rgba(0,0,0,0)');
+        blob(ctx, s / 2, s / 2, s * 0.34, hal, 1, rng);
       } else if (i <= 6) {
         ctx.strokeStyle = 'rgba(15,13,11,0.9)'; ctx.lineCap = 'round';
         for (let k = 0; k < 2 + (i - 4); k++) crackPath(ctx, rng.range(0, s * 0.3), rng.range(s * 0.2, s * 0.8), rng.range(-0.4, 0.4), s * 1.2, rng.range(1.5, 3), rng);
       } else if (i <= 8) {
         for (const off of [-0.17, 0.17]) {
-          const grd = ctx.createLinearGradient(0, 0, 0, s); grd.addColorStop(0, 'rgba(10,10,10,0)'); grd.addColorStop(0.3, 'rgba(10,10,10,0.7)'); grd.addColorStop(1, 'rgba(10,10,10,0.2)');
-          ctx.strokeStyle = grd; ctx.lineWidth = s * 0.09; ctx.beginPath();
+          const grd = ctx.createLinearGradient(0, 0, 0, s); grd.addColorStop(0, 'rgba(6,6,6,0)'); grd.addColorStop(0.2, 'rgba(6,6,6,0.92)'); grd.addColorStop(0.7, 'rgba(8,8,8,0.8)'); grd.addColorStop(1, 'rgba(8,8,8,0.35)');
+          ctx.strokeStyle = grd; ctx.lineWidth = s * 0.1; ctx.beginPath();
           ctx.moveTo(s * (0.5 + off), 0); ctx.bezierCurveTo(s * (0.5 + off), s * 0.4, s * (0.5 + off + (i === 8 ? 0.25 : 0.05)), s * 0.7, s * (0.5 + off + (i === 8 ? 0.35 : 0.08)), s); ctx.stroke();
         }
       } else if (i <= 10) {
-        for (let k = 0; k < 70; k++) blob(ctx, rng.range(0, s), rng.range(0, s), s * rng.range(0.008, 0.02), rng.chance(0.5) ? '#2a2a2c' : '#4a4846', 0.85, rng, 5);
+        // gum: flattened, near-black to dark grey with a lighter worn centre so it reads on pale concrete (cell = 1 m)
+        for (let k = 0; k < 90; k++) {
+          const x = rng.range(0, s), y = rng.range(0, s), r = s * rng.range(0.008, 0.022);
+          blob(ctx, x, y, r, rng.pick(['#141416', '#1e1e20', '#2a2a2c', '#38363a']), 0.95, rng, 5);
+          if (rng.chance(0.5)) blob(ctx, x, y, r * 0.5, '#55534f', 0.6, rng, 5);
+        }
       } else if (i <= 12) {
         const col = i === 11 ? '50,44,36' : '96,56,30';
         for (let k = 0; k < 4; k++) {
@@ -385,13 +542,18 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
           grd.addColorStop(0, `rgba(${col},0.0)`); grd.addColorStop(0.75, `rgba(${col},0.35)`); grd.addColorStop(0.9, `rgba(${col},0.55)`); grd.addColorStop(1, `rgba(${col},0)`);
           blob(ctx, s / 2 + rng.range(-8, 8), s / 2 + rng.range(-8, 8), s * rng.range(0.3, 0.45), grd, 0.6, rng);
         }
-      } else if (i === 13) {
-        for (let k = 0; k < 40; k++) {
-          ctx.save(); ctx.translate(rng.range(0, s), rng.range(0, s)); ctx.rotate(rng.range(0, 6.3));
-          ctx.fillStyle = rng.pick(['#7a5a2a', '#8f6a32', '#5e4424', '#a07a3a', '#6b6a34']);
-          const r = s * rng.range(0.03, 0.06);
-          ctx.beginPath(); for (let a = 0; a < 5; a++) { const an = a / 5 * Math.PI * 2; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); ctx.lineTo(Math.cos(an + 0.6) * r * 0.45, Math.sin(an + 0.6) * r * 0.45); }
-          ctx.fill(); ctx.restore();
+      } else if (i === 13) { // plane-tree leaf litter: big palmate leaves (cell = 1 m → 12–20 cm leaves), dark veins, soft shadow
+        for (let k = 0; k < 26; k++) {
+          const x = rng.range(s * 0.08, s * 0.92), y = rng.range(s * 0.08, s * 0.92), rot = rng.range(0, 6.3), r = s * rng.range(0.06, 0.1);
+          const col = rng.pick(['#8a5e26', '#a8742e', '#6a4520', '#c08a3a', '#7d7232', '#9c5a22']);
+          for (const pass of [0, 1]) {
+            ctx.save(); ctx.translate(x + (pass ? 0 : r * 0.08), y + (pass ? 0 : r * 0.08)); ctx.rotate(rot);
+            ctx.fillStyle = pass ? col : 'rgba(0,0,0,0.35)';
+            ctx.beginPath(); for (let a = 0; a < 5; a++) { const an = a / 5 * Math.PI * 2 - Math.PI / 2; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); ctx.lineTo(Math.cos(an + 0.63) * r * 0.5, Math.sin(an + 0.63) * r * 0.5); }
+            ctx.closePath(); ctx.fill();
+            if (pass) { ctx.strokeStyle = shade(col, 0.6); ctx.lineWidth = Math.max(1, s / 200); for (let a = 0; a < 5; a++) { const an = a / 5 * Math.PI * 2 - Math.PI / 2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(an) * r * 0.9, Math.sin(an) * r * 0.9); ctx.stroke(); } }
+            ctx.restore();
+          }
         }
       } else if (i === 14) {
         ctx.fillStyle = 'rgba(235,232,220,0.8)'; ctx.font = `bold ${s * 0.12}px Arial, sans-serif`; ctx.textAlign = 'center';
@@ -406,6 +568,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     });
     const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.8, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     m.name = 'groundDecals'; m.map = G.t;
+    m.roughnessNode = select(uv().y.greaterThan(0.75), float(0.25), float(0.85)); // top row = oil cells: glossy
     mats.groundDecals = m;
     atlas.groundDecals = { cols: 4, rows: 4, cells: G.cells, kinds: { oil: [0, 1, 2, 3], crack: [4, 5, 6], tyre: [7, 8], gum: [9, 10], stain: [11, 12], leaves: [13], stencil: [14], patch: [15] }, note: 'quads lying 2–5 mm above the ground, 0–1 UV inside a cell; transparent, depthWrite off' };
 
@@ -455,9 +618,9 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     return normalTexture(N, N, (x, y) => fbm(x / N * 8, y / N * 8, 8, 77, 4) + 0.3 * fbm(x / N * 24, y / N * 24, 24, 91, 2), 6);
   })();
   /** makeWater({ puddle, color, flowDir:[x,y], flowSpeed, ripple, flowMap }) → node material; uniforms in userData.uniforms */
-  function makeWater({ puddle = false, color = 0x1c2126, flowDir = [1, 0], flowSpeed = 0.25, ripple = 0.25, flowMap = null } = {}) {
+  function makeWater({ puddle = false, color = 0x101417, flowDir = [1, 0], flowSpeed = 0.25, ripple = 0.25, flowMap = null, envMapIntensity = 0.65 } = {}) {
     const u = { flowDir: uniform(new THREE.Vector2(...flowDir)), flowSpeed: uniform(flowSpeed), ripple: uniform(ripple) };
-    const m = new THREE.MeshPhysicalNodeMaterial({ color, roughness: 0.03, metalness: 0, ior: 1.33, transparent: puddle, depthWrite: !puddle, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5 });
+    const m = new THREE.MeshPhysicalNodeMaterial({ color, roughness: 0.03, metalness: 0, ior: 1.33, envMapIntensity, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -5 });
     let dir = u.flowDir;
     if (flowMap) dir = texture(flowMap, uv()).xy.mul(2).sub(1);
     const base = puddle ? uv().mul(2) : uv();
@@ -467,16 +630,21 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     if (!LOW) m.normalNode = normalMap(mix(n1, n2, 0.5), vec2(u.ripple));
     m.colorNode = materialColor;
     m.roughnessNode = float(0.03);
-    if (puddle) {
-      const d = length(uv().sub(0.5)).mul(2).add(mx_noise_float(vec3(uv().mul(5), 0)).mul(0.22));
-      m.opacityNode = float(1).sub(smoothstep(0.6, 0.92, d)).mul(0.92);
+    // Fresnel-weighted coverage: looking straight down you see the wet ground through the film; at grazing angles it mirrors
+    const fres = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 4);
+    let shape = float(1);
+    if (puddle) { // soft noise-shaped edge, no hard rim
+      const q = uv().sub(0.5).mul(2);
+      const d = length(q).add(mx_noise_float(vec3(uv().mul(3.2), 1.7)).mul(0.32)).add(mx_noise_float(vec3(uv().mul(9), 4.1)).mul(0.08));
+      shape = float(1).sub(smoothstep(0.35, 0.95, d));
     }
+    m.opacityNode = shape.mul(mix(float(puddle ? 0.55 : 0.7), float(puddle ? 0.85 : 0.97), fres));
     m.userData.uniforms = u;
     return m;
   }
   mats.water = makeWater({});
-  mats.gutterWater = makeWater({ flowSpeed: 0.45, ripple: 0.35, color: 0x23272a });
-  mats.puddle = makeWater({ puddle: true, flowSpeed: 0.02, ripple: 0.12, color: 0x14181c });
+  mats.gutterWater = makeWater({ flowSpeed: 0.45, ripple: 0.35, color: 0x15191c });
+  mats.puddle = makeWater({ puddle: true, flowSpeed: 0.02, ripple: 0.12, color: 0x07090b, envMapIntensity: 0.45 });
   tile.water = tile.gutterWater = 1;
   atlas.puddle = { cells: [[0, 0, 1, 1]], note: '0–1 UV quad a few mm above asphalt; soft irregular edge via opacity' };
 
@@ -488,7 +656,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   pbr('woodSidingPlain', 'white_planks_clean', { target: '#ece6d8', parallax: 0.006, soot: 0.12, macro: [0.06, 0.3, 0.3] });
   pbr('trim', 'white_planks_clean', { target: '#ece6d8', rough: 0.8, macro: [0.05, 0.5] });
   pbr('stucco', 'white_stucco', { target: '#c9bda4', soot: 0.25, macro: [0.1, 0.2, 0.3] });
-  pbr('concrete', 'brushed_concrete_03', { target: '#9a958b', tile: 2, soot: 0.3, macro: [0.12, 0.15, 0.3] });
+  pbr('concrete', 'brushed_concrete_03', { target: '#9a958b', sat: 0.5, tile: 2, soot: 0.3, macro: [0.12, 0.15, 0.3] });
   pbr('corrugated', 'corrugated_iron_02', { target: '#8c8e8a', metal: 0.55, parallax: 0.01, macro: [0.15, 0.3, 0.2] });
   pbr('roofTar', 'tarred_gravel', { target: '#3b3a38', tile: 3, macro: [0.15, 0.08], rough: 0.9 });
   pbr('roofGravel', 'tarred_gravel', { target: '#8f8a80', macro: [0.12, 0.1] });
@@ -819,45 +987,102 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   }
 
   // ================================================================ VEGETATION
-  function leafCard(name, palette, leaves, shape, seed) {
-    const N = C(256);
-    const t = makeCanvasTexture(N, N, (ctx) => {
-      const rng = rngFor(seed);
+  // Cards draw colour and coverage on separate canvases: colour is opaque (leaf colour bleeds under the cut-out, so
+  // mips never fringe dark) and alpha is cut with a screen-space dither (TAA resolves it) instead of a hard alphaTest.
+  // Back-lit translucency: leaves glow warm when the camera looks toward the sun (uniforms.sunDir / sunColor).
+  uniforms.sunDir = uniform(new THREE.Vector3(Math.sin(235 * Math.PI / 180) * Math.cos(0.21), Math.sin(0.21), -Math.cos(235 * Math.PI / 180) * Math.cos(0.21)).normalize());
+  uniforms.sunColor = uniform(new THREE.Color(1.0, 0.78, 0.52));
+  uniforms.translucency = uniform(0.9);
+  const ign = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)))));
+  function cardMaterial(name, drawFn, seed, { rough = 0.8, translucent = 1, bg = '#556b30' } = {}) {
+    const N = C(512);
+    const colT = makeCanvasTexture(N, N, (ctx) => { ctx.fillStyle = bg; ctx.fillRect(0, 0, N, N); drawFn(ctx, N, rngFor(seed), false); }, { repeat: false });
+    const aT = makeCanvasTexture(N, N, (ctx) => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, N, N); drawFn(ctx, N, rngFor(seed), true); }, { repeat: false, srgb: false });
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: rough, side: THREE.DoubleSide, transparent: false });
+    m.name = name;
+    const c = texture(colT, uv()).rgb.mul(materialColor);
+    m.colorNode = c;
+    m.opacityNode = texture(aT, uv()).r;
+    m.alphaTestNode = ign.mul(0.5).add(0.25);
+    if (translucent) {
+      const V = normalize(cameraPosition.sub(positionWorld));
+      const back = pow(max(dot(V.negate(), uniforms.sunDir), 0), 3);
+      m.emissiveNode = c.mul(uniforms.sunColor).mul(back.mul(uniforms.translucency).mul(translucent).add(0.06));
+    }
+    atlas[name] = { cells: [[0, 0, 1, 1]], note: 'one card per quad, 0–1 UV, double-sided, dithered alpha. Bend normals with tex.bendFoliageNormals(geometry, centre) for rounded crowns.' };
+    return (mats[name] = m);
+  }
+  function leafDraw(palette, leaves, size, palmate) {
+    return (ctx, N, rng, alpha) => {
       for (let k = 0; k < leaves; k++) {
         const x = N * (0.5 + (rng.next() - 0.5) * 0.9 * Math.sqrt(rng.next())), y = N * (0.5 + (rng.next() - 0.5) * 0.9 * Math.sqrt(rng.next()));
         const depth = Math.hypot(x - N / 2, y - N / 2) / (N / 2);
-        ctx.save(); ctx.translate(x, y); ctx.rotate(rng.range(0, Math.PI * 2));
-        const col = rng.pick(palette), k2 = 0.6 + 0.4 * depth + rng.range(-0.1, 0.1);
-        ctx.fillStyle = shade(col, k2);
-        const r = N * shape.size * rng.range(0.7, 1.2);
+        const rot = rng.range(0, Math.PI * 2), col = rng.pick(palette), k2 = 0.75 + 0.35 * depth + rng.range(-0.08, 0.08), r = N * size * rng.range(0.7, 1.2);
+        ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+        ctx.fillStyle = alpha ? '#fff' : shade(col, k2);
         ctx.beginPath();
-        if (shape.palmate) { for (let a = 0; a < 5; a++) { const an = a / 5 * Math.PI * 2; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); ctx.lineTo(Math.cos(an + 0.63) * r * 0.5, Math.sin(an + 0.63) * r * 0.5); } }
+        if (palmate) { for (let a = 0; a < 5; a++) { const an = a / 5 * Math.PI * 2; ctx.lineTo(Math.cos(an) * r, Math.sin(an) * r); ctx.lineTo(Math.cos(an + 0.63) * r * 0.55, Math.sin(an + 0.63) * r * 0.55); } }
         else ctx.ellipse(0, 0, r, r * 0.45, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = shade(col, k2 * 1.25); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(r * 0.8, 0); ctx.stroke();
+        if (!alpha) { ctx.strokeStyle = shade(col, k2 * 1.2); ctx.lineWidth = Math.max(1, N / 256); ctx.beginPath(); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(r * 0.8, 0); ctx.stroke(); }
         ctx.restore();
       }
-    }, { repeat: false });
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: shape.rough, alphaTest: 0.5, side: THREE.DoubleSide });
-    m.name = name; m.map = t;
-    atlas[name] = { cells: [[0, 0, 1, 1]], note: 'one leaf-cluster card per quad, 0–1 UV, alphaTest, double-sided' };
+    };
+  }
+  // London planes in January: a few late olive-yellow-brown leaves; ficus: dark glossy evergreen
+  cardMaterial('foliage', leafDraw(['#7d8a44', '#9c9a4c', '#b29a50', '#8c6e3c', '#6f7e3e'], 150, 0.035, true), 'plane', { bg: '#8a8444' });
+  cardMaterial('foliageFicus', leafDraw(['#3e5e30', '#4a6c36', '#36542a', '#56763a'], 300, 0.022, false), 'ficus', { rough: 0.5, bg: '#44622f', translucent: 0.6 });
+  // bare winter plane-tree twig tiers with hanging seed balls (and a few dead leaves)
+  cardMaterial('foliageBare', (ctx, N, rng, alpha) => {
+    const twig = (x, y, ang, len, w, depth) => {
+      const x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+      ctx.strokeStyle = alpha ? '#fff' : shade('#6e6656', 0.85 + 0.3 * rng.next()); ctx.lineWidth = w; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo((x + x2) / 2 + rng.range(-len, len) * 0.15, (y + y2) / 2 + rng.range(-len, len) * 0.15, x2, y2); ctx.stroke();
+      if (depth < 5) { const n = depth < 2 ? 3 : 2; for (let k = 0; k < n; k++) twig(x2, y2, ang + rng.range(-0.75, 0.75), len * rng.range(0.6, 0.8), Math.max(N / 512, w * 0.62), depth + 1); }
+      else if (rng.chance(0.12)) { // seed ball on a thin stalk
+        const by = y2 + N * 0.035; ctx.lineWidth = Math.max(1, N / 700); ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x2, by); ctx.stroke();
+        ctx.fillStyle = alpha ? '#fff' : '#5a4630'; ctx.beginPath(); ctx.arc(x2, by, N * 0.012, 0, 7); ctx.fill();
+        if (!alpha) { ctx.fillStyle = 'rgba(140,110,70,0.6)'; ctx.beginPath(); ctx.arc(x2 - N * 0.004, by - N * 0.004, N * 0.005, 0, 7); ctx.fill(); }
+      } else if (rng.chance(0.05)) { ctx.fillStyle = alpha ? '#fff' : rng.pick(['#8c6a36', '#a2803e']); ctx.beginPath(); ctx.ellipse(x2, y2, N * 0.018, N * 0.012, rng.range(0, 3), 0, 7); ctx.fill(); }
+    };
+    for (let k = 0; k < 3; k++) twig(N * (0.35 + k * 0.15), N * 0.98, -Math.PI / 2 + rng.range(-0.4, 0.4), N * 0.22, N / 70, 0);
+  }, 'bare', { bg: '#6a6252', rough: 0.9, translucent: 0 });
+  /** rewrite a foliage geometry's normals toward "outward from the crown centre" (amount 0..1) so cards shade like a volume */
+  function bendFoliageNormals(geometry, center = null, amount = 0.75) {
+    geometry.computeBoundingBox();
+    const c = center ? new THREE.Vector3(...(center.isVector3 ? center.toArray() : center)) : geometry.boundingBox.getCenter(new THREE.Vector3());
+    const p = geometry.attributes.position, n = geometry.attributes.normal; const v = new THREE.Vector3(), q = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).sub(c).normalize(); q.fromBufferAttribute(n, i);
+      if (q.dot(v) < 0) q.negate(); // double-sided cards: use the face side pointing outward
+      q.lerp(v, amount).normalize(); n.setXYZ(i, q.x, q.y, q.z);
+    }
+    n.needsUpdate = true; return geometry;
+  }
+  // bark: real London plane (Platanus) scan for normal / roughness / micro-detail, plus a soft world-space mottle
+  // (5–15 cm flakes of cream, olive-grey and grey-brown, no outlines, low contrast, seamless on any trunk mesh)
+  function barkMat(name, tones, { mottle = 1, normal = 0.8, rough = 1 } = {}) {
+    const S = sets.bark_platanus, uvN = uv().div(S.tile);
+    const m = new THREE.MeshStandardNodeMaterial({ roughness: 1 });
+    m.name = name;
+    const t = texture(S.c, uvN).rgb;
+    const Lm = dot(vec3(...(manifest.sets.bark_platanus.meanPacked ?? manifest.sets.bark_platanus.mean).map(lin)), LUMA);
+    const detail = pow(max(dot(t, LUMA), 1e-4).div(Lm), 0.55); // keep the scan's texture, soften its contrast
+    const pw = positionWorld.mul(vec3(1, 0.6, 1)); // flakes slightly taller than wide
+    const n1 = mx_noise_float(pw.mul(9)).add(mx_noise_float(pw.mul(21)).mul(0.35));
+    const n2 = mx_noise_float(pw.mul(6).add(vec3(13.1, 0, 7.7))).add(mx_noise_float(pw.mul(17)).mul(0.3));
+    const [c0, c1, c2] = tones.map(h => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); });
+    let col = mix(c0, c1, smoothstep(-0.15, 0.2, n1).mul(mottle));
+    col = mix(col, c2, smoothstep(0.1, 0.45, n2).mul(0.8 * mottle));
+    m.colorNode = col.mul(detail).mul(materialColor);
+    m.roughnessNode = texture(S.orh, uvN).g.mul(rough);
+    m.aoNode = mix(float(1), texture(S.orh, uvN).r, 0.6);
+    if (S.n && !LOW) m.normalNode = normalMap(texture(S.n, uvN), vec2(normal));
+    tile[name] = S.tile;
     return (mats[name] = m);
   }
-  // London planes in January keep some late olive-yellow-brown leaves; ficus is dark glossy evergreen
-  leafCard('foliage', ['#6b7a3a', '#8a8a42', '#a08a44', '#7a6034', '#5d6e34'], 150, { size: 0.07, palmate: true, rough: 0.8 }, 'plane');
-  leafCard('foliageFicus', ['#2e4a26', '#3a5a2c', '#28401f', '#44622f'], 260, { size: 0.045, palmate: false, rough: 0.5 }, 'ficus');
-  {
-    // London plane camouflage bark, 1 m tile (trunk circumference about 1.2 m)
-    const N = C(256);
-    const pal = [[125, 122, 90], [201, 193, 160], [143, 144, 121], [138, 116, 88], [170, 165, 130]];
-    const cell = (x, y) => { const u = x / N * 9 + fbm(x / N * 4, y / N * 4, 4, 41, 3) * 2.2, v = y / N * 6 + fbm(x / N * 4, y / N * 4, 4, 43, 3) * 2.2; return [Math.floor(u), Math.floor(v), u % 1, v % 1]; };
-    const H = (x, y) => { const [, , fu, fv] = cell(x, y); const e = Math.min(fu, 1 - fu, fv, 1 - fv); return e < 0.03 ? 0.35 : 0.55 + 0.1 * Math.min(1, e * 8) + 0.3 * fbm(x / N * 16, y / N * 16, 16, 47, 2); };
-    const t = pixelTexture(N, N, (x, y) => { const [cu, cv] = cell(x, y); const c = pal[Math.floor(hash2(((cu % 9) + 9) % 9, ((cv % 6) + 6) % 6, 49) * pal.length)]; const k = (H(x, y) < 0.4 ? 0.8 : 0.95) + 0.1 * fbm(x / N * 20, y / N * 20, 20, 51, 2); return [c[0] * k, c[1] * k, c[2] * k]; });
-    const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.85 });
-    m.name = 'bark'; m.colorNode = texture(t, uv()).rgb.mul(materialColor);
-    if (!LOW) m.normalNode = normalMap(texture(normalTexture(N, N, H, 3), uv()), vec2(1));
-    mats.bark = m; tile.bark = 1;
-  }
+  barkMat('bark', ['#7f7660', '#a8a184', '#c4bc98'], { mottle: 1, normal: 0.7 });          // London plane: grey-brown, olive, cream
+  barkMat('barkFicus', ['#7c7a74', '#8c8a83', '#96938b'], { mottle: 0.5, normal: 0.35, rough: 0.9 }); // ficus: smooth grey
   pbr('hedge', 'leafy_grass', { target: '#3f5a2a', tile: 0.8, normal: 1.6, macro: [0.25, 1.2] });
 
   // ================================================================ CARS
@@ -961,7 +1186,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     track(t, W, H, 8);
     return t;
   })();
-  const envUsers = ['glass', 'glassDark', 'windowLit', 'storefrontGlass', 'carPaint', 'carGlass', 'chrome', 'water', 'gutterWater', 'puddle', 'wetAsphalt'];
+  const envUsers = ['glass', 'glassDark', 'windowLit', 'storefrontGlass', 'carPaint', 'carGlass', 'chrome', 'water', 'gutterWater', 'puddle']; // ground PBR (incl. wetAsphalt) follows scene.environment, so adjoining surfaces match
   function setEnvMap(t) { for (const n of envUsers) if (mats[n]) { mats[n].envMap = t; mats[n].needsUpdate = true; } lib.envMap = t; texs.envMap = t; }
 
   // ------------------------------------------------------------ finish
@@ -977,7 +1202,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   stats.ms = Math.round(performance.now() - T0);
   stats.gpuMB = +(stats.gpuBytes / 1048576).toFixed(1);
   stats.downloadMB = +(stats.downloadBytes / 1048576).toFixed(2);
-  const lib = { mat, tex: texs, atlas, tile, uniforms, envMap, emissives, makeCanvasTexture, makeSignAtlas, triplanar, makeWater, setEnvMap, stats, quality };
+  const lib = { mat, tex: texs, atlas, tile, uniforms, envMap, emissives, makeCanvasTexture, makeSignAtlas, triplanar, makeWater, asphaltTracks, trackMask, bendFoliageNormals, setEnvMap, stats, quality };
   setEnvMap(envMap);
   if (typeof window !== 'undefined') window.__texStats = stats;
   console.info(`[tex] ${Object.keys(mats).length} materials, ${stats.textures} textures, ~${stats.gpuMB} MB GPU, ${stats.downloadMB} MB KTX2; load ${stats.loadMs} ms, build ${stats.buildMs} ms`);

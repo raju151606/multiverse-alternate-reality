@@ -23,6 +23,7 @@ export const SETS = [
   { id: 'corrugated_iron_02',             res: '1k', size: 1024, nsize: 512,  rsize: 512, disp: true, use: 'corrugated: galvanised sheet' },
   { id: 'painted_metal_shutter',          res: '1k', size: 1024, nsize: 512,  rsize: 512, use: 'rollupDoor, metalPaint' },
   { id: 'leafy_grass',                    res: '1k', size: 1024, nsize: 512,  rsize: 512, use: 'lawn, lawnDry (tinted)' },
+  { id: 'bark_platanus',                  res: '1k', size: 1024, nsize: 512,  rsize: 512, disp: true, use: 'bark: London plane (Platanus) mottled bark' },
   { id: 'stadium_limestone_gravel_floor', res: '1k', size: 1024, nsize: 512,  rsize: 512, use: 'path: decomposed granite' },
 ];
 // Poly Haven map names per local file key.

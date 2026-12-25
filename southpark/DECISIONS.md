@@ -14,3 +14,9 @@ Each accepted layer change gets one line: date, layer, what changed, why, and th
 | 2026-12-25 | 8 Trees/grass | branching trees with clusters at branch ends; grass colour and lighting fixed | blobby canopies, blue-green grass | leaves 20k → 37k tris; bark 11.5k → 21k; grass 48k → 60k blades (1 draw) |
 | 2026-12-25 | budget | merged tiny chunk pieces, fixed the wire shadow bug, trimmed shadow casters, cheaper low tier | roads were over 90 calls; low ≈ high | calls 94 → 86 (high), 93 → 75 (low); tris 200k → 243k (high), 153k → 143k (low) |
 | 2026-12-25 | 10 Small movers | steamVents = 2 fixed manholes | particles need fixed visible spots | random ≤4 → 2 fixed |
+| 2026-12-25 | 2 Materials | asphalt albedo lifted (#4f4d4b), aggregate grain, texture bombing; wetness ≤12% colour | judge A: asphalt black, std-dev 2.6 | neutral luma 72 → 88, std 0.7 → 2.6; in-game shade 12.6 → 19.1 |
+| 2026-12-25 | 7 Wet | puddle dark base, noise soft edge, Fresnel opacity, envMapIntensity 0.45 | puddles read as bright slabs | — |
+| 2026-12-25 | 8 Trees | CC0 bark_platanus scan with soft world mottle; dithered foliage alpha, back-light translucency, foliageBare for January | cartoon bark, aliased blotchy leaves | download 4.48 → 4.76 MB |
+| 2026-12-25 | 2 Materials | sidewalk per-slab variation, 7% replaced slabs, gum, stains, cracks, joint grime | sterile cool sidewalk | neutral #979789 → #a7a59b, std 3.2 → 10.2 |
+| 2026-12-25 | 8 Grass | lawn albedo lifted, dry and dirt patches, grassColor uniforms | too dark and saturated | lit luma 54 → 84 |
+| 2026-12-25 | 3 Sky light | interim scene.environment = tex.envMap, hemisphere 0.9 → 0.25 (placeholder finishing) | no IBL meant shaded ground stayed dark | shaded asphalt luma 19 → 35, lawn 30 → 54 |
