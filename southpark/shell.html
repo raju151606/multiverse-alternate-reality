@@ -11,6 +11,7 @@ html,body{margin:0;height:100%;background:#1a1612;overflow:hidden;font-family:"H
 #hud-clock{position:absolute;top:18px;right:22px;font-size:20px;letter-spacing:.06em;text-shadow:0 1px 3px #0008}
 #loading{position:fixed;inset:0;display:grid;place-items:center;background:#1a1612;font-size:14px;letter-spacing:.3em;transition:opacity .6s}
 body.ready #loading{opacity:0;pointer-events:none}
+body.ready.shot #loading{display:none}
 body.nohud #hud{display:none}
 /* FINISHING_STYLES */
 </style>

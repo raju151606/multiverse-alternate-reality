@@ -6,7 +6,7 @@ export function createTraffic(layout, rng) {
   return {
     parked,
     cars: [],
-    colliders(add) { for (const p of parked) add.addCircle(p.x, p.z, 1.0, 'parked'); },
+    colliders(add) { for (const p of parked) add.addOrientedBox(p.x, p.z, 0.9, 2.35, p.heading, 1.4, 'parked'); },
     step(dt, world) {},
   };
 }

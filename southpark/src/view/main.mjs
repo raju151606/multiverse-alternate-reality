@@ -1,5 +1,5 @@
 // Coordinator-owned entry point: renderer, loop, camera, input → sim. See RULEBOOK §5, §9.
-import * as THREE from 'three';
+import * as THREE from 'three/webgpu';
 import { createWorld, FIXED_DT } from '../sim/world.mjs';
 import { makeRng } from '../sim/rng.mjs';
 import { createTextureLibrary } from './textures.mjs';
@@ -17,11 +17,17 @@ const paused = params.get('pause') === '1';
 const startT = params.get('t'); // "HH:MM"
 const startMinutes = startT ? (+startT.split(':')[0]) * 60 + (+startT.split(':')[1] || 0) : undefined;
 
+async function main() {
+if (params.has('shot')) document.body.classList.add('shot');
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'high', powerPreference: 'high-performance', preserveDrawingBuffer: params.has('shot') });
+// WebGPU first, automatic WebGL2 fallback (?gl=1 forces WebGL2).
+const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPreference: 'high-performance', forceWebGL: params.get('gl') === '1' });
+await renderer.init();
+window.__backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
+document.body.dataset.backend = window.__backend;
 renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = quality === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft was removed in WebGPURenderer; finishing may switch to VSM
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -29,8 +35,9 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1400);
 
-const world = createWorld({ seed: +(params.get('seed') || 2000), startMinutes });
-const tex = createTextureLibrary(THREE, renderer, quality);
+globalThis.__RAPIER_WASM_URL__ = new URL('assets/rapier.wasm', location.href).href;
+const world = await createWorld({ seed: +(params.get('seed') || 2000), startMinutes });
+const tex = await createTextureLibrary(THREE, renderer, quality);
 const ctx = { THREE, scene, renderer, camera, layout: world.layout, tex, quality, rng: s => makeRng('view:' + s), world: null };
 // world is NOT exposed to view modules for writing; they receive state in update().
 
@@ -38,7 +45,7 @@ const modules = [];
 for (const [name, mod] of [['roads', roads], ['buildings', buildings], ['cars', cars], ['people', people], ['finishing', finishing]]) {
   const t0 = performance.now();
   try {
-    const m = mod.build(ctx) || {};
+    const m = (await mod.build(ctx)) || {};
     if (m.group) { m.group.name = name; scene.add(m.group); }
     m.name = name; modules.push(m);
   } catch (e) { console.error('[build]', name, e); }
@@ -52,7 +59,7 @@ const input = { moveX: 0, moveZ: 0, run: false, fastTime: false };
 addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.code === 'KeyT') input.fastTime = !input.fastTime;
-  if (e.code === 'KeyQ') { localStorage.setItem('sp2000.q', quality === 'high' ? 'low' : 'high'); location.reload(); }
+  if (e.code === 'KeyQ') { const tiers = ['low', 'medium', 'high']; localStorage.setItem('sp2000.q', tiers[(tiers.indexOf(quality) + 1) % 3]); location.reload(); }
   if (e.code === 'KeyH') document.body.classList.toggle('nohud');
 });
 addEventListener('keyup', e => keys.delete(e.code));
@@ -115,6 +122,7 @@ function readInput() {
 }
 
 // ---------- camera ----------
+let camDist = 5.2;
 function updateCamera(dt) {
   if (fixedCam && CAMS[fixedCam]) {
     const c = CAMS[fixedCam];
@@ -134,11 +142,12 @@ function updateCamera(dt) {
   const k = Math.min(1, dt * 10);
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (tz - cam.z) * k;
   let dist = cam.dist;
-  // pull the camera in rather than through walls
-  for (let d = 0.6; d <= cam.dist; d += 0.35) {
-    const px = cam.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * d, pz = cam.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * d;
-    if (world.colliders.resolve(px, pz, 0.2).hit && world.layout.surfaceAt(px, pz) === 'lot') { dist = Math.max(1.2, d - 0.4); break; }
-  }
+  // pull the camera in rather than through walls (physics ray from the head toward the camera)
+  const dx = Math.sin(cam.yaw) * Math.cos(cam.pitch), dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * Math.cos(cam.pitch);
+  const hit = world.raycast(cam.x, cam.y, cam.z, dx, dy, dz, cam.dist + 0.3);
+  if (hit !== null) dist = Math.max(0.8, hit - 0.3);
+  camDist += (dist - camDist) * Math.min(1, dt * (dist < camDist ? 20 : 3));
+  dist = camDist;
   camera.position.set(
     cam.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist,
     Math.max(world.layout.groundHeight(cam.x, cam.z) + 0.4, cam.y + Math.sin(cam.pitch) * dist),
@@ -157,7 +166,7 @@ addEventListener('resize', resize); resize();
 
 let acc = 0, last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 const stats = window.__stats = { calls: 0, triangles: 0, fps: 0, textures: 0, geometries: 0, frames: 0 };
-function frame(now) {
+function frame(now = performance.now()) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   readInput();
   if (!paused) {
@@ -168,12 +177,12 @@ function frame(now) {
   }
   updateCamera(dt);
   for (const m of modules) { try { m.update?.(world.state, dt, ctx); } catch (e) { if (!m._err) console.error('[update]', m.name, e); m._err = true; } }
-  renderer.info.autoReset = false; renderer.info.reset();
   if (fin.render) fin.render(renderer, scene, camera, dt); else renderer.render(scene, camera);
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
-  Object.assign(stats, { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, fps: Math.round(fps), textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries });
+  Object.assign(stats, { calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, fps: Math.round(fps), textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, backend: window.__backend });
   stats.frames++;
   if (stats.frames === 8) { window.__ready = true; document.body.classList.add('ready'); }
-  requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
+renderer.setAnimationLoop(frame);
+}
+main().catch(e => { console.error(e); document.getElementById('loading').textContent = 'Could not start: ' + e.message; });

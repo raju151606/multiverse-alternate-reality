@@ -16,20 +16,27 @@ One real-feeling city block you can walk around in a browser. It is **South Park
 - **Life.** Cars drive and stop at signals, people walk, sit and wait at crossings, and the clock moves.
 - It is **not** cartoon low-poly. Shapes can be simple, but edges get bevels, trim, cornices or sills, so silhouettes are never plain boxes.
 
-**Not allowed:** real brand names, logos or trademarks, including real company names on signs (startups, shops and car makes must be invented); copied game assets or a recreation of any specific game's look or HUD; external network requests at runtime; image or model files. Everything is generated in code.
+**How we get there (from the research doc "Browser 3D games and demos to aim for", Tech toolkit):** Three.js on **WebGPU** with automatic WebGL2 fallback. **TSL** node shaders and a TSL post stack (GTAO ambient occlusion, bloom, screen-space reflections on wet or glossy surfaces where affordable, TRAA or SMAA anti-aliasing, a colour grade, and god rays when the sun is behind buildings). **Real CC0 PBR textures** (Poly Haven), GPU-compressed as **KTX2**. Models as **GLB with meshopt** compression, either built by rules in code or authored in Blender (the `bpy` module) and baked with **ambient occlusion painted in ahead of time**. **One copy drawn many times** (instancing) for every repeated thing. **LOD and culling**: chunked statics, simpler far away, nothing drawn off-camera. **A quality manager** that watches frame time and quietly lowers resolution, shadows and effects. **A real grass system** in the park (instanced blades with wind, Bruno Simon / False Earth style; we do not buy Grassworks). **Rapier** physics with simple invisible shapes. **Recast** navigation for crowds. **Rigged human characters** with baked-animation crowds (full skeletons only near the player). **Simulation kept separate** from drawing.
+
+**Not allowed:** real brand names, logos or trademarks, including real company names on signs (startups, shops and car makes must be invented); copied game assets or a recreation of any specific game's look or HUD; runtime requests to any server other than the game's own folder; assets whose licence is not CC0, public domain, or our own (every third-party asset is listed in `public/assets/CREDITS.md`); paid assets without the user's yes (Grassworks is $100: not bought).
 
 ## 2. Weight budget (hard limits a judge enforces)
 
+"As light as possible but as good as GTA 6 goes." For reference, the research shows Bricelab's first load at 3 MB and Shopify's game under 20 MB.
+
 | Item | Limit |
 |---|---|
-| Built `SouthPark2000.html` (single file, all code inline) | ≤ 1.5 MB |
-| Draw calls in any view | ≤ 350 |
-| Triangles in view | ≤ 600k |
-| Procedural texture size | ≤ 1024² each, ≤ 40 MB GPU total |
-| Load to first frame | < 3 s on a laptop |
-| Frame rate | 60 fps on a 2020 integrated GPU at 1080p on "high"; quality "low" must exist |
+| JS bundle (`main.js`) | ≤ 600 KB gzipped (currently three r188 WebGPU + sim ≈ 360 KB) |
+| Physics wasm (Rapier, loaded as an asset) | ≈ 1.2 MB gzipped (accepted cost) |
+| **First playable load, everything transferred** | **≤ 8 MB** (code + wasm + KTX2 textures + GLB models for the block) |
+| Whole build folder | ≤ 20 MB |
+| Draw calls in any view | ≤ 400 (high), ≤ 200 (low) |
+| Triangles in view | ≤ 1.5 M (high), ≤ 500 k (low) |
+| Textures | KTX2 (Basis: UASTC for normals, ETC1S for colour); 1k by default, 2k only for asphalt, sidewalk and brick; GPU memory ≤ 160 MB |
+| Load to first frame | < 4 s on a laptop on a fast connection |
+| Frame rate | 60 fps on a 2020 integrated GPU at 1080p on "high". Quality tiers `low`, `medium`, `high` are chosen automatically by the quality manager and can be overridden with Q |
 
-How to stay light: **instance everything repeated** (windows, cars, people, trees, lamps, meters, parked cars) with `InstancedMesh`, or **merge static geometry per material** (`BufferGeometryUtils.mergeGeometries`). Share materials through the texture library, and never build one material per building. Use one shadow-casting sun with shadows limited to the play area (an orthographic shadow camera about 260 m wide, 2048 map).
+How to stay light: **instance everything repeated** with `InstancedMesh`, or **merge static geometry per material per chunk** (`BufferGeometryUtils.mergeGeometries`). Share materials through the texture library, and never build one material per building. Use one shadow-casting sun with shadows limited to the play area. Static AO is baked, not computed per frame, wherever possible. Pool cars and people.
 
 ## 3. Units, axes and sizes
 
@@ -92,24 +99,28 @@ All numbers are defined in code in `src/sim/layout.mjs`, which is the single sou
 ```
 southpark/
   RULEBOOK.md            coordinator
-  build.mjs              coordinator: esbuild bundle → ../SouthPark2000.html
+  build.mjs              coordinator: esbuild → dist/ (index.html, main.js, assets/)
   shell.html             coordinator (HUD markup: finishing may edit)
   tools/shots.mjs        coordinator: headless screenshots + perf stats for judges
+  tools/serve.mjs        coordinator: static server for dist/
+  tools/fetch-*.mjs      asset fetchers (download into assets-src/, gitignored)
+  tools/pack-*.mjs       asset packers (KTX2 / GLB+meshopt into public/assets/, committed)
+  public/assets/         shipped assets: tex/*.ktx2, models/*.glb, basis/ transcoder, CREDITS.md
   src/sim/               THE WORLD SIMULATION: plain JS, no three.js, no DOM
     rng.mjs              coordinator: seeded RNG
     layout.mjs           coordinator: map data (roads, lots, park, lanes, signals)
-    world.mjs            coordinator: createWorld(seed), step(dt, input), clock, player
-    collide.mjs          coordinator: static colliders
-    traffic.mjs          CARS builder: vehicles, lanes, signals, parked cars list
-    pedestrians.mjs      PEOPLE builder: walkers, crossings, idlers
+    world.mjs            coordinator: createWorld(seed) (async: Rapier init), step(dt, input), clock, signals, player controller
+    collide.mjs          coordinator: 2D collider grid mirror for cheap sim queries
+    traffic.mjs          CARS builder: vehicles, lanes, parked cars list
+    pedestrians.mjs      PEOPLE builder: walkers on a Recast navmesh, crossings, idlers
   src/view/              THE VISUALS: reads sim state, never writes it
-    main.mjs             coordinator: renderer, loop, camera, input → sim
-    textures.mjs         TEXTURES builder: procedural texture and material library
-    roads.mjs            ROADS builder: streets, sidewalks, curbs, markings, park ground, street furniture
+    main.mjs             coordinator: WebGPURenderer, loop, camera, input → sim
+    textures.mjs         TEXTURES builder: PBR (KTX2) + procedural atlases → material library
+    roads.mjs            ROADS builder: streets, sidewalks, curbs, markings, park ground, grass, trees, street furniture
     buildings.mjs        BUILDINGS builder: all lot buildings and context frontage
     cars.mjs             CARS builder: vehicle meshes (instanced), driven by sim traffic
-    people.mjs           PEOPLE builder: person meshes (instanced) and the player avatar
-    finishing.mjs        FINISHING builder: sun, sky, fog, skyline, post-processing, HUD, quality
+    people.mjs           PEOPLE builder: characters (rigged, baked-animation crowd) and the player avatar
+    finishing.mjs        FINISHING builder: sun, sky, fog, skyline, TSL post stack, quality manager, HUD
   test/sim.test.mjs      sim tests (node --test)
 ```
 
@@ -120,10 +131,10 @@ southpark/
 
 **The view-module contract.** Every view module exports:
 ```js
-export function build(ctx) → { group?: THREE.Object3D, update?(state, dt, ctx), dispose?() }
+export async function build(ctx) → { group?: THREE.Object3D, update?(state, dt, ctx), dispose?() }   // may be async (asset loading)
 // ctx = { THREE, scene, renderer, camera, layout, tex, quality, rng(seed) , addCollider? }
 ```
-`tex` is the object returned by `textures.mjs → createTextureLibrary(THREE, renderer, quality)`. Builders get materials from `tex.mat.<name>` and do not make their own textures. If a material is missing, the texture builder adds it.
+`THREE` is the `three/webgpu` namespace. `tex` is the object returned by `await textures.mjs → createTextureLibrary(THREE, renderer, quality)`. Builders get materials from `tex.mat.<name>` and do not make their own textures. If a material is missing, the texture builder adds it.
 
 **The `world.state` shape** (builders may add fields in their own section):
 ```js
@@ -172,9 +183,16 @@ WASD or arrow keys to move, Shift to run, mouse drag (or pointer lock on click) 
 - **Instance colours:** car paint, clothing, skin, awnings and paint variants use one shared white-based material plus `InstancedMesh.setColorAt` or vertex colours. Do not clone a material per colour.
 - **Signals** are computed in `world.mjs` (coordinator) from `layout.signals` and `SIGNAL_CYCLE`. Traffic and pedestrians read `state.signals`.
 - **Colliders:** buildings collide as their lot footprint, so facades sit on the lot's front edge with zero setback. Bays, stoops, awnings and fire escapes may project up to 0.9 m over the sidewalk. Parking lots don't collide. Furniture and park-tree positions come from `layout.furniture` and `layout.park`, and the roads view must render exactly those.
+- **Rendering tech:** `WebGPURenderer` with automatic WebGL2 fallback. **No `onBeforeCompile`, `ShaderMaterial` or `EffectComposer`.** Custom shading uses TSL (`three/tsl`, node materials). Post-processing uses `THREE.RenderPipeline` with nodes from `three/addons/tsl/display/*`. Import add-ons as `three/addons/...`.
+- **Assets:** textures ship as KTX2 (`KTX2Loader`, transcoder in `assets/basis/`), and models as GLB with meshopt (`GLTFLoader` + `MeshoptDecoder`). Fetch scripts download sources into `assets-src/` (gitignored, never shipped raw). Pack scripts write `public/assets/`. Every third-party asset gets a line in `public/assets/CREDITS.md` (name, source URL, licence).
+- **Chunks, LOD and culling:** static geometry is merged per material **per chunk** (the block is split into 4 quadrants, plus the park, plus the 4 context sides), so frustum culling works. Context and distant geometry use simpler LODs. InstancedMesh bounding spheres must be computed. Expose `group.userData.lod?(cameraPos)` if you swap detail by distance.
+- **Quality tiers:** `ctx.quality` is `'low' | 'medium' | 'high'`. Every builder must make its part cheaper on lower tiers (fewer instances, no normal maps, simpler LOD).
+- **Physics:** sim colliders are Rapier shapes created through `world.colliders` (`addBox`, `addCircle`, `addOrientedBox`). Characters collide with simple shapes only.
 - **Environment map:** `tex.envMap` (a PMREM of a procedural sky) is used for glass and car reflections. Finishing may replace it and sets `scene.environment`.
 
 ## 11. Material catalogue (`tex.mat.<name>`): the textures builder must provide all of these
+
+Hero surfaces (asphalt, sidewalk, brick, siding, plaster, metal, roofs, lawn and gravel) use real Poly Haven CC0 PBR sets: colour, normal and roughness (or ARM). Atlases (signs, lit windows, ground decals) and markings stay procedural on canvas.
 
 Ground: `asphalt`, `asphaltWorn`, `asphaltPatch`, `markWhite`, `markYellow`, `crosswalk`, `sidewalk` (slabs with joints about every 1.5 m), `curb`, `gutter`, `lawn`, `lawnDry`, `path` (decomposed granite), `lotPaving` (cracked concrete), `manhole`, `stormDrain`, `groundDecals` (atlas: oil stains, cracks, tyre marks, gum spots).
 Buildings: `brickRed`, `brickOxblood`, `brickPainted`, `woodSiding` (white base, tinted by vertex colour), `trim`, `stucco`, `concrete`, `corrugated`, `roofTar`, `roofGravel`, `glass`, `glassDark`, `windowLit` (atlas: lit interiors, warm and CRT-blue variants), `storefrontGlass`, `awning` (white base, tinted), `metalDark`, `metalPaint`, `rollupDoor`, `signs` (atlas made with `tex.makeSignAtlas(entries)`).
@@ -186,6 +204,27 @@ People: `skin` (instance-tinted), `cloth` (instance-tinted), `denim`, `hair`, `s
 ## 12. Builder workflow
 
 1. Edit only your own files (§5). If you need something from another part (a material, a layout field or a state field), use a fallback and list the request in your final report. The coordinator routes it.
-2. `npm test` must pass. Build with `npm run build`. For screenshots, run `node tools/shots.mjs --out=shots/<your-part> [cams…]` and **look at the PNGs yourself** before reporting. Headless WebGL is software-rendered, so its fps number means nothing; judge performance by draw calls and triangles.
+2. `npm test` must pass. Build with `npm run build` (output: `dist/`; play it with `node tools/serve.mjs`). For screenshots, run `node tools/shots.mjs --out=shots/<your-part> [cams…]` and **look at the PNGs yourself** before reporting. Screenshots use the WebGL2 fallback (headless WebGPU screenshots come out blank). Rendering is software, so the fps number means nothing; judge performance by draw calls and triangles.
 3. Don't commit or push. The coordinator commits after each part passes review.
 4. Your final report states what you built, the draw-call and triangle cost of your part, known gaps, and any requests.
+
+## 13. Toolkit decisions (research doc → this slice)
+
+| Research item | Decision for this slice |
+|---|---|
+| Three.js + WebGPU (WebGL fallback), TSL | **Used** (three r188 `WebGPURenderer`) |
+| Babylon.js 9 (thousands of night lights) | Not used: one engine only. Night windows are emissive atlases, and street lights use a few real lights near the camera plus emissive heads |
+| Gaussian splats (Spark, PlayCanvas) | Not used: no landmark in this block looked the same in 2000 and was scanned |
+| Load by neighbourhood / chunks, LOD, culling, pooling | **Used** at block scale (chunked statics, context LOD, pooled cars and people). The layout is chunk-ready for neighbouring blocks |
+| Light painted in ahead of time | **Partly**: AO baked into building and street geometry (vertex AO or Blender bake). The sun stays live because the clock moves |
+| Squeezed files: KTX2, glTF/GLB, meshopt, glTF Transform | **Used** (`tools/pack-*.mjs`) |
+| Quality that adjusts itself | **Used** (finishing's quality manager) |
+| Poly Haven (CC0) | **Used** for PBR textures (and HDRI reference for the sky tones) |
+| Grassworks ($100) | **Not bought** (needs the user's yes). A free equivalent is built in roads.mjs |
+| Rapier | **Used** in the sim (player controller and colliders; vehicles later) |
+| Recast Navigation | **Used** by pedestrians.mjs (navmesh built from layout surfaces in the sim, headless) |
+| Blender (`bpy` from PyPI), Geometry Nodes | **Allowed** for offline modelling and AO bakes in `tools/` (never needed at runtime) |
+| MPFB 2 / MakeHuman (CC0 assets on GitHub), Mixamo, Quaternius | People: MakeHuman/MPFB 2 CC0 assets through Blender if feasible. Mixamo needs an Adobe login, and Quaternius downloads only through itch.io's purchase flow, so both need the user. A coded rigged-human fallback is acceptable for this slice |
+| Baked-animation crowds (VAT) | **Used**: animation baked to a texture, with full skeletons only near the player |
+| Forma/Sculta (GPL-3.0) | Not used (licence would bind our code) |
+| OpenHistoricalMap / OSM | Reference only for this block's real 2000 layout. Our geometry is our own |

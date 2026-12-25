@@ -1,6 +1,7 @@
 // The world simulation. Deterministic, headless, no three.js / DOM. See RULEBOOK.md §5.
 import { makeRng } from './rng.mjs';
 import { createLayout, SIGNAL_CYCLE } from './layout.mjs';
+import RAPIER from '@dimforge/rapier3d-compat';
 import { createColliders } from './collide.mjs';
 import { createTraffic } from './traffic.mjs';
 import { createPedestrians } from './pedestrians.mjs';
@@ -15,14 +16,43 @@ export function signalPhase(t, offset) {
   return { phase: 'all-red', remaining: 0 };
 }
 
+let rapierReady = null;
+export function initPhysics() { return (rapierReady ||= RAPIER.init()); }
+
 /**
+ * Async: physics (Rapier, WebAssembly) must initialise first.
  * opts: { seed, startMinutes, timeScale } — timeScale = game seconds per real second (default 30: 1 game min = 2 s).
  */
-export function createWorld(opts = {}) {
+export async function createWorld(opts = {}) {
+  await initPhysics();
   const seed = opts.seed ?? 2000;
   const layout = createLayout(seed);
   const rng = makeRng(seed * 7 + 1);
-  const colliders = createColliders();
+  // Physics: Rapier world with simple invisible shapes (boxes for buildings, cylinders for poles/trees).
+  const phys = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  phys.timestep = FIXED_DT;
+  const ground = phys.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  phys.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setTranslation(0, -0.5, 0), ground);
+  // curbs/sidewalks are handled as smooth height in groundHeight(); the controller uses autostep for them.
+  const grid = createColliders(); // cheap 2D mirror for sim-internal queries (traffic, peds)
+  const colliders = {
+    get count() { return grid.count; },
+    addBox(x0, z0, x1, z1, tag, height = 20) {
+      phys.createCollider(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, height / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, height / 2, (z0 + z1) / 2), ground);
+      return grid.addBox(x0, z0, x1, z1, tag);
+    },
+    addCircle(x, z, r, tag, height = 3) {
+      phys.createCollider(RAPIER.ColliderDesc.cylinder(height / 2, r).setTranslation(x, height / 2, z), ground);
+      return grid.addCircle(x, z, r, tag);
+    },
+    /** Oriented box (e.g. a parked car). heading per RULEBOOK §10. */
+    addOrientedBox(x, z, halfW, halfL, heading, height, tag) {
+      const q = { x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) };
+      phys.createCollider(RAPIER.ColliderDesc.cuboid(halfW, height / 2, halfL).setTranslation(x, height / 2, z).setRotation(q), ground);
+      return grid.addCircle(x, z, Math.min(halfW, halfL), tag);
+    },
+    resolve: (x, z, r) => grid.resolve(x, z, r),
+  };
   for (const l of layout.lots) if (l.arch !== 'parking') colliders.addBox(l.x0, l.z0, l.x1, l.z1, 'lot:' + l.id);
   const R = { streetlight: 0.2, parklamp: 0.15, hydrant: 0.25, streettree: 0.35, trashcan: 0.35, mailbox: 0.35, payphone: 0.4, newsbox: 0.3, busstop: 0.6, stopsign: 0.08, meter: 0.08 };
   for (const f of layout.furniture) if (R[f.kind]) colliders.addCircle(f.x, f.z, R[f.kind], f.kind);
@@ -43,7 +73,36 @@ export function createWorld(opts = {}) {
     signals: layout.signals.map(s => ({ id: s.id, x: s.x, z: s.z, phase: 'ns-green', remaining: 0 })),
     peds: pedsSim.peds,
   };
-  const world = { layout, colliders, state, rng };
+  const world = { layout, colliders, state, rng, physics: phys, RAPIER };
+  // Player: kinematic capsule driven by Rapier's character controller.
+  const P = state.player;
+  const pBody = phys.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(P.x, P.y + 0.9, P.z));
+  const pCol = phys.createCollider(RAPIER.ColliderDesc.capsule(0.58, P.radius), pBody);
+  const controller = phys.createCharacterController(0.02);
+  controller.enableAutostep(0.3, 0.2, true);
+  controller.enableSnapToGround(0.3);
+  controller.setApplyImpulsesToDynamicBodies(true);
+  // Moving cars: kinematic bodies the traffic sim positions each step (pool grows as needed).
+  const carBodies = [];
+  function syncCars() {
+    for (let i = 0; i < state.cars.length; i++) {
+      let b = carBodies[i];
+      if (!b) {
+        b = phys.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+        phys.createCollider(RAPIER.ColliderDesc.cuboid(0.9, 0.7, 2.35).setTranslation(0, 0.7, 0), b);
+        carBodies[i] = b;
+      }
+      const c = state.cars[i];
+      b.setNextKinematicTranslation({ x: c.x, y: 0, z: c.z });
+      b.setNextKinematicRotation({ x: 0, y: Math.sin(c.heading / 2), z: 0, w: Math.cos(c.heading / 2) });
+    }
+    for (let i = state.cars.length; i < carBodies.length; i++) carBodies[i].setNextKinematicTranslation({ x: 0, y: -50, z: 0 });
+  }
+  /** Ray cast against static + dynamic shapes. Returns hit distance or null. */
+  world.raycast = (ox, oy, oz, dx, dy, dz, max) => {
+    const hit = phys.castRay(new RAPIER.Ray({ x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz }), max, true, undefined, undefined, pCol);
+    return hit ? hit.timeOfImpact : null;
+  };
 
   function stepPlayer(dt, input) {
     const p = state.player;
@@ -60,17 +119,16 @@ export function createWorld(opts = {}) {
       p.heading += d * Math.min(1, dt * 12);
     }
     const vx = Math.sin(p.heading) * p.speed, vz = Math.cos(p.heading) * p.speed;
-    let nx = p.x + vx * dt, nz = p.z + vz * dt;
-    let r = colliders.resolve(nx, nz, p.radius);
-    nx = r.x; nz = r.z;
-    // moving cars push the player aside (cars should also brake for the player — traffic.mjs)
-    for (const c of state.cars) {
-      const ddx = nx - c.x, ddz = nz - c.z, d = Math.hypot(ddx, ddz);
-      if (d < 1.6 && d > 1e-4) { nx = c.x + ddx / d * 1.6; nz = c.z + ddz / d * 1.6; }
-    }
-    p.x = nx; p.z = nz;
-    const gy = layout.groundHeight(p.x, p.z);
-    p.y += (gy - p.y) * Math.min(1, dt * 20); // step up/down curbs smoothly
+    // desired motion incl. following the ground height (curbs, lawn) and a little gravity
+    const gy = layout.groundHeight(p.x + vx * dt, p.z + vz * dt);
+    const dy = (gy - p.y) * Math.min(1, dt * 20) - 0.002;
+    controller.computeColliderMovement(pCol, { x: vx * dt, y: dy, z: vz * dt });
+    const m = controller.computedMovement();
+    const t = pBody.translation();
+    const nx = t.x + m.x, nz = t.z + m.z;
+    const ny = Math.max(gy, t.y - 0.9 + m.y);
+    pBody.setNextKinematicTranslation({ x: nx, y: ny + 0.9, z: nz });
+    p.x = nx; p.z = nz; p.y = ny;
     p.moving = p.speed > 0.15; p.running = running && p.moving;
   }
 
@@ -82,6 +140,8 @@ export function createWorld(opts = {}) {
     stepPlayer(dt, input);
     traffic.step(dt, world);
     pedsSim.step(dt, world);
+    syncCars();
+    phys.step();
   };
   return world;
 }
