@@ -167,6 +167,28 @@ state = {
 
 Judges review using `npm run shots` (screenshots of the standard viewpoints plus a stats JSON) and by reading the code. Every verdict is either `PASS` or `REVISE` with a numbered list of concrete fixes.
 
+
+### 7a. Minimum visual bar: the ten layers (judges reject anything that looks like the flat low-poly baseline)
+
+The user's reference is a procedural three.js scene that starts as a flat low-poly baseline and earns its look in ten layers, ending at about 40 fps on a laptop GPU. **The grey-box screenshots from the skeleton are that baseline, and none of it may survive.** Every layer below is required in the finished block, translated to South Park:
+
+| # | Layer | What it means here | Owner |
+|---|---|---|---|
+| 1 | **Displacement + triplanar texturing** | Real relief: brick courses, sills, cornices and curb edges are geometry or parallax, not flat colour. Textures never stretch: world-space or triplanar mapping (TSL `triplanarTexture`) on walls, curbs and terrain | textures, buildings, roads |
+| 2 | **Instanced foliage + wind** | Branching park trees (trunk → limbs → leaf clusters, not lollipops), street trees, hedges and grass blades, all swaying in TSL wind | roads |
+| 3 | **IBL + tone mapping** | The sky lights the scene: a golden-hour environment (PMREM) on every material, ACES or AgX tone mapping, film-style colour | finishing, textures |
+| 4 | **Soft shadows (PCSS-like)** | Shadows sharp at contact and softer the farther they fall (soft shadow filtering or VSM plus contact shadows), with a cascaded or fitted sun shadow over the play area | finishing |
+| 5 | **Ambient occlusion (GTAO)** | Darker where things crowd: GTAO in the post stack plus baked AO in corners, under cars, along curbs and in window reveals | finishing, + baked by each builder |
+| 6 | **Flow-map water** | Water that moves: gutter runoff streaming toward storm drains, puddles with live reflections (January in SF is wet), and a drinking fountain or irrigation trickle in the park | roads, textures |
+| 7 | **Soft particles** | Mist and spray: steam from a manhole or vent, fog wisps, leaves and dust kicked up, all depth-faded so they never show hard edges | finishing |
+| 8 | **Height fog** | Haze thickening lower down and with distance: the bay fog rolling in at street level, with the skyline fading to blue-grey | finishing |
+| 9 | **Volumetric god rays** | Light shafts through the park trees and down the street canyons when the low sun is behind buildings | finishing |
+| 10 | **Emissive + bloom** | Things that glow actually glow: sodium street lamps, signal heads, neon or lit signs, warm and CRT-blue windows, and car lights at dusk, with bloom | finishing, + emissive materials from every builder |
+
+**Judging rule:** a judge must answer for each of the ten layers whether it is *present and convincing* in the screenshots. Any part whose shots still show flat-coloured boxes, untextured or stretched surfaces, lollipop trees, hard uniform shadows, no AO, or dead emissives gets `REVISE`, whatever its other scores. Performance still counts: the finished block must hold at least 40 fps on a laptop integrated GPU on "high" and 60 fps on "medium". The quality manager makes up the difference.
+
+**Weight:** there is no single-file limit any more (see §2). Weight is spent where it buys visible quality, and nowhere else.
+
 ## 8. Standard viewpoints (for screenshots)
 
 Defined in `tools/shots.mjs` and reachable through `?cam=<name>`:
