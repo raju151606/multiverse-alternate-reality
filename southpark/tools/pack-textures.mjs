@@ -70,8 +70,13 @@ for (const s of SETS) {
   const files = { c: `${s.id}_c.ktx2`, n: `${s.id}_n.ktx2`, orh: `${s.id}_orh.ktx2` };
   const entry = { name: info.name, tile: tileM, size: s.size, nsize: s.nsize, rsize: s.rsize, files, height: !!s.disp, url: `https://polyhaven.com/a/${s.id}`, licence: 'CC0', authors: Object.keys(info.authors || {}), use: s.use };
   manifest.sets[s.id] = entry;
+  { // mean colour (sRGB 0–1) so the runtime can tint each set to the rulebook palette (§6)
+    const st = await sharp(join(dir, 'diff.jpg')).resize(64, 64).stats();
+    entry.mean = st.channels.slice(0, 3).map(c => +(c.mean / 255).toFixed(4));
+  }
   const skip = !force && (only.length ? !only.includes(s.id) : (await exists(join(out, files.orh))));
-  if (skip) { for (const f of Object.values(files)) total += (await stat(join(out, f))).size; continue; }
+  const sizes = async () => { entry.bytes = {}; for (const [k, f] of Object.entries(files)) total += (entry.bytes[k] = (await stat(join(out, f))).size); };
+  if (skip) { await sizes(); continue; }
   const t0 = Date.now();
 
   // ---- colour (AO baked) ----
@@ -117,7 +122,7 @@ for (const s of SETS) {
 
   await writeFile(join(out, files.c), cK); await writeFile(join(out, files.n), nK); await writeFile(join(out, files.orh), oK);
   const kb = (cK.length + nK.length + oK.length) / 1024;
-  total += cK.length + nK.length + oK.length;
+  await sizes();
   console.log(`[pack] ${s.id.padEnd(32)} c ${(cK.length / 1024).toFixed(0)} KB  n ${(nK.length / 1024).toFixed(0)} KB  orh ${(oK.length / 1024).toFixed(0)} KB  = ${kb.toFixed(0)} KB  (${Date.now() - t0} ms)`);
 }
 manifest.totalBytes = total;

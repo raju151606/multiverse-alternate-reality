@@ -20,10 +20,16 @@ const rapierWasmPlugin = {
     });
   },
 };
+// Add-ons (KTX2Loader, GLTFLoader, BufferGeometryUtils) import bare 'three'. Point exactly 'three' at the WebGPU
+// build so three ships once (esbuild's alias is a prefix match and would break 'three/tsl').
+const threeWebgpuPlugin = {
+  name: 'three-webgpu-only',
+  setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: join(here, 'node_modules/three/build/three.webgpu.js') })); },
+};
 await mkdir(join(out, 'assets'), { recursive: true });
 await cp(join(here, 'node_modules/@dimforge/rapier3d-compat/dist/rapier_wasm3d_bg.wasm'), join(out, 'assets/rapier.wasm'));
 const res = await build({
-  plugins: [rapierWasmPlugin],
+  plugins: [rapierWasmPlugin, threeWebgpuPlugin],
   entryPoints: [join(here, 'src/view/main.mjs')],
   bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: join(out, 'main.js'),
   legalComments: 'none', metafile: true, define: { 'process.env.NODE_ENV': '"production"' },

@@ -1,0 +1,416 @@
+{
+ "version": 1,
+ "generated": "tools/pack-textures.mjs",
+ "sets": {
+  "asphalt_02": {
+   "name": "Asphalt 02",
+   "tile": 3,
+   "size": 2048,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "asphalt_02_c.ktx2",
+    "n": "asphalt_02_n.ktx2",
+    "orh": "asphalt_02_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/asphalt_02",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "use": "asphaltWorn (outer streets): weathered grey asphalt with tar-sealed cracks",
+   "mean": [
+    0.3548,
+    0.3521,
+    0.3314
+   ],
+   "bytes": {
+    "c": 575671,
+    "n": 259706,
+    "orh": 34334
+   }
+  },
+  "clean_asphalt": {
+   "name": "Clean Asphalt",
+   "tile": 2.1,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "clean_asphalt_c.ktx2",
+    "n": "clean_asphalt_n.ktx2",
+    "orh": "clean_asphalt_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/clean_asphalt",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "asphalt (South Park St), wetAsphalt",
+   "mean": [
+    0.2693,
+    0.2745,
+    0.2753
+   ],
+   "bytes": {
+    "c": 121478,
+    "n": 43560,
+    "orh": 29113
+   }
+  },
+  "tarred_gravel": {
+   "name": "Tarred Gravel",
+   "tile": 2.2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "tarred_gravel_c.ktx2",
+    "n": "tarred_gravel_n.ktx2",
+    "orh": "tarred_gravel_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/tarred_gravel",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "asphaltPatch, roofGravel, roofTar (tinted)",
+   "mean": [
+    0.25,
+    0.2344,
+    0.2126
+   ],
+   "bytes": {
+    "c": 142880,
+    "n": 67205,
+    "orh": 43344
+   }
+  },
+  "brushed_concrete_03": {
+   "name": "Brushed Concrete 03",
+   "tile": 1.5,
+   "size": 2048,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "brushed_concrete_03_c.ktx2",
+    "n": "brushed_concrete_03_n.ktx2",
+    "orh": "brushed_concrete_03_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/brushed_concrete_03",
+   "licence": "CC0",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "use": "sidewalk, curb, gutter, concrete: broom-finished concrete, expansion joints baked every 1.5 m",
+   "mean": [
+    0.4187,
+    0.3658,
+    0.3002
+   ],
+   "bytes": {
+    "c": 553192,
+    "n": 208874,
+    "orh": 29670
+   }
+  },
+  "cracked_concrete": {
+   "name": "Cracked Concrete",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "cracked_concrete_c.ktx2",
+    "n": "cracked_concrete_n.ktx2",
+    "orh": "cracked_concrete_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/cracked_concrete",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "lotPaving: cracked concrete",
+   "mean": [
+    0.4711,
+    0.4136,
+    0.3452
+   ],
+   "bytes": {
+    "c": 154220,
+    "n": 60259,
+    "orh": 23959
+   }
+  },
+  "red_brick_03": {
+   "name": "Red Brick 03",
+   "tile": 1,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "red_brick_03_c.ktx2",
+    "n": "red_brick_03_n.ktx2",
+    "orh": "red_brick_03_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/red_brick_03",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "use": "brickRed: industrial red brick",
+   "mean": [
+    0.4167,
+    0.3273,
+    0.295
+   ],
+   "bytes": {
+    "c": 167117,
+    "n": 229386,
+    "orh": 46813
+   }
+  },
+  "brick_wall_10": {
+   "name": "Brick Wall 10",
+   "tile": 1.9,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "brick_wall_10_c.ktx2",
+    "n": "brick_wall_10_n.ktx2",
+    "orh": "brick_wall_10_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/brick_wall_10",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "brickOxblood: dark oxblood brick",
+   "mean": [
+    0.2683,
+    0.2068,
+    0.186
+   ],
+   "bytes": {
+    "c": 155516,
+    "n": 209919,
+    "orh": 39313
+   }
+  },
+  "whitewashed_brick": {
+   "name": "Whitewashed Brick",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "whitewashed_brick_c.ktx2",
+    "n": "whitewashed_brick_n.ktx2",
+    "orh": "whitewashed_brick_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/whitewashed_brick",
+   "licence": "CC0",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "use": "brickPainted: painted brick (tinted cream)",
+   "mean": [
+    0.6497,
+    0.6012,
+    0.5509
+   ],
+   "bytes": {
+    "c": 161766,
+    "n": 65442,
+    "orh": 41146
+   }
+  },
+  "white_planks_clean": {
+   "name": "White Planks Clean",
+   "tile": 1.8,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "white_planks_clean_c.ktx2",
+    "n": "white_planks_clean_n.ktx2",
+    "orh": "white_planks_clean_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/white_planks_clean",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "use": "woodSiding, trim: white painted boards (rotated to horizontal)",
+   "mean": [
+    0.7078,
+    0.6526,
+    0.617
+   ],
+   "bytes": {
+    "c": 87805,
+    "n": 10846,
+    "orh": 14457
+   }
+  },
+  "white_stucco": {
+   "name": "White Stucco",
+   "tile": 1.998,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "white_stucco_c.ktx2",
+    "n": "white_stucco_n.ktx2",
+    "orh": "white_stucco_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/white_stucco",
+   "licence": "CC0",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "use": "stucco (tinted)",
+   "mean": [
+    0.8433,
+    0.8272,
+    0.8147
+   ],
+   "bytes": {
+    "c": 130737,
+    "n": 52699,
+    "orh": 5809
+   }
+  },
+  "corrugated_iron_02": {
+   "name": "Corrugated Iron 02",
+   "tile": 2.7,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "corrugated_iron_02_c.ktx2",
+    "n": "corrugated_iron_02_n.ktx2",
+    "orh": "corrugated_iron_02_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/corrugated_iron_02",
+   "licence": "CC0",
+   "authors": [
+    "Jenelle van Heerden",
+    "Sergej Majboroda"
+   ],
+   "use": "corrugated: galvanised sheet",
+   "mean": [
+    0.3474,
+    0.3448,
+    0.3179
+   ],
+   "bytes": {
+    "c": 126690,
+    "n": 22817,
+    "orh": 28628
+   }
+  },
+  "painted_metal_shutter": {
+   "name": "Painted Metal Shutter",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "painted_metal_shutter_c.ktx2",
+    "n": "painted_metal_shutter_n.ktx2",
+    "orh": "painted_metal_shutter_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/painted_metal_shutter",
+   "licence": "CC0",
+   "authors": [
+    "Dario Barresi",
+    "Rico Cilliers",
+    "Charlotte Baglioni"
+   ],
+   "use": "rollupDoor, metalPaint",
+   "mean": [
+    0.5002,
+    0.5143,
+    0.5251
+   ],
+   "bytes": {
+    "c": 120927,
+    "n": 24873,
+    "orh": 14861
+   }
+  },
+  "leafy_grass": {
+   "name": "Leafy Grass",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "leafy_grass_c.ktx2",
+    "n": "leafy_grass_n.ktx2",
+    "orh": "leafy_grass_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/leafy_grass",
+   "licence": "CC0",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "use": "lawn, lawnDry (tinted)",
+   "mean": [
+    0.5922,
+    0.5151,
+    0.3495
+   ],
+   "bytes": {
+    "c": 186455,
+    "n": 81519,
+    "orh": 36773
+   }
+  },
+  "stadium_limestone_gravel_floor": {
+   "name": "Stadium Limestone Gravel Floor",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "stadium_limestone_gravel_floor_c.ktx2",
+    "n": "stadium_limestone_gravel_floor_n.ktx2",
+    "orh": "stadium_limestone_gravel_floor_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/stadium_limestone_gravel_floor",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "path: decomposed granite",
+   "mean": [
+    0.7111,
+    0.645,
+    0.5494
+   ],
+   "bytes": {
+    "c": 166022,
+    "n": 79724,
+    "orh": 39855
+   }
+  }
+ },
+ "totalBytes": 4695380
+}
