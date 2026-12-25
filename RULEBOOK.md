@@ -28,4 +28,6 @@ A **coordinator** writes the scene rulebook, routes work, and commits. **Builder
 
 ## Rule 5: Assets and honesty
 
-Only use assets we made, or that are CC0 or public domain, and credit every third-party asset in the scene's `CREDITS.md`. No real brand names or logos, no copied game assets, and nothing paid without the user's yes. Use fictional names for businesses and characters.
+Only use assets we made, or that are CC0 or public domain, and credit every third-party asset in the scene's `CREDITS.md`. No copied game assets, and nothing paid without the user's yes.
+
+**Real names:** as the design doc ("Multiverse: how the game plays", section "Who you play") decides, early versions use the real names of people and companies as they were at that time, so players recognise them. Later versions rename them to made-up ones. To keep that switch easy, every real name a scene uses lives in one names file (for South Park, `southpark/src/sim/names.mjs`) and is looked up by key, never typed straight into geometry or textures.
