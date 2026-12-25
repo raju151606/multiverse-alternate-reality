@@ -198,6 +198,38 @@ Judges review using `npm run shots` (screenshots of the standard viewpoints plus
 
 **Weight:** there is no single-file limit any more (see §2). Weight is spent where it buys visible quality, and nowhere else.
 
+### 7b. Judges' checklist (every review, in addition to §7 scores and §7a layers)
+
+Adapted from Serion89/gamedev (MIT; see the Multiverse rulebook's Credits).
+
+**Look, from eye-height shots** (the standard cams, plus near a wall, under a lamp, and at night with `?t=19:30`):
+
+| Looks… | Usual cause | Expected fix |
+|---|---|---|
+| blocky | hard 90° edges, one plane per wall | bevels, trims, real parts (sills, frames, cornices), broken silhouette |
+| plastic | even roughness, wrong metalness | roughness variation, detail normals, correct PBR values |
+| flat | one ambient colour, no contact shadow | IBL, GTAO, contact or baked AO |
+| repeated | visible texture tiling | macro variation, decals, a second material blended in, vertex paint |
+| stretched | bad UVs on generated shapes | metre UVs or triplanar, constant texel density |
+| floating | no contact, wrong height | snap to the §3 y-planes, sink a few cm, contact shadow |
+| empty | large surface without a story | dressing in three sizes: anchors (dumpster, newsstand), helpers (crates, bikes), traces (stains, litter, cables) |
+| cheap / "AI made" | default sky, one even light, same spacing everywhere, effects over weak basics | one key light, varied grouping with a reason, remove unneeded effects |
+| noisy / crawling | thin geometry, sharp specular | LOD, mipmaps, temporal AA |
+
+Plus three quick tests: the **squint test** (blurred, the focal point still stands out), the **greyscale value check** (player, path and landmarks stay distinct), and the **200 px thumbnail** (still reads as SoMa in 2000).
+
+**Speed** (from `stats.json`, and code reading):
+- **Triangles per pixel** under about 2 (1280×720 ≈ 0.9 M pixels). More than that means LOD is missing.
+- **Drawn but not seen**: behind the camera (are statics split into chunks?), beyond fog, back faces, plants smaller than a pixel.
+- **Shadows nobody sees**: grass, small props and far trees must not cast.
+- **Pixels paid twice**: leaf and particle overdraw, and full-size effects that would look the same at half size.
+- **Worked out every frame but never changing**: static AO and lighting that doesn't move should be baked.
+- **Frame time in ms**, not fps. The `?off=` switches (§9) give a one-feature-off table, so the largest cost gets worked first.
+
+**Regression:** after each change, look next to it for floating, clipping, blocked paths and unreadable text.
+
+**Decision log:** each accepted layer change adds a line to `DECISIONS.md`: what changed, why, and the before and after numbers.
+
 ## 8. Standard viewpoints (for screenshots)
 
 Defined in `tools/shots.mjs` and reachable through `?cam=<name>`:
@@ -205,7 +237,7 @@ Defined in `tools/shots.mjs` and reachable through `?cam=<name>`:
 
 ## 9. Controls (the coordinator owns main.mjs)
 
-WASD or arrow keys to move, Shift to run, mouse drag (or pointer lock on click) to orbit the camera, wheel to zoom, **T** to toggle fast time, **Q** to cycle quality, **H** to hide the HUD. Touch: left half of the screen is a virtual stick, right half drags the camera.
+WASD or arrow keys to move, Shift to run, mouse drag (or pointer lock on click) to orbit the camera, wheel to zoom, **T** to toggle fast time, **Q** to cycle quality, **H** to hide the HUD. Debug: `?off=shadow,fog,ao,bloom,grass,post,…` switches features off one at a time (main.mjs exposes the set as `ctx.off`; every builder honours the names that apply to its part), for the one-feature-off speed table. Touch: left half of the screen is a virtual stick, right half drags the camera.
 
 ## 10. Conventions every builder must follow
 

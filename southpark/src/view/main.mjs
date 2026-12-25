@@ -38,7 +38,8 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 1400);
 globalThis.__RAPIER_WASM_URL__ = new URL('assets/rapier.wasm', location.href).href;
 const world = await createWorld({ seed: +(params.get('seed') || 2000), startMinutes });
 const tex = await createTextureLibrary(THREE, renderer, quality);
-const ctx = { THREE, scene, renderer, camera, layout: world.layout, tex, quality, rng: s => makeRng('view:' + s), world: null };
+const off = new Set((params.get('off') || '').split(',').filter(Boolean)); // debug: features to switch off (RULEBOOK §9)
+const ctx = { off, THREE, scene, renderer, camera, layout: world.layout, tex, quality, rng: s => makeRng('view:' + s), world: null };
 // world is NOT exposed to view modules for writing; they receive state in update().
 
 const modules = [];
