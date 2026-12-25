@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multiverse — South Park, San Francisco, January 2000</title>
+<style>
+html,body{margin:0;height:100%;background:#1a1612;overflow:hidden;font-family:"Helvetica Neue",Arial,sans-serif;color:#f3eadb}
+#view{display:block;width:100vw;height:100vh;touch-action:none;outline:none}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud-clock{position:absolute;top:18px;right:22px;font-size:20px;letter-spacing:.06em;text-shadow:0 1px 3px #0008}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:#1a1612;font-size:14px;letter-spacing:.3em;transition:opacity .6s}
+body.ready #loading{opacity:0;pointer-events:none}
+body.nohud #hud{display:none}
+/* FINISHING_STYLES */
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="South Park, San Francisco. WASD to walk, drag to look."></canvas>
+<div id="hud"><div id="hud-clock"></div><!-- FINISHING_HUD --></div>
+<div id="loading">SOUTH PARK · SAN FRANCISCO · 2000</div>
+<script>/* GAME_CODE */</script>
+</body>
+</html>
