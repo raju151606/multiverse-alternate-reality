@@ -1,7 +1,7 @@
 # South Park, San Francisco — January 2000
 ## Shared rulebook for every builder and judge
 
-This is the contract. If code and this file disagree, this file wins until the coordinator changes it. Builders may propose changes; only the coordinator edits this file.
+This is the contract for this scene. It follows the Multiverse-wide rules in [`../RULEBOOK.md`](../RULEBOOK.md), especially **Rule 1, the layer method**, of which §7a below is the worked example. If code and this file disagree, this file wins until the coordinator changes it. Builders may propose changes; only the coordinator edits this file.
 
 ---
 
@@ -170,7 +170,7 @@ Judges review using `npm run shots` (screenshots of the standard viewpoints plus
 
 ### 7a. Minimum visual bar: our quality layers (judges reject anything that looks like the flat low-poly baseline)
 
-**The method** (from the user's reference video): start from a rough draft, then add quality layers one at a time, and judge each layer before moving on. The video's ten layers were what a floating island needed. **Ours come from what this block actually contains:** streets, brick and wooden buildings, glass, signs, cars, people, a park, January weather, and a clock that runs from golden hour into night. **The grey-box screenshots from the skeleton are the baseline, and none of it may survive.**
+**The method** is Rule 1 of the Multiverse rulebook ([`../RULEBOOK.md`](../RULEBOOK.md)): list what the scene contains, turn it into its own layers, start from a rough draft, add the layers one at a time, and have judges tick each one. This is the first worked example. The video's ten layers were what a floating island needed. **Ours come from what this block actually contains:** streets, brick and wooden buildings, glass, signs, cars, people, a park, January weather, and a clock that runs from golden hour into night. **The grey-box screenshots from the skeleton are the baseline, and none of it may survive.**
 
 | # | Layer | What it means in South Park, January 2000 | Owner |
 |---|---|---|---|
