@@ -7,3 +7,10 @@ Each accepted layer change gets one line: date, layer, what changed, why, and th
 | 2026-12-25 | infra | three r188 WebGPURenderer, Rapier wasm as an asset | research stack; base64 wasm was 4 MB | main.js 5.4 MB → 1.4 MB (359 KB gz) |
 | 2026-12-25 | infra | bare `three` resolved to the WebGPU build | add-ons pulled in a second copy of three | +161 KB avoided |
 | 2026-12-25 | 2 Real materials | 14 Poly Haven CC0 sets → KTX2 | real photo PBR replaces flat colours | download 4.48 MB (high), GPU ≈ 50 MB |
+| 2026-12-25 | 1 Shape | painted curbs as a vertex tint on the one curb mesh; more payphone parts | fewer draws, same look | painted-curb draws 3 → 0 |
+| 2026-12-25 | 2 Materials | bark tubes with continuous metre UVs; fresh and old road patches, trenches, lane oil lines | bark stretched; patches didn't read | stretched bark → none; patch materials 1 → 2 |
+| 2026-12-25 | 5 AO | contact-AO mesh under furniture, benches, poles and trees; darker road edges at curbs | furniture floated without contact shadow | +1 draw, +0.8k tris |
+| 2026-12-25 | 7 Wet | irregular wetAsphalt at drains, ramps and sags; runoff flows into drains; South Park drains | wetAsphalt unused, flow arbitrary | wetAsphalt 0 → 2 meshes (~1.9k tris) |
+| 2026-12-25 | 8 Trees/grass | branching trees with clusters at branch ends; grass colour and lighting fixed | blobby canopies, blue-green grass | leaves 20k → 37k tris; bark 11.5k → 21k; grass 48k → 60k blades (1 draw) |
+| 2026-12-25 | budget | merged tiny chunk pieces, fixed the wire shadow bug, trimmed shadow casters, cheaper low tier | roads were over 90 calls; low ≈ high | calls 94 → 86 (high), 93 → 75 (low); tris 200k → 243k (high), 153k → 143k (low) |
+| 2026-12-25 | 10 Small movers | steamVents = 2 fixed manholes | particles need fixed visible spots | random ≤4 → 2 fixed |

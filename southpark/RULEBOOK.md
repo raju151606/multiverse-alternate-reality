@@ -12,7 +12,7 @@ One real-feeling city block you can walk around in a browser. It is **South Park
 **The look we are aiming for is "GTA 6 at golden hour", made light.** That means:
 - **Light does the work.** A low, warm sun, long soft shadows, a cool sky fill, gentle bloom on hot spots, and atmospheric haze that turns distance blue-grey. A filmic tone map (ACES), slightly lifted blacks, a warm-highlights and teal-shadows grade, and a vignette.
 - **Believable scale and density.** Real proportions (see §3), curbs, gutters, manholes, cracks, parked cars nose to tail, street furniture, wires overhead, and trees in the park.
-- **Materials that read.** Brick looks like brick, asphalt shows tyre-polish streaks and patching, glass reflects the sky, and painted wood has trim. Everything is procedural; there are no image files.
+- **Materials that read.** Brick looks like brick, asphalt shows tyre-polish streaks and patching, glass reflects the sky, and painted wood has trim. Hero surfaces use real CC0 photo textures (Poly Haven, KTX2); atlases, decals and markings are procedural.
 - **Life.** Cars drive and stop at signals, people walk, sit and wait at crossings, and the clock moves.
 - It is **not** cartoon low-poly. Shapes can be simple, but edges get bevels, trim, cornices or sills, so silhouettes are never plain boxes.
 
@@ -37,6 +37,10 @@ One real-feeling city block you can walk around in a browser. It is **South Park
 | Textures | KTX2 (Basis: UASTC for normals, ETC1S for colour); 1k by default, 2k only for asphalt, sidewalk and brick; GPU memory ≤ 160 MB |
 | Load to first frame | < 4 s on a laptop on a fast connection |
 | Frame rate | 60 fps on a 2020 integrated GPU at 1080p on "high". Quality tiers `low`, `medium`, `high` are chosen automatically by the quality manager and can be overridden with Q |
+
+**How budgets are counted (coordinator ruling):** a part's draw-call and triangle limits count the **main pass** (the sum of its visible meshes). The shadow pass is counted separately: **shadow-casting triangles must stay at or under 40% of the part's main-pass triangles**, and only things whose shadow reads may cast (poles, signal heads, trees, buildings, cars, people), never small props, grass, wires or decals.
+
+**Shader-only materials (coordinator ruling):** a part may own TSL materials that use no texture (for example grass blades or contact-shadow discs), provided they are declared at the top of its file. Anything textured comes from `tex.mat`.
 
 How to stay light: **instance everything repeated** with `InstancedMesh`, or **merge static geometry per material per chunk** (`BufferGeometryUtils.mergeGeometries`). Share materials through the texture library, and never build one material per building. Use one shadow-casting sun with shadows limited to the play area. Static AO is baked, not computed per frame, wherever possible. Pool cars and people.
 
