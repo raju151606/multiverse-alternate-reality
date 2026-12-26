@@ -44,6 +44,10 @@ One real-feeling city block you can walk around in a browser. It is **South Park
 
 **First-load split (coordinator ruling):** code, wasm, transcoder and textures already take about 6.9 MB of the 8 MB. Buildings and cars stay procedural (no model files). The remaining ~1.1 MB goes to people: rigged body meshes and animation clips, meshopt-compressed GLB, at most 1 MB in all. Anything else (extra outfits, far-LOD crowds, night-only assets) loads after the first frame and does not count toward first load.
 
+**GPU memory (coordinator ruling):** the 160 MB cap is for textures and geometry. Render targets (post passes, shadow map) have their own cap of 160 MB at 1080p on high and 80 MB on low. main.mjs never renders more than 1920×1080 worth of pixels (the pixel ratio is lowered on big or high-DPI screens). Use a 2048 shadow map on every tier unless a judge sees a real gain from 4096.
+
+**Quality manager (coordinator ruling):** finishing owns a simple frame-time watcher: when the average frame time stays over 20 ms for 3 s, it lowers the render scale in steps down to 0.7, and only then turns off the most expensive pass (SSR, then god rays). It never raises the tier by itself, and Q still overrides it.
+
 **Shader-only materials (coordinator ruling):** a part may own TSL materials that use no texture (for example grass blades or contact-shadow discs), provided they are declared at the top of its file. Anything textured comes from `tex.mat`. A data texture the part bakes in code from layout data (for example a grass coverage mask) counts as shader-only; photo or painted textures do not.
 
 How to stay light: **instance everything repeated** with `InstancedMesh`, or **merge static geometry per material per chunk** (`BufferGeometryUtils.mergeGeometries`). Share materials through the texture library, and never build one material per building. Use one shadow-casting sun with shadows limited to the play area. Static AO is baked, not computed per frame, wherever possible. Pool cars and people.

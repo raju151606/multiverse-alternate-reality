@@ -25,7 +25,6 @@ const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, powerPrefe
 await renderer.init();
 window.__backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
 document.body.dataset.backend = window.__backend;
-renderer.setPixelRatio(Math.min(devicePixelRatio, quality === 'high' ? 1.5 : 1));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft was removed in WebGPURenderer; finishing may switch to VSM
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -160,6 +159,9 @@ function updateCamera(dt) {
 // ---------- loop ----------
 function resize() {
   const w = innerWidth, h = innerHeight;
+  // Pixel budget (RULEBOOK §2): never render more than ~1080p worth of pixels, so post targets stay inside the GPU cap.
+  const tierMax = quality === 'high' ? 1.5 : 1;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, tierMax, Math.sqrt((1920 * 1080) / (w * h))));
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
   fin.resize?.(w, h);
 }
