@@ -38,3 +38,4 @@ Each accepted layer change gets one line: date, layer, what changed, why, and th
 | 2026-12-26 | Cars LOD | far loft: hard edge under the sill, level side normals, crisp profile stations | low far cars had near-black sides | low ≤ 18 calls |
 | 2026-12-26 | Phase 2 | **cars PASS** (Judge A look round 3, Judge B engineering round 2) | — | whole frame low 81–94 main calls; main.js 509 KB gz |
 | 2026-12-26 | Open notes | cars: white slivers at far wheel arches on low, far pickup cab all dark glass; buildings polish 326df1e not yet re-judged; roads: puddle under a parked car reflects sky | for the next round | — |
+| 2026-12-26 | Buildings polish | box-room shop interiors, varied context windows, clean window steel, tier-independent signs, stone piers — **PASS** (Judge A polish check) | judge notes A–E | high 88 / low 26 calls unchanged |
