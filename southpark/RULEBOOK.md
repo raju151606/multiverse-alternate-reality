@@ -40,6 +40,8 @@ One real-feeling city block you can walk around in a browser. It is **South Park
 
 **How budgets are counted (coordinator ruling):** a part's draw-call and triangle limits count the **main pass** (the sum of its visible meshes). The shadow pass is counted separately: **shadow-casting triangles must stay at or under 40% of the part's main-pass triangles**, and only things whose shadow reads may cast (poles, signal heads, trees, buildings, cars, people), never small props, grass, wires or decals.
 
+**Draw-call shares on low (coordinator ruling):** the low whole-frame cap of 200 main-pass calls is split so every part fits with headroom: roads ≤ 55, buildings ≤ 50, cars ≤ 30, people ≤ 25, finishing (sky, post, particles, HUD) ≤ 20, total ≤ 180. On high the shares may double, but the whole frame must stay ≤ 400. A part over its share on low is REVISE.
+
 **Shader-only materials (coordinator ruling):** a part may own TSL materials that use no texture (for example grass blades or contact-shadow discs), provided they are declared at the top of its file. Anything textured comes from `tex.mat`. A data texture the part bakes in code from layout data (for example a grass coverage mask) counts as shader-only; photo or painted textures do not.
 
 How to stay light: **instance everything repeated** with `InstancedMesh`, or **merge static geometry per material per chunk** (`BufferGeometryUtils.mergeGeometries`). Share materials through the texture library, and never build one material per building. Use one shadow-casting sun with shadows limited to the play area. Static AO is baked, not computed per frame, wherever possible. Pool cars and people.
