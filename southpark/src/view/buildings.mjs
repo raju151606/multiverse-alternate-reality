@@ -23,7 +23,7 @@
 //  * ghost      the sign atlas at reduced opacity: old painted wall signs faded into the brick
 import * as TSL from 'three/tsl';
 
-const { attribute, uniform, float, vec3, texture, uv, smoothstep, mix, dot, materialEmissive, mx_noise_float, positionWorld } = TSL;
+const { attribute, uniform, float, vec3, texture, uv, smoothstep, mix, dot, materialEmissive, mx_noise_float, positionWorld, normalView, positionViewDirection, normalWorld, cameraPosition, vec2, fract } = TSL;
 
 // ---------- detail sizes (RULEBOOK §3 / §6), not map data ----------
 const VIC_STOREY = 3.3, VIC_BASE = 1.2, VIC_GARAGE_BASE = 2.6;
@@ -35,7 +35,8 @@ const PAL = {                    // §6 palette
   sage: '#8f9e83', blue: '#7d8fa3', butter: '#d9c48a', rose: '#b98179', trim: '#ece6d8',
 };
 // targets the texture library tints each set to (textures.mjs); vertex colours are relative to these
-const BASE = { woodSiding: '#ebe8e2', trim: '#ece6d8', stucco: '#c9bda4', brickPainted: '#d8cbb0', corrugated: '#8c8e8a', metalPaint: '#5a6a5e', concrete: '#9a958b', metalDark: '#2b2d30' };
+const BASE = { woodSiding: '#ebe8e2', trim: '#ece6d8', trimS: '#ece6d8', stucco: '#c9bda4', brickPainted: '#d8cbb0', corrugated: '#8c8e8a', metalPaint: '#5a6a5e', concrete: '#9a958b', metalDark: '#2b2d30',
+  brickRed: '#8e4a36', brickOxblood: '#7a3b2e', roofTar: '#3b3a38', roofGravel: '#8f8a80' };
 const WALLISH = new Set(['brickRed', 'brickOxblood', 'brickPainted', 'woodSiding', 'stucco', 'concrete', 'corrugated']);
 
 export async function build(ctx) {
@@ -53,12 +54,29 @@ export async function build(ctx) {
   // Materials
   // =====================================================================================
   const windowLevel = uniform(0.3);
+  // daylight glow: a lamp-lit room reads as a glow at night but only as a faint warmth behind the reflection by day
+  const glowK = uniform(1);
+  // glass: what is behind the pane fades out toward grazing angles, where the reflection takes over (Schlick-like)
+  const behind = float(1).sub(float(1).sub(dot(normalView, positionViewDirection).abs().clamp(0, 1)).pow(3).mul(0.88));
   const litOn = smoothstep(attribute('lit', 'float').sub(0.03), attribute('lit', 'float'), windowLevel);
+  /** first texture found in a node graph (to reuse a library image without a new texture) */
+  function findTexture(node, seen = new Set(), depth = 0) {
+    if (!node || typeof node !== 'object' || seen.has(node) || depth > 40) return null;
+    seen.add(node);
+    if (node.isTextureNode && node.value?.isTexture) return node.value;
+    for (const k of Object.keys(node)) {
+      const v = node[k];
+      if (v && typeof v === 'object' && (v.isNode || Array.isArray(v))) { const t = Array.isArray(v) ? v.map(x => findTexture(x, seen, depth + 1)).find(Boolean) : findTexture(v, seen, depth + 1); if (t) return t; }
+    }
+    return null;
+  }
   const vcMat = (name) => { const m = tex.mat[name].clone(); m.vertexColors = true; m.name = name + 'VC'; return m; };
   const winMat = (() => {
     const src = tex.mat.windowLit, m = src.clone();
     m.name = 'windowLitStaged'; m.vertexColors = true;
-    if (src.emissiveNode) m.emissiveNode = src.emissiveNode.mul(litOn);
+    if (src.emissiveNode) m.emissiveNode = src.emissiveNode.mul(litOn).mul(glowK).mul(behind);
+    if (src.colorNode) m.colorNode = src.colorNode.mul(0.85).mul(behind);   // darker room by day so the sky reflection reads
+    m.envMapIntensity = 1.25;
     return m;
   })();
   const winFlat = (() => {
@@ -67,8 +85,9 @@ export async function build(ctx) {
     const atlasTex = tex.tex?.windowLit;
     if (atlasTex) {
       const c = texture(atlasTex, uv()).rgb;
-      m.colorNode = c.mul(0.42);
-      m.emissiveNode = c.mul(materialEmissive).mul(litOn);
+      m.colorNode = c.mul(0.36).mul(behind);
+      m.emissiveNode = c.mul(materialEmissive).mul(litOn).mul(glowK).mul(behind);
+      m.envMapIntensity = 1.25;
     }
     return m;
   })();
@@ -123,15 +142,44 @@ export async function build(ctx) {
   }
   const signFlat = signMat; // signs sit 1–4 cm proud of the wall
 
-  const LOW_REMAP = Q === 0 ? { brickOxblood: 'brickRed', roofGravel: 'roofTar' } : {};
+  // Material folding (draw calls, RULEBOOK §2 shares): the context frontage on every tier, and everything on low, folds
+  // near-identical materials into one; the vertex colour is rescaled so the folded surface keeps its tint.
+  const FOLD_CTX = { stucco: 'brickPainted', concrete: 'trim', trimS: 'trim', metalPaint: 'trim', storefront: 'windowFlat', window: 'windowFlat', roofGravel: 'roofTar', brickOxblood: 'brickRed' };
+  // roofGravel and roofTar share one texture (only the tint differs); skylight and sawtooth glass take the window shader
+  const FOLD_HIGH = Q === 2 ? { roofGravel: 'roofTar', windowFlat: 'window' } : { trimS: 'trim', roofGravel: 'roofTar', windowFlat: 'window' };
+  const foldOf = (mk, ch) => (Q === 0 || ch[0] === 'c' ? FOLD_CTX[mk] : FOLD_HIGH[mk]) || mk;
+  const GLASS_FLAT = Q === 0;  // low: block windows and shop glass use the flat atlas too
   const MATS = {
     brickRed: vcMat('brickRed'), brickOxblood: vcMat('brickOxblood'), brickPainted: vcMat('brickPainted'),
     woodSiding: tex.mat.woodSiding, trim: null, trimS: null, stucco: vcMat('stucco'), concrete: vcMat('concrete'),
     corrugated: vcMat('corrugated'), roofTar: vcMat('roofTar'), roofGravel: vcMat('roofGravel'), metalPaint: vcMat('metalPaint'),
-    metalDark: vcMat('metalDark'), window: winMat, windowFlat: winFlat, storefront: vcMat('storefrontGlass'),
+    metalDark: vcMat('metalDark'), window: winMat, windowFlat: winFlat, storefront: (() => {
+      // shops keep their lights on in business hours: the interior reads through the glass by day, reflections on top
+      const m = vcMat('storefrontGlass');
+      m.emissiveIntensity = Math.max(0.5, (tex.mat.storefrontGlass.emissiveIntensity || 0.25) * 2);
+      m.envMapIntensity = 1.3;
+      // The library's interior mapping shows mostly blank side walls at street angles. Sample its shop image on a
+      // parallax back plane 2.2 m behind the glass instead, so shelves and goods read at every angle.
+      const shopTex = findTexture(tex.mat.storefrontGlass.emissiveNode) || findTexture(tex.mat.storefrontGlass.colorNode);
+      const tile = tex.tile?.storefrontGlass || [4, 3];
+      if (shopTex) {
+        const Vw = cameraPosition.sub(positionWorld).normalize(), N = normalWorld;
+        const vt = dot(Vw, vec3(N.z, 0, N.x.negate())), vb = Vw.y, vn = dot(Vw, N).max(0.08);
+        const back = uv().sub(vec2(vt, vb).mul(float(2.2).div(vn)));
+        const c = texture(shopTex, fract(back.div(vec2(tile[0], tile[1])))).rgb;
+        const lightBand = smoothstep(0.75, 1.0, fract(back.y.div(tile[1]))).mul(0.25).add(1);   // ceiling fixtures
+        m.colorNode = c.mul(0.32).mul(behind);
+        m.emissiveNode = c.mul(lightBand).mul(materialEmissive).mul(behind);
+      } else {
+        if (m.colorNode) m.colorNode = m.colorNode.mul(0.7).mul(behind);
+        if (m.emissiveNode) m.emissiveNode = m.emissiveNode.mul(behind);
+      }
+      return m;
+    })(),
     awning: tex.mat.awningVC, signs: signFlat, ghost: ghostMat, decals: tex.mat.wallDecals,
   };
   MATS.trim = MATS.trimS = vcMat('trim'); // trimS = small trim (sashes, casings, shopfront joinery): same material, never casts
+  const OWNED = new Set([...Object.values(MATS), signMat].filter(m => m && m !== tex.mat.woodSiding && m !== tex.mat.awningVC && m !== tex.mat.wallDecals));
   // shadow casters (§2: only things whose shadow reads): wall shells everywhere, cornices and bays (trim) in the block on high
   const CAST = new Set(['brickRed', 'brickOxblood', 'brickPainted', 'woodSiding', 'stucco', 'corrugated']); // roofs need not cast: the wall tops already form the outline
 
@@ -164,15 +212,28 @@ export async function build(ctx) {
     q(a, b, c, d) { if (this.ok(a, b, c)) this.I.push(a, b, c, a, c, d); else this.I.push(a, c, b, a, d, c); }
     t(a, b, c) { if (this.ok(a, b, c)) this.I.push(a, b, c); else this.I.push(a, c, b); }
   }
-  const buckets = new Map();
+  /** a source material's view onto a (possibly folded) bucket: rescales vertex colour to the target's base */
+  class BkView {
+    constructor(bk, k, wall) { this.bk = bk; this.k = k; this.wall = wall; }
+    v(x, y, z, nx, ny, nz, u, w, r, g, b, lit) { const k = this.k; return this.bk.v(x, y, z, nx, ny, nz, u, w, r * k[0], g * k[1], b * k[2], lit); }
+    q(a, b, c, d) { this.bk.q(a, b, c, d); }
+    t(a, b, c) { this.bk.t(a, b, c); }
+  }
+  const buckets = new Map(), views = new Map();
+  // tiny meshes (a few hundred triangles in all) are one draw for the whole area: per-chunk culling would save nothing
+  const GLOBAL_MK = new Set(['signs', 'ghost', 'awning']);
   let chunk = 'qEN';
   function B(mk) {
-    mk = LOW_REMAP[mk] || mk;
-    if (mk === 'trimS' && (chunk[0] === 'c' || Q < 2)) mk = 'trim'; // only the high-tier block splits trim for shadows
-    const key = mk + '|' + chunk;
+    const vkey = mk + '|' + chunk;
+    let view = views.get(vkey);
+    if (view) return view;
+    const tk = foldOf(mk, chunk), ch = GLOBAL_MK.has(tk) ? 'all' : chunk, key = tk + '|' + ch;
     let b = buckets.get(key);
-    if (!b) { b = new Bk(mk, chunk, mk === 'window' || mk === 'windowFlat'); buckets.set(key, b); }
-    return b;
+    if (!b) { b = new Bk(tk, ch, tk === 'window' || tk === 'windowFlat'); buckets.set(key, b); }
+    const k = tk !== mk && BASE[mk] && BASE[tk] ? (() => { const a = linC(BASE[mk]), c = linC(BASE[tk]); return [a[0] / c[0], a[1] / c[1], a[2] / c[2]]; })() : ONE;
+    view = new BkView(b, k, WALLISH.has(mk));
+    views.set(vkey, view);
+    return view;
   }
 
   // facade frame: origin at the left end (seen from outside), t along the facade, n out of the wall
@@ -456,7 +517,8 @@ export async function build(ctx) {
       const mid = (a0 + a1) / 2, dbl = a1 - a0 > 1.4;
       const leaves = dbl ? [[a0, mid], [mid, a1]] : [[a0, a1]];
       for (const [l0, l1] of leaves) {
-        rect(B(o.flat ? 'windowFlat' : 'storefront'), f, l0 + 0.08, l1 - 0.08, y0 + 0.25, y0 + h - 0.1, -r + 0.01, ONE);
+        if (o.flat || GLASS_FLAT) glassQuad(f, l0 + 0.08, l1 - 0.08, y0 + 0.25, y0 + h - 0.1, -r + 0.01, kindsW.warm[0], 0.2, true, null);
+        else rect(B('storefront'), f, l0 + 0.08, l1 - 0.08, y0 + 0.25, y0 + h - 0.1, -r + 0.01, ONE);
         box(m, f, l0, l0 + 0.08, y0, y0 + h, -r, -r + 0.05, ONE, FF | FR);
         box(m, f, l1 - 0.08, l1, y0, y0 + h, -r, -r + 0.05, ONE, FF | FL);
         box(m, f, l0, l1, y0, y0 + 0.25, -r, -r + 0.05, ONE, FF | FT);
@@ -466,9 +528,18 @@ export async function build(ctx) {
     } else {
       const mk = o.kind === 'metal' ? 'metalPaint' : 'trimS';
       rect(B(mk), f, a0, a1, y0, y0 + h, -r, dc);
-      if (det >= 2 && o.kind !== 'metal') { // raised panels
-        const pm = B(mk), w = a1 - a0;
-        for (const [py0, py1] of [[0.15, 0.95], [1.1, h - 0.15]]) for (const [px0, px1] of (w > 1.3 ? [[0.1, w / 2 - 0.05], [w / 2 + 0.05, w - 0.1]] : [[0.12, w - 0.12]])) box(pm, f, a0 + px0, a0 + px1, y0 + py0, y0 + py1, -r, -r + 0.025, mulC(dc, 1.05), FF | FT | FD | FL | FR);
+      if (det >= 1 && o.kind !== 'metal') { // stiles and rails proud of recessed panels; a glazed upper panel on house doors
+        const pm = B(mk), w = a1 - a0, sd = 0.035, sc = mulC(dc, 1.08), d0 = -r, d1 = -r + sd;
+        const lo = [0.15, 0.95], hi = [1.12, h - 0.15];
+        box(pm, f, a0, a0 + 0.12, y0, y0 + h, d0, d1, sc, FF | FR);
+        box(pm, f, a1 - 0.12, a1, y0, y0 + h, d0, d1, sc, FF | FL);
+        box(pm, f, a0, a1, y0, y0 + lo[0], d0, d1, sc, FF | FT);
+        box(pm, f, a0, a1, y0 + lo[1], y0 + hi[0], d0, d1, sc, FF | FT | FD);
+        box(pm, f, a0, a1, y0 + hi[1], y0 + h, d0, d1, sc, FF | FD);
+        if (w > 1.3) box(pm, f, a0 + w / 2 - 0.05, a0 + w / 2 + 0.05, y0, y0 + h, d0, d1, sc, FF | FL | FR);
+        rect(pm, f, a0 + 0.12, a1 - 0.12, y0 + lo[0], y0 + lo[1], -r + 0.004, mulC(dc, 0.82), 0.8);
+        if (o.glazed) glassQuad(f, a0 + 0.14, a1 - 0.14, y0 + hi[0] + 0.02, y0 + hi[1] - 0.02, -r + 0.008, o.cell, o.lit, o.flat, null);
+        else rect(pm, f, a0 + 0.12, a1 - 0.12, y0 + hi[0], y0 + hi[1], -r + 0.004, mulC(dc, 0.82), 0.8);
       }
       if (det >= 1) box(B('metalDark'), f, a1 - 0.17, a1 - 0.1, y0 + 0.98, y0 + 1.04, -r, -r + 0.07, mulC(ONE, 2.2), FF | FT | FL | FR);
     }
@@ -503,7 +574,7 @@ export async function build(ctx) {
   function storefrontUnit(o) {
     const { f, a0, a1, y0, h } = o, det = o.det ?? 2, rs = 0.24, tc = o.trimC || ONE;
     const wb = B(o.wall), wc = o.wc, tm = B('trimS');
-    const glassB = o.flat ? null : B('storefront');
+    const glassB = o.flat || GLASS_FLAT ? null : B('storefront');
     // opening reveals lined in painted wood
     q4(tm, f, [[a0, y0, 0], [a0, y0, -rs], [a0, y0 + h, -rs], [a0, y0 + h, 0]], [1, 0, 0], uvS(f), tc, [0.9, 0.6, 0.6, 0.9]);
     q4(tm, f, [[a1, y0, 0], [a1, y0, -rs], [a1, y0 + h, -rs], [a1, y0 + h, 0]], [-1, 0, 0], uvS(f), tc, [0.9, 0.6, 0.6, 0.9]);
@@ -522,7 +593,7 @@ export async function build(ctx) {
       if (gb) q4(gb, fa, [[ga0, gy0, d], [ga1, gy0, d], [ga1, gy1, d], [ga0, gy1, d]], [0, 0, 1], p => [fa.u0 + p[0], p[1] - y0], ONE, [1, 1, 0.8, 0.8]);
       else glassQuad(fa, ga0, ga1, gy0, gy1, d, cellish[0], cellish[1], true, null);
     };
-    const flatCell = o.flat ? [kindsW.warm[(o.seedN || 0) % kindsW.warm.length], 0.2] : null;
+    const flatCell = o.flat || GLASS_FLAT ? [kindsW.warm[(o.seedN || 0) % kindsW.warm.length], 0.2] : null;
     for (const [s0, s1] of segs) {
       // bulkhead with panel moulding
       box(tm, f, s0, s1, y0, y0 + bh, -rs, -rs + 0.1, tc, FF | FT);
@@ -681,6 +752,11 @@ export async function build(ctx) {
         hquad(bk, f, [[pa, pz], [pa + pw, pz], [pa + pw, pz - pd], [pa, pz - pd]], y + 0.01, mulC(c, r.range(0.7, 1.3)), 0.95);
       }
     }
+    // membrane seams every roll width (0.91 m), running front to back
+    if (S.det >= 1 && S.roofMk === 'roofTar' && W > 4) {
+      const sc = mulC(c, 0.72);
+      for (let a = ax0 + ring + 0.91; a < ax1 - ring - 0.2; a += 0.91) hquad(bk, f, [[a - 0.04, dz1 - ring], [a + 0.04, dz1 - ring], [a + 0.04, dz0 + ring], [a - 0.04, dz0 + ring]], y + 0.006, sc, 0.9);
+    }
     for (let i = 0; i < 4; i++) {
       const j = (i + 1) % 4;
       q4(bk, f, [[outer[i][0], y, outer[i][1]], [outer[j][0], y, outer[j][1]], [inner[j][0], y, inner[j][1]], [inner[i][0], y, inner[i][1]]], [0, 1, 0], uvH(f), c, [0.55, 0.55, 1, 1]);
@@ -789,7 +865,11 @@ export async function build(ctx) {
   const GHOSTS = ['ghost3', 'ghost5', 'ghost1', 'ghost6', 'ghost2', 'ghost4'];
   let ghostN = 0;
 
-  const specs = new Map();
+  const specs = new Map(), loftSpecs = [];
+  const touches = (a, b) => {
+    const ovZ = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0), ovX = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+    return ((Math.abs(a.x1 - b.x0) < 0.06 || Math.abs(b.x1 - a.x0) < 0.06) && ovZ > 0.3) || ((Math.abs(a.z1 - b.z0) < 0.06 || Math.abs(b.z1 - a.z0) < 0.06) && ovX > 0.3);
+  };
   for (const l of built) {
     const r = ctx.rng('buildings:' + l.seed);
     const ctxLot = !!l.context;
@@ -819,12 +899,12 @@ export async function build(ctx) {
       S.trimC = r.chance(0.8) ? ONE : rel('trim', r.pick(['#e2d6b8', '#d8cfc0']));
       S.accentC = rel('trim', r.pick(['#2f4a35', '#6a2a24', '#2b3a5a', '#3a3430', '#ece6d8', '#7a5a2a']));
       S.plinthC = rel('stucco', r.pick(['#a9a49a', '#9d988c', '#b4ab98', '#8f8a80']));
+      S.doorC = rel('trim', r.pick(['#4a2e1e', '#3a2a20', '#5a3a22', '#2f4a35', '#5a2420', '#2b3a5a', '#1e1e1e']));   // varnished oak or deep paint
       S.entryLeft = r.chance(0.5);
       S.pediment = !S.gable && r.chance(0.35);
     } else if (l.arch === 'loft') {
-      S.roofY = S.y0 + LOFT_G + (S.n - 1) * LOFT_U;
+      S.gH = r.range(LOFT_G - 0.2, LOFT_G + 0.6); S.uH = r.range(LOFT_U - 0.3, LOFT_U + 0.4);
       S.par = r.range(0.9, 1.5);
-      S.top = S.roofY + S.par;
       S.wall = r.chance(0.16) ? 'stucco' : brickPick();
       S.wallC = S.wall === 'stucco' ? rel('stucco', r.pick(['#cfc6b0', '#bdb6a4', '#d6c9a8', '#b8b8ac'])) : brickTint(S.wall);
       S.bayW = r.range(4.6, 6.4);
@@ -844,6 +924,26 @@ export async function build(ctx) {
       S.piers = S.cornice === 'corbel' && r.chance(0.6);
       S.bars = r.chance(0.3);
       S.downspout = r.chance(0.7);
+      // neighbouring lofts on the same street must not read as one wall: change everything a passer-by compares
+      const nb = loftSpecs.find(o => o.lot.street === l.street && o.lot.front === l.front && touches(o.lot, l));
+      if (nb) {
+        const walls = ['brickRed', 'brickOxblood', 'brickPainted', 'stucco'].filter(w => w !== nb.wall);
+        if (S.wall === nb.wall) { S.wall = r.pick(walls); S.wallC = S.wall === 'stucco' ? rel('stucco', r.pick(['#cfc6b0', '#bdb6a4', '#d6c9a8', '#b8b8ac'])) : brickTint(S.wall); }
+        if (S.head === nb.head || S.wall === 'stucco') S.head = S.wall === 'stucco' ? 'lintel' : r.pick(['arch', 'lintel', 'steel', 'soldier'].filter(h => h !== nb.head));
+        if (S.cornice === nb.cornice) S.cornice = r.pick(['corbel', 'metal', 'simple'].filter(c => c !== nb.cornice));
+        if (Math.abs(S.bayW - nb.bayW) < 0.9) S.bayW = nb.bayW > 5.5 ? r.range(4.3, nb.bayW - 0.9) : r.range(nb.bayW + 0.9, 6.9);
+        if (S.winPerBay === nb.winPerBay) S.winPerBay = nb.winPerBay === 2 ? r.pick([1, 3]) : 2;
+        S.winW = S.winPerBay === 1 ? r.pick([1.8, 2.2]) : S.winPerBay === 3 ? 1.1 : 1.4;
+        if (Math.abs(S.uH - nb.uH) < 0.3) S.uH = nb.uH > LOFT_U ? nb.uH - r.range(0.35, 0.6) : nb.uH + r.range(0.35, 0.6);
+        if (Math.abs(S.gH - nb.gH) < 0.3) S.gH = nb.gH > LOFT_G + 0.2 ? nb.gH - 0.45 : nb.gH + 0.45;
+        if (Math.abs(S.par - nb.par) < 0.35) S.par = nb.par > 1.2 ? nb.par - 0.5 : nb.par + 0.5;
+        S.piers = S.cornice === 'corbel' && !nb.piers;
+        S.topArch = S.head !== 'arch' && S.wall !== 'stucco' && !nb.topArch;
+        if (S.groundStyle === nb.groundStyle) S.groundStyle = r.pick(['glaze', 'store', 'mixed'].filter(g => g !== nb.groundStyle));
+      }
+      S.roofY = S.y0 + S.gH + (S.n - 1) * S.uH;
+      S.top = S.roofY + S.par;
+      loftSpecs.push(S);
     } else if (l.arch === 'commercial') {
       S.roofY = S.y0 + COM_G + (S.n - 1) * COM_U;
       S.par = r.range(0.7, 1.7);
@@ -889,19 +989,28 @@ export async function build(ctx) {
       s.idx = i;
       // neighbours along this edge
       let cov = 0, nbH = 0;
+      const ivs = [], toA = (x, z) => (x - s.f.ox) * s.f.tx + (z - s.f.oz) * s.f.tz;
       for (const o of built) {
         if (o === l) continue;
-        let touch = false, ov = 0;
+        let touch = false, ov = 0, iv = null;
         if (n[0] !== 0) {
           const ex = n[0] > 0 ? l.x1 : l.x0, ox = n[0] > 0 ? o.x0 : o.x1;
-          if (Math.abs(ex - ox) < EPS) { ov = Math.min(l.z1, o.z1) - Math.max(l.z0, o.z0); touch = ov > 0.3; }
+          if (Math.abs(ex - ox) < EPS) { const z0 = Math.max(l.z0, o.z0), z1 = Math.min(l.z1, o.z1); ov = z1 - z0; touch = ov > 0.3; iv = [toA(ex, z0), toA(ex, z1)]; }
         } else {
           const ez = n[1] > 0 ? l.z1 : l.z0, oz = n[1] > 0 ? o.z0 : o.z1;
-          if (Math.abs(ez - oz) < EPS) { ov = Math.min(l.x1, o.x1) - Math.max(l.x0, o.x0); touch = ov > 0.3; }
+          if (Math.abs(ez - oz) < EPS) { const x0 = Math.max(l.x0, o.x0), x1 = Math.min(l.x1, o.x1); ov = x1 - x0; touch = ov > 0.3; iv = [toA(x0, ez), toA(x1, ez)]; }
         }
-        if (touch) { cov += ov; nbH = Math.max(nbH, topOf(specs.get(o.id))); }
+        if (touch) { cov += ov; nbH = Math.max(nbH, topOf(specs.get(o.id))); ivs.push([Math.min(...iv), Math.max(...iv)]); }
       }
       s.cov = cov / s.len; s.nbH = nbH;
+      // stretches of this side no neighbour covers (a street ending against a back wall, a gap between buildings)
+      s.gaps = [];
+      if (ivs.length) {
+        ivs.sort((p, q) => p[0] - q[0]);
+        let a = 0;
+        for (const [p, q] of ivs) { if (p - a > 2.5) s.gaps.push([a, p]); a = Math.max(a, q); }
+        if (s.len - a > 2.5) s.gaps.push([a, s.len]);
+      }
       if (i > 0) {
         const mx = s.f.X(s.len / 2, 1.6), mz = s.f.Z(s.len / 2, 1.6);
         const surf = L.surfaceAt(mx, mz);
@@ -928,73 +1037,118 @@ export async function build(ctx) {
   // =====================================================================================
   // Pass 3: archetypes
   // =====================================================================================
+  // chunks (§10): high/medium = 4 block quadrants + 4 context quadrants (each an L of one side's half, the corner block
+  // and the adjoining side's half: about half the radius of a whole side); low = 2 block halves + 1 context chunk
   function chunkFor(l) {
     const cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2;
-    if (!l.context) return 'q' + (cx > 0 ? 'E' : 'W') + (cz > 0 ? 'S' : 'N');
-    return Math.abs(cx) / L.BLOCK.x > Math.abs(cz) / L.BLOCK.z ? (cx > 0 ? 'cE' : 'cW') : (cz > 0 ? 'cS' : 'cN');
+    if (Q === 0) return l.context ? 'c' : 'q' + (cx > 0 ? 'E' : 'W');
+    return (l.context ? 'c' : 'q') + (cx > 0 ? 'E' : 'W') + (cz > 0 ? 'S' : 'N');
   }
   /** front-frame distance of a side-local point from the front line (0 at the facade, D at the back) */
   const depthOf = (S, s, a) => { const x = s.f.X(a, 0), z = s.f.Z(a, 0); return -((x - S.fr.ox) * S.fr.nx + (z - S.fr.oz) * S.fr.nz); };
 
   // ---------- plain side / back wall (party, open, back) ----------
+  // An exposed side gets one deliberate treatment, never scattered windows:
+  //  * 'court'  light-court / rear windows on a regular column grid, aligned to the storeys (whole columns may be blind)
+  //  * 'blank'  a blank party wall: ghost sign, the silhouette of a demolished neighbour, bricked-up openings, soot
+  //  * 'clere'  (industrial) a clerestory band of steel sash under the eave
   function plainSide(S, s, o = {}) {
     const { y0, det, r } = S, f = s.f, top = o.top ?? s.top;
     const wmk = s.wallMk || S.wall, wc = s.wallC || S.wallC;
-    const exposedFrom = s.role === 'open' || s.role === 'street' ? y0 : Math.max(y0, s.nbH);
+    const isOpen = s.role === 'open' || s.role === 'street';
+    const inGap = a => (s.gaps || []).some(([p, q]) => a > p + 0.6 && a < q - 0.6);
+    const hasGap = !isOpen && (s.gaps || []).length > 0;
+    const exposedFrom = isOpen || hasGap ? y0 : Math.max(y0, s.nbH);
+    const expAt = a => isOpen || inGap(a) ? y0 : Math.max(y0, s.nbH);
+    const expH = top - exposedFrom, brick = wmk.startsWith('brick');
     const holes = [];
-    const ctxRear = S.flat && (s.role === 'back' || s.role === 'open');   // context backs face the aerial view: cheap rear windows
-    if (o.floors && o.floors.length && (!S.flat || ctxRear) && top - exposedFrom > 2.6) {
-      // windows on floors above the neighbour (rear and lot-line windows)
-      const floors = o.floors.filter(fy => fy + 0.9 > exposedFrom + 0.3 && fy + 0.9 + o.winH < top - 0.4);
-      const use = o.use || 'home';
-      const spacing = (o.spacing || 3.2) * (S.flat ? 1.25 : 1);
-      const n = Math.max(1, Math.floor((s.len - 1.6) / spacing));
-      const step = (s.len - 1.6) / n;
-      for (const fy of floors) {
-        for (let i = 0; i < n; i++) {
-          if (s.role === 'open' && r.next() < 0.55) continue;
-          if (s.role !== 'open' && r.next() < 0.3) continue;
-          const ac = 0.8 + step * (i + 0.5), w = o.winW;
-          if (s.idx === 2) { if (ac < 1.2 || ac > s.len - 1.2) continue; }
-          else { const dd = depthOf(S, s, ac); if (dd < 1.2 || dd > S.D - 0.8) continue; }
-          const bricked = s.role === 'open' && wmk.startsWith('brick') && r.next() < 0.4;
-          if (bricked) { // bricked-up window: shallow recess filled with brick, the arch head still shows
-            const hb = { a0: ac - w / 2, a1: ac + w / 2, y0: fy + 0.9, y1: fy + 0.9 + o.winH };
-            holes.push(hb);
-            const wb = B(wmk);
-            q4(wb, f, [[hb.a0, hb.y0, 0], [hb.a0, hb.y0, -0.07], [hb.a0, hb.y1, -0.07], [hb.a0, hb.y1, 0]], [1, 0, 0], uvS(f), wc, [0.9, 0.7, 0.7, 0.9]);
-            q4(wb, f, [[hb.a1, hb.y0, 0], [hb.a1, hb.y0, -0.07], [hb.a1, hb.y1, -0.07], [hb.a1, hb.y1, 0]], [-1, 0, 0], uvS(f), wc, [0.9, 0.7, 0.7, 0.9]);
-            q4(wb, f, [[hb.a0, hb.y1, 0], [hb.a1, hb.y1, 0], [hb.a1, hb.y1, -0.07], [hb.a0, hb.y1, -0.07]], [0, -1, 0], uvH(f), wc, 0.6);
-            rect(wb, f, hb.a0, hb.a1, hb.y0, hb.y1, -0.07, mulC(wc, r.range(0.82, 0.95)), 0.9);
-            box(B('concrete'), f, hb.a0 - 0.06, hb.a1 + 0.06, hb.y0 - 0.08, hb.y0, -0.03, 0.05, ONE, FF | FT | FD | FL | FR);
-            continue;
-          }
-          const [cell, lit] = pickCell(r, use);
-          holes.push(windowUnit({ f, a0: ac - w / 2, a1: ac + w / 2, y0: fy + 0.9, y1: fy + 0.9 + o.winH, r: S.flat ? 0.12 : o.reveal || 0.18, wall: wmk, wc, head: S.flat ? 'none' : o.head || 'lintel', sill: S.flat ? 'none' : o.sill || 'stone', frame: S.flat ? 'none' : o.frame || 'steel', cols: 2, rows: 3, cell, lit, flat: S.flat, det: Math.min(det, 1), trimC: S.trimC, sashC: S.accentC, steelC: S.steelC, casing: o.casing }));
+    let mode = 'none';
+    if (o.clerestory && expH > 2.4) mode = 'clere';
+    else if (o.floors && o.floors.length && expH > 2.6) {
+      if (s.role === 'back' || !brick) mode = 'court';
+      else mode = r.next() < (isOpen ? 0.4 : 0.3) ? 'court' : 'blank';
+    } else if (expH > 3) mode = 'blank';
+    s.mode = mode;
+    // regular columns, kept clear of the front and back corners
+    const spacing = o.spacing || 3.4;
+    const nCol = Math.max(1, Math.floor((s.len - 1.6) / spacing)), step = (s.len - 1.6) / nCol;
+    const cols = [];
+    for (let i = 0; i < nCol; i++) {
+      const ac = 0.8 + step * (i + 0.5);
+      if (s.idx === 2) { if (ac < 1.2 || ac > s.len - 1.2) continue; }
+      else { const dd = depthOf(S, s, ac); if (dd < 1.4 || dd > S.D - 0.9) continue; }
+      cols.push(ac);
+    }
+    const floorsUp = (o.floors || []).filter(fy => fy + 0.9 > exposedFrom + 0.3 && fy + 0.9 + o.winH < top - 0.4);
+    const upAt = (fy, ac) => fy + 0.9 > expAt(ac) + 0.3;
+    if (mode === 'court' && cols.length) {
+      const blind = cols.length > 2 ? new Set(cols.filter(() => r.next() < 0.2)) : new Set();
+      const use = o.use || 'home', w = o.winW;
+      for (const fy of floorsUp) for (const ac of cols) {
+        if (blind.has(ac) || !upAt(fy, ac)) continue;
+        const [cell, lit] = pickCell(r, use);
+        holes.push(windowUnit({ f, a0: ac - w / 2, a1: ac + w / 2, y0: fy + 0.9, y1: fy + 0.9 + o.winH, r: S.flat ? 0.12 : o.reveal || 0.18, wall: wmk, wc, head: S.flat ? 'none' : o.head || 'lintel', sill: S.flat ? 'none' : o.sill || 'stone', frame: S.flat ? 'none' : o.frame || 'steel', cols: 2, rows: 3, cell, lit, flat: S.flat, det: Math.min(det, 1), trimC: S.trimC, sashC: S.accentC, steelC: S.steelC, casing: o.casing }));
+      }
+    } else if (mode === 'blank' && brick && isOpen && floorsUp.length && cols.length && (det >= 1 || S.flat)) {
+      // bricked-up openings of an older use, aligned to the grid on one storey
+      const fy = floorsUp[Math.floor(r.next() * floorsUp.length)], w = o.winW || 1.2, h = Math.min(o.winH || 2, 2.2);
+      if (r.next() < 0.55) for (const ac of cols) {
+        const hb = { a0: ac - w / 2, a1: ac + w / 2, y0: fy + 0.9, y1: fy + 0.9 + h };
+        holes.push(hb);
+        const wb = B(wmk);
+        q4(wb, f, [[hb.a0, hb.y0, 0], [hb.a0, hb.y0, -0.07], [hb.a0, hb.y1, -0.07], [hb.a0, hb.y1, 0]], [1, 0, 0], uvS(f), wc, [0.9, 0.7, 0.7, 0.9]);
+        q4(wb, f, [[hb.a1, hb.y0, 0], [hb.a1, hb.y0, -0.07], [hb.a1, hb.y1, -0.07], [hb.a1, hb.y1, 0]], [-1, 0, 0], uvS(f), wc, [0.9, 0.7, 0.7, 0.9]);
+        q4(wb, f, [[hb.a0, hb.y1, 0], [hb.a1, hb.y1, 0], [hb.a1, hb.y1, -0.07], [hb.a0, hb.y1, -0.07]], [0, -1, 0], uvH(f), wc, 0.6);
+        rect(wb, f, hb.a0, hb.a1, hb.y0, hb.y1, -0.07, mulC(wc, 0.86), 0.9);
+        rect(wb, f, hb.a0 - 0.06, hb.a1 + 0.06, hb.y1, hb.y1 + 0.24, 0.01, mulC(wc, 0.92), 1, false, true); // soldier head
+        box(B('concrete'), f, hb.a0 - 0.06, hb.a1 + 0.06, hb.y0 - 0.08, hb.y0, -0.03, 0.05, ONE, FF | FT | FD | FL | FR);
+      }
+    } else if (mode === 'clere') {
+      const cy0 = Math.max(exposedFrom + 0.6, top - 2.0), cy1 = top - 0.45;
+      if (cy1 - cy0 > 0.8) for (const ac of cols.length ? cols : [s.len / 2]) {
+        if (cy0 < expAt(ac) + 0.3) continue;
+        if (expAt(ac) <= y0 + 0.01 && cy0 > y0 + 3.2) { // exposed to the ground: barred steel sash below the clerestory
+          const [c2, l2] = pickCell(r, 'shop'), gw = Math.min(1.8, step - 0.8);
+          if (gw > 0.9) { holes.push(windowUnit({ f, a0: ac - gw / 2, a1: ac + gw / 2, y0: y0 + 1.1, y1: y0 + 2.6, r: 0.12, wall: wmk, wc, head: brick ? 'soldier' : 'steel', sill: wmk === 'corrugated' ? 'metal' : 'stone', frame: 'steel', cols: 3, rows: 3, cell: c2, lit: l2, flat: S.flat, det: Math.min(det, 1), steelC: S.steelC })); if (det >= 1) bars(f, ac - gw / 2, ac + gw / 2, y0 + 1.1, y0 + 2.6); }
         }
+        const w = Math.min(2.0, step - 0.6), [cell, lit] = pickCell(r, 'dark');
+        if (w > 0.8) holes.push(windowUnit({ f, a0: ac - w / 2, a1: ac + w / 2, y0: cy0, y1: cy1, r: 0.12, wall: wmk, wc, head: brick ? 'soldier' : 'none', sill: wmk === 'corrugated' ? 'metal' : 'stone', frame: 'steel', cols: 4, rows: 2, cell, lit, flat: S.flat, det: Math.min(det, 1), steelC: S.steelC }));
       }
     }
     cur.y0 = y0; cur.top = 0;
     const base = o.plinth;
     if (base) { wallHoles(B(base.mk), f, 0, s.len, y0 - 0.03, base.top, holes, base.c, 0, [y0 + 1.4]); }
     wallHoles(B(wmk), f, 0, s.len, base ? base.top : y0 - 0.03, top, holes, wc, 0, [y0 + 1.4, top - 0.8]);
-    // ghost sign on an exposed brick party wall
-    if (!S.flat && det >= 1 && wmk.startsWith('brick') && (s.role === 'open' || top - s.nbH > 5.5) && r.next() < 0.75 && Q >= 1) {
-      const c = SC[GHOSTS[ghostN++ % GHOSTS.length]];
-      const yHi = top - 1.0, yLo = Math.max(s.role === 'open' ? y0 + 3.5 : s.nbH + 0.8, y0 + 3);
-      const hMax = Math.min(yHi - yLo, 5.5), wMax = Math.min(s.len - 2, 16);
-      if (hMax > 1.6 && wMax > 4) {
-        let w = wMax * r.range(0.7, 1), h = w / c.aspect;
-        if (h > hMax) { h = hMax; w = h * c.aspect; }
-        const ac = s.len / 2 + r.range(-0.15, 0.15) * (s.len - w), yc = yHi - h / 2 - r.range(0, Math.max(0, hMax - h));
-        signQuad(B('ghost'), f, ac - w / 2, ac + w / 2, yc - h / 2, yc + h / 2, 0.006, c);
+    // metal flashing where no parapet coping caps the wall (industrial sides under a curved or sawtooth roof)
+    if (o.flash) box(B('metalDark'), f, -0.02, s.len + 0.02, top, top + 0.1, -0.12, 0.06, S.steelC || ONE, FF | FT | FD | FL | FR);
+    if (mode === 'blank' && brick && (det >= 1 || S.flat) && Q >= 1) {
+      // silhouette of a demolished neighbour: darker, cleaner brick in the shape of its wall and gable
+      if (isOpen && r.next() < 0.6) {
+        const a0 = r.range(0, s.len * 0.2), a1 = r.range(s.len * 0.65, s.len), yE = Math.min(top - 1.6, y0 + r.range(4.5, 8.5));
+        if (yE > y0 + 3 && a1 - a0 > 4) {
+          const sc = mixC(mulC(wc, 0.78), linC('#6a5a50'), 0.12), wb = B(wmk), gh = Math.min((a1 - a0) * 0.22, top - 0.8 - yE);
+          rect(wb, f, a0, a1, Math.max(y0, exposedFrom), yE, 0.008, sc, 1);
+          if (gh > 0.6) { const ids = [[a0, yE], [a1, yE], [(a0 + a1) / 2, yE + gh]].map(p => V(wb, f, p[0], p[1], 0.008, 0, 0, 1, f.u0 + p[0], p[1], sc, 1)); wb.t(ids[0], ids[1], ids[2]); }
+        }
+      }
+      // ghost sign
+      if (r.next() < 0.85) {
+        const c = SC[GHOSTS[ghostN++ % GHOSTS.length]];
+        const yHi = top - 1.0, yLo = Math.max(isOpen ? y0 + 3.5 : s.nbH + 0.8, y0 + 3);
+        const hMax = Math.min(yHi - yLo, 5.5), wMax = Math.min(s.len - 2, 16);
+        if (hMax > 1.6 && wMax > 4) {
+          let w = wMax * r.range(0.7, 1), h = w / c.aspect;
+          if (h > hMax) { h = hMax; w = h * c.aspect; }
+          const ac = s.len / 2 + r.range(-0.15, 0.15) * (s.len - w), yc = yHi - h / 2 - r.range(0, Math.max(0, hMax - h));
+          signQuad(B('ghost'), f, ac - w / 2, ac + w / 2, yc - h / 2, yc + h / 2, 0.012, c);
+        }
       }
     }
     if (!S.flat && det >= 1) {
       // soot from the coping, salt and splash at the base
       const n = Math.floor(s.len / 4);
-      for (let i = 0; i < n; i++) if (r.next() < 0.6) { const ac = r.range(0.5, s.len - 1.5), w = r.range(0.8, 2.2), h = r.range(1.2, Math.min(4, top - exposedFrom - 0.5)); if (h > 0.6 && freeAt(ac, ac + w, holes, top - h / 2).length === 1) decal(f, ac, ac + w, top - h, top - 0.05, 0.01, 'soot', r); }
-      if (exposedFrom <= y0 + 0.1) for (let a = 0.3; a < s.len - 1; a += r.range(2.5, 5)) { const w = r.range(1.2, 3); decal(f, a, Math.min(s.len - 0.1, a + w), y0, y0 + r.range(0.5, 1.0), 0.01, r.next() < 0.7 ? 'splash' : 'salt', r); }
+      for (let i = 0; i < n; i++) if (r.next() < 0.6) { const ac = r.range(0.5, s.len - 1.5), w = r.range(0.8, 2.2), h = r.range(1.2, Math.min(4, expH - 0.5)); if (h > 0.6 && freeAt(ac, ac + w, holes, top - h / 2).length === 1) decal(f, ac, ac + w, top - h, top - 0.05, 0.016, 'soot', r); }
+      if (exposedFrom <= y0 + 0.1) for (let a = 0.3; a < s.len - 1; a += r.range(2.5, 5)) { const w = r.range(1.2, 3); decal(f, a, Math.min(s.len - 0.1, a + w), y0, y0 + r.range(0.5, 1.0), 0.016, r.next() < 0.7 ? 'splash' : 'salt', r); }
     }
     return holes;
   }
@@ -1003,7 +1157,7 @@ export async function build(ctx) {
   function victorian(S) {
     const { fr: f, W, y0, yb, roofY, det, r } = S, n = S.n;
     const sid = B('woodSiding'), tm = B('trim'), wc = S.wallC, tc = S.trimC;
-    const ew = 1.6, bp = MAX_PROJ - 0.28;   // bay 0.62 m + its 0.28 m cornice = the 0.9 m limit
+    const ew = 1.6, bp = MAX_PROJ - 0.32;   // bay 0.58 m + its cornice (0.28 m, ends turned 45°) stays ≤ 0.87 m of the 0.9 m limit
     const e0 = S.entryLeft ? 0.32 : W - 0.32 - ew, e1 = e0 + ew;
     // bays: one (two on a double lot)
     const bays = [];
@@ -1059,7 +1213,7 @@ export async function build(ctx) {
       // back wall with door + transom
       const [cell, lit] = pickCell(r, 'home');
       const dw = 1.0, dc = (e0 + e1) / 2;
-      const dh = doorUnit({ f: f.rot(0, -dr, 0), a0: dc - dw / 2, a1: dc + dw / 2, y0: yb, h: 2.2, r: 0.08, wall: sideMk, wc, kind: 'wood', doorC: S.accentC, transom: true, cell, lit: Math.max(lit, 0.5), flat: S.flat, det, trimC: tc });
+      const dh = doorUnit({ f: f.rot(0, -dr, 0), a0: dc - dw / 2, a1: dc + dw / 2, y0: yb, h: 2.2, r: 0.08, wall: sideMk, wc, kind: 'wood', glazed: true, doorC: S.doorC, transom: true, cell, lit: Math.max(lit, 0.5), flat: S.flat, det, trimC: tc });
       wallHoles(B(sideMk), f.rot(0, -dr, 0), e0, e1, yb, entryTop, [dh], mulC(wc, 0.8));
       // stair: steps rise from the sidewalk to the landing, inside the recess (≤ 0.6 m beyond the facade)
       const rise = yb - y0, ns = Math.max(5, Math.round(rise / 0.19)), dFront = 0.55, dLand = -(dr - 1.0);
@@ -1169,6 +1323,11 @@ export async function build(ctx) {
     if (!S.flat && det >= 1) {
       for (const [p, q] of freeRuns) decal(f, p + 0.1, q - 0.1, roofY - 1.6, roofY - 0.45, 0.04, 'soot', r);
       decal(f, 0.05, W - 0.05, y0, y0 + 0.7, 0.012, 'splash', r);
+      // the stucco plinth weathers hardest: rain streaks from the cap, salt bloom at the sidewalk
+      for (const [p, q] of freeAt(0, W, holesP, y0 + 0.6)) if (q - p > 0.8) {
+        decal(f, p + 0.05, q - 0.05, yb - r.range(0.7, 1.1), yb - 0.08, 0.014, 'waterStain', r);
+        if (r.next() < 0.6) decal(f, p + 0.05, Math.min(q - 0.05, p + r.range(1, 2.5)), y0, y0 + r.range(0.3, 0.55), 0.016, 'salt', r);
+      }
     }
     // sides, back, roof
     const floors = []; for (let s = 0; s < n; s++) floors.push(yb + s * VIC_STOREY - 0.15);
@@ -1224,7 +1383,7 @@ export async function build(ctx) {
   // ---------- LOFT ----------
   function loftFacade(S, s) {
     const { y0, det, r } = S, f = s.f, len = s.len, front = s.role === 'front';
-    const gTop = y0 + LOFT_G, roofY = S.roofY, top = S.top, n = S.n;
+    const gTop = y0 + S.gH, roofY = S.roofY, top = S.top, n = S.n, U = S.uH;
     const wmk = S.wall, wb = B(wmk), wc = S.wallC;
     const corniceY = roofY - 0.15;
     cur.y0 = y0; cur.top = corniceY;
@@ -1233,6 +1392,14 @@ export async function build(ctx) {
     const pwE = 0.75, pw = 0.55;
     const pil = []; for (let i = 0; i <= nb; i++) { const a = i * bw; pil.push(i === 0 ? [0, pwE] : i === nb ? [len - pwE, len] : [a - pw / 2, a + pw / 2]); }
     const inner = i => [pil[i][1] + 0.25, pil[i + 1][0] - 0.25];
+    // one window grid per bay, shared by the upper floors and the ground-floor glazing below them
+    const bayWins = i => {
+      const [ia0, ia1] = inner(i), iw = ia1 - ia0;
+      const k = Math.max(1, Math.min(S.winPerBay, Math.floor((iw + 0.5) / (S.winW + 0.5))));
+      const w = Math.min(S.winW, (iw - (k - 1) * 0.5) / k), gap = k > 1 ? (iw - k * w) / (k - 1) : 0;
+      const out = []; for (let j = 0; j < k; j++) { const a0 = k === 1 ? (ia0 + ia1) / 2 - w / 2 : ia0 + j * (w + gap); out.push([a0, a0 + w]); }
+      return out;
+    };
     // ground floor bay types
     const types = new Array(nb).fill(S.groundStyle === 'store' ? 'store' : 'glaze');
     if (S.groundStyle === 'mixed') for (let i = 0; i < nb; i++) types[i] = i % 2 ? 'store' : 'glaze';
@@ -1270,7 +1437,8 @@ export async function build(ctx) {
       } else if (t === 'store') {
         holes.push(storefrontUnit({ f, a0: ia0 + 0.05, a1: ia1 - 0.05, y0, h: 3.5, wall: wmk, wc, trimC: S.corniceC, entry: iw > 3.5 ? r.pick(['l', 'c', 'r']) : 'none', flat: S.flat, det, seedN: S.lot.seed + i }));
       } else { // tall glazed opening
-        const gw = Math.max(1.4, Math.min(iw - 0.4, 3.2)), rise = S.head === 'arch' ? 0.38 : 0;
+        const bwins = bayWins(i), span = bwins[bwins.length - 1][1] - bwins[0][0];
+        const gw = Math.max(1.4, Math.min(iw - 0.2, span)), rise = S.head === 'arch' ? Math.min(0.6, gw * 0.18) : 0;
         const [cell, lit] = pickCell(r, glazeUse);
         holes.push(windowUnit({ f, a0: ac - gw / 2, a1: ac + gw / 2, y0: y0 + 0.75, y1: y0 + 3.55 + rise, rise, r: 0.25, wall: wmk, wc, head: S.head === 'arch' ? 'arch' : 'steel', sill: 'stone', frame: 'steel', cols: Math.max(2, Math.round(gw / 0.55)), rows: 5, cell, lit, flat: S.flat, det, steelC: S.steelC, sillC: S.sillC, keystone: S.keystone }));
         if (S.bars && det >= 1) bars(f, ac - gw / 2, ac + gw / 2, y0 + 0.75, y0 + 2.9);
@@ -1279,18 +1447,17 @@ export async function build(ctx) {
     // upper floors
     const sillYs = [];
     for (let fl = 1; fl < n; fl++) {
-      const fy = gTop + (fl - 1) * LOFT_U, sy = fy + 0.85;
+      const fy = gTop + (fl - 1) * U, sy = fy + 0.85;
       sillYs.push(sy);
       const topFl = fl === n - 1;
       for (let i = 0; i < nb; i++) {
-        const [ia0, ia1] = inner(i), iw = ia1 - ia0;
-        const k = Math.max(1, Math.min(S.winPerBay, Math.floor((iw + 0.5) / (S.winW + 0.5))));
-        const w = Math.min(S.winW, (iw - (k - 1) * 0.5) / k), gap = k > 1 ? (iw - k * w) / (k - 1) : 0;
-        for (let j = 0; j < k; j++) {
-          const a0 = k === 1 ? (ia0 + ia1) / 2 - w / 2 : ia0 + j * (w + gap);
+        for (const [a0, a1w] of bayWins(i)) {
+          const w = a1w - a0;
           const archW = S.head === 'arch' || (topFl && S.topArch);
-          const rise = archW ? (topFl && S.topArch ? w * 0.42 : 0.3) : 0;
-          const hgt = 2.4 - (topFl && S.topArch ? 0.2 : 0);
+          const rise = archW ? (topFl && S.topArch ? Math.min(w * 0.42, 0.7) : 0.3) : 0;
+          // keep every head clear of the next sill and of the cornice and pilaster caps
+          const room = (topFl ? corniceY - 0.4 : sy + U - 0.35) - sy;
+          const hgt = Math.max(1.5, Math.min(2.4 - (topFl && S.topArch ? 0.2 : 0), room - rise));
           const [cell, lit] = pickCell(r, S.use);
           holes.push(windowUnit({ f, a0, a1: a0 + w, y0: sy, y1: sy + hgt + rise, rise, r: S.flat ? 0.16 : 0.22, wall: wmk, wc, head: archW ? 'arch' : S.head, sill: 'stone', frame: 'steel', cols: w > 1.6 ? 4 : w > 1.2 ? 3 : 2, rows: 4, cell, lit, flat: S.flat, det, steelC: S.steelC, sillC: S.sillC, lintelC: S.sillC, keystone: S.keystone && archW }));
           if (!S.flat && det >= 1 && fl < n - 1 && r.next() < 0.35) decal(f, a0 - 0.1, a0 + w + 0.1, sy - r.range(0.6, 1.1), sy - 0.09, 0.012, 'waterStain', r);
@@ -1333,17 +1500,21 @@ export async function build(ctx) {
     }
     if (front && S.downspout && det >= 1 && !S.flat) { const a = r.chance(0.5) ? pwE / 2 : len - pwE / 2; downspout(f, a, top, y0, 0.16); decal(f, a - 0.4, a + 0.4, top - 3.5, top - 0.4, 0.105, 'waterStain', r); }
     // fire escape, banner, decals (front only)
+    let feSpan = null;
     if (front && S.fireEscape && n >= 3 && det >= 1) {
       const cands = []; for (let i = 0; i < nb; i++) if (types[i] !== 'entry') cands.push(i);
       const bi = cands.length ? cands[Math.floor(r.next() * cands.length)] : 0;
       let [a0, a1] = [pil[bi][1] + 0.1, pil[bi + 1][0] - 0.1];
       if (a1 - a0 > 4.6) { const c = (a0 + a1) / 2; a0 = c - 2.3; a1 = c + 2.3; }
-      if (a1 - a0 > 2.2) fireEscape(f, a0, a1, sillYs.map(y => y - 0.08), det, S.flat ? null : r);
+      if (a1 - a0 > 2.2) { fireEscape(f, a0, a1, sillYs.map(y => y - 0.08), det, S.flat ? null : r); feSpan = [a0 - 0.3, a1 + 0.3]; }
     }
     if (front && S.name && SC[S.name] && n >= 3) {
-      const c = SC[S.name], bh = 1.25, bwid = Math.min(len * 0.62, bh * c.aspect), hb = bwid / c.aspect;
-      const yc = gTop + LOFT_U * (n >= 4 ? 1 : 0) + 3.25 + (LOFT_U + 0.85 - 3.25) / 2 + 0.1;
-      const ac = len / 2;
+      const c = SC[S.name], bh = 1.25;
+      // hang it on the stretch of wall the fire escape leaves free
+      const run = feSpan ? (feSpan[0] > len - feSpan[1] ? [pwE, feSpan[0]] : [feSpan[1], len - pwE]) : [0, len];
+      const bwid = Math.min((run[1] - run[0]) * 0.86, len * 0.62, bh * c.aspect), hb = bwid / c.aspect;
+      const yc = gTop + U * (n >= 4 ? 1 : 0) + 3.25 + (U + 0.85 - 3.25) / 2 + 0.1;
+      const ac = (run[0] + run[1]) / 2;
       // sagging vinyl: three columns of vertices
       const bk = B('signs'), d = 0.17;
       const cols = [0, 0.5, 1].map(t => ac - bwid / 2 + bwid * t);
@@ -1365,7 +1536,7 @@ export async function build(ctx) {
       chunk = chunkFor(S.lot);
       if (s.role === 'front' || s.role === 'street') loftFacade(S, s);
       else {
-        const floors = []; for (let fl = 1; fl < S.n; fl++) floors.push(S.y0 + LOFT_G + (fl - 1) * LOFT_U - 0.05);
+        const floors = []; for (let fl = 1; fl < S.n; fl++) floors.push(S.y0 + S.gH + (fl - 1) * S.uH - 0.05);
         plainSide(S, s, { floors, winW: 1.4, winH: 2.3, head: S.head === 'arch' ? 'lintel' : S.head, sill: 'stone', frame: 'steel', use: S.use, spacing: 3.6 });
       }
     }
@@ -1378,7 +1549,7 @@ export async function build(ctx) {
       box(B('concrete'), f, pa - 0.05, pa + 3.25, S.roofY + ph, S.roofY + ph + 0.12, pd - 3.25, pd + 0.05, ONE, ALL);
       rect(B('metalPaint'), f, pa + 1.1, pa + 2.0, S.roofY, S.roofY + 2.1, 0.01, rel('metalPaint', '#6a6a64'));
     }
-    roofItems(S, S.roofY, S.det >= 2 ? Math.round(3 + S.W / 8) : S.det >= 1 ? 3 : 1, ['hvac', 'hvac', 'heater', 'vent', 'vent', 'skylight', 'duct', 'hatch'], r);
+    roofItems(S, S.roofY, S.det >= 2 ? Math.min(8, Math.round(3 + S.W / 6)) : S.det >= 1 ? 4 : 1, ['hvac', 'hvac', 'heater', 'vent', 'vent', 'skylight', 'skylight', 'duct', 'hatch'], r);
   }
 
   // ---------- COMMERCIAL ----------
@@ -1388,17 +1559,36 @@ export async function build(ctx) {
     const corniceY = roofY - 0.1;
     cur.y0 = y0; cur.top = corniceY;
     const holes = [];
-    // storefront units: front gets them across, a street side gets one near the front corner
-    let units = [];
-    if (front) {
-      const nU = Math.max(1, Math.round(len / S.unitW)), uw = len / nU;
-      for (let i = 0; i < nU; i++) units.push([i * uw + (i === 0 ? 0.45 : 0.3), (i + 1) * uw - (i === nU - 1 ? 0.45 : 0.3)]);
-    } else {
-      const frontAtStart = depthOf(S, s, 0) < 0.5;
-      const uw = Math.min(7, len - 1);
-      units.push(frontAtStart ? [0.45, uw] : [len - uw, len - 0.45]);
+    // storefront units across the front. A street side (corner lot) is a second facade: the shop glass turns the corner
+    // for the front half of the side, then the back half is high display windows with a painted wall sign over them.
+    let units = [], backBays = [];
+    const nU = Math.max(1, Math.round(len / S.unitW)), uw = len / nU;
+    const spans = []; for (let i = 0; i < nU; i++) spans.push([i * uw + (i === 0 ? 0.45 : 0.3), (i + 1) * uw - (i === nU - 1 ? 0.45 : 0.3)]);
+    if (front) units = spans;
+    else {
+      const frontAtStart = depthOf(S, s, 0) < 0.5, ord = frontAtStart ? spans : spans.slice().reverse();
+      const nShop = Math.max(1, Math.ceil(nU * 0.5));
+      units = ord.slice(0, nShop); backBays = ord.slice(nShop);
     }
     const shopKey = S.name || null;
+    // back half of a street side: high steel windows (stock-room light) alternating with painted wall signs
+    const wallKeys = shopKey === 'deli' ? ['market', 'deli'] : shopKey ? [shopKey, r.pick(['market', 'lunch', 'copies'])] : [r.pick(['market', 'lunch', 'copies', 'hardware'])];
+    let signN = 0;
+    backBays.forEach(([u0, u1], j) => {
+      const iw = u1 - u0, ac = (u0 + u1) / 2;
+      const painted = backBays.length === 1 || j % 2 === 1;
+      if (painted) {
+        const c = SC[wallKeys[signN++ % wallKeys.length]];
+        if (!c || (S.flat && Q < 1)) return;
+        const hMax = 2.2, ww = Math.min(iw - 0.5, hMax * c.aspect), hh = ww / c.aspect;
+        if (hh > 0.5) signQuad(B('signs'), f, ac - ww / 2, ac + ww / 2, y0 + 2.1 - hh / 2 + 0.25, y0 + 2.1 + hh / 2 + 0.25, 0.012, c);
+        return;
+      }
+      if (iw < 2.6) return;
+      const ww = Math.min(iw - 0.8, 2.6), [cell, lit] = pickCell(r, 'shop');
+      holes.push(windowUnit({ f, a0: ac - ww / 2, a1: ac + ww / 2, y0: y0 + 1.7, y1: y0 + 3.2, r: 0.18, wall: wmk, wc, head: wmk.startsWith('brick') ? 'soldier' : 'lintel', sill: 'stone', frame: 'steel', cols: 4, rows: 2, cell, lit, flat: S.flat, det, steelC: rel('metalDark', '#2b2d30'), lintelC: ONE }));
+      if (det >= 1) bars(f, ac - ww / 2, ac + ww / 2, y0 + 1.7, y0 + 3.2);
+    });
     units.forEach(([u0, u1], i) => {
       const iw = u1 - u0, entry = !front ? 'none' : iw > 4 ? r.pick(['c', 'l', 'r']) : r.pick(['l', 'r']);
       const neon = shopKey === 'deli' ? ['liquor', 'open'] : shopKey === 'cafe' || shopKey === 'cafe2' ? ['espresso', 'open'] : shopKey === 'market' ? ['open'] : r.chance(0.3) ? ['open'] : null;
@@ -1477,7 +1667,7 @@ export async function build(ctx) {
     }
     roofFlat(S, S.roofY, S.roofMk);
     parapets(S, S.roofY, 'concrete');
-    roofItems(S, S.roofY, S.det >= 2 ? 3 : 1, ['hvac', 'vent', 'vent', 'heater', 'skylight', 'hatch'], r);
+    roofItems(S, S.roofY, S.det >= 2 ? 4 : S.det >= 1 ? 3 : 1, ['hvac', 'vent', 'vent', 'heater', 'skylight', 'hatch'], r);
   }
 
   // ---------- INDUSTRIAL ----------
@@ -1512,8 +1702,21 @@ export async function build(ctx) {
         if (wa + 1.6 < len - 0.4 && !occ.some(([p, q]) => wa + 1.6 > p && wa < q)) { const [cell, lit] = pickCell(r, 'shop'); holes.push(windowUnit({ f, a0: wa, a1: wa + 1.6, y0: y0 + 1.0, y1: y0 + 2.3, r: 0.15, wall: wmk, wc, head: 'steel', sill: wmk === 'corrugated' ? 'metal' : 'stone', frame: 'steel', cols: 3, rows: 2, cell, lit, flat: S.flat, det, steelC: S.steelC })); if (det >= 1 && r.chance(0.6)) bars(f, wa, wa + 1.6, y0 + 1.0, y0 + 2.3); }
       }
     }
+    // a street-facing side or back (corner lot, or a back on the park road) is a working wall: steel sash with bars,
+    // a personnel door, then the clerestory
+    if (!front) {
+      const nW = Math.max(1, Math.floor((len - 2.4) / 4.2)), stepW = (len - 2.4) / nW, dAt = r.chance(0.5) ? 0 : nW - 1;
+      for (let i = 0; i < nW; i++) {
+        const ac = 1.2 + stepW * (i + 0.5);
+        if (i === dAt && det >= 0) { holes.push(doorUnit({ f, a0: ac - 0.5, a1: ac + 0.5, y0, h: 2.2, r: 0.15, wall: wmk, wc, kind: 'metal', doorC: S.doorC, det })); continue; }
+        const ww = Math.min(2.2, stepW - 1.2); if (ww < 1) continue;
+        const [cell, lit] = pickCell(r, 'shop');
+        holes.push(windowUnit({ f, a0: ac - ww / 2, a1: ac + ww / 2, y0: y0 + 1.1, y1: y0 + 2.7, r: 0.15, wall: wmk, wc, head: wmk.startsWith('brick') ? 'soldier' : 'steel', sill: wmk === 'corrugated' ? 'metal' : 'stone', frame: 'steel', cols: 3, rows: 3, cell, lit, flat: S.flat, det, steelC: S.steelC }));
+        if (det >= 1) bars(f, ac - ww / 2, ac + ww / 2, y0 + 1.1, y0 + 2.7);
+      }
+    }
     // clerestory band
-    const cy0 = y0 + Math.max(4.3, doorH + 0.7), cy1 = eave - 0.45;
+    const cy0 = y0 + (front ? Math.max(4.3, doorH + 0.7) : 3.4), cy1 = eave - 0.45;
     if (cy1 - cy0 > 0.8 && (front || s.role === 'street' || (s.role === 'open' && r.chance(0.5)))) {
       const nw = Math.max(1, Math.floor((len - 1.2) / 2.8)), step = (len - 1.2) / nw;
       for (let i = 0; i < nw; i++) {
@@ -1527,6 +1730,11 @@ export async function build(ctx) {
     if (wmk === 'corrugated') for (const [p, q] of freeAt(0, len, holes, plinthTop + 0.01)) box(B('metalDark'), f, p, q, plinthTop - 0.02, plinthTop + 0.06, 0, 0.05, S.steelC, FF | FT | FD);
     // corner trim on corrugated
     if (wmk === 'corrugated') for (const x of [0, len - 0.1]) box(B('metalDark'), f, x, x + 0.1, plinthTop, wallTop, 0, 0.04, S.steelC, FF | FL | FR);
+    if (wallTop <= eave + 0.01 && !(front && S.roof === 'bow')) box(B('metalDark'), f, -0.02, len + 0.02, wallTop, wallTop + 0.1, -0.12, 0.06, S.steelC, FF | FT | FD | FL | FR); // flashing
+    if (!front && !S.flat && wmk.startsWith('brick') && Q >= 1 && det >= 1 && len > 8) { // old painted sign above the sash
+      const c = SC[GHOSTS[ghostN++ % GHOSTS.length]], hMax = Math.min(wallTop - 0.5 - (y0 + 3.0), 2.4), w = Math.min(len - 3, hMax * c.aspect), h = w / c.aspect;
+      if (h > 0.9) signQuad(B('ghost'), f, len / 2 - w / 2, len / 2 + w / 2, wallTop - 0.5 - h, wallTop - 0.5, 0.012, c);
+    }
     if (front && S.roof === 'bow') {
       // curved parapet following the bow truss
       const ap = arcPts(0, len, eave, S.rise, det >= 1 ? 10 : 6);
@@ -1554,7 +1762,7 @@ export async function build(ctx) {
     const { fr: f, W, D, y0, det, r } = S, eave = y0 + S.H, wb = B(S.wall), wc = S.wallC;
     for (const s of S.sides) {
       if (s.role === 'front' || s.role === 'street') industrialFacade(S, s);
-      else plainSide(S, s, { top: eave, floors: [], winW: 0, winH: 0, plinth: S.wall === 'corrugated' ? { mk: 'concrete', top: y0 + 1.0, c: ONE } : null });
+      else plainSide(S, s, { top: eave, floors: [], winW: 0, winH: 0, clerestory: s.role !== 'party' || r.next() < 0.5, spacing: 3.0, flash: true, plinth: S.wall === 'corrugated' ? { mk: 'concrete', top: y0 + 1.0, c: ONE } : null });
     }
     cur.y0 = y0; cur.top = 0;
     if (S.roof === 'bow') {
@@ -1598,7 +1806,7 @@ export async function build(ctx) {
       roofFlat(S, eave, S.roofMk);
       S.sides.forEach(s => { if (s.role !== 'front' && s.role !== 'street') s.top = eave; else s.top = S.top; });
       parapets(S, eave, 'concrete');
-      roofItems(S, eave, det >= 2 ? 3 : 1, ['turbine', 'turbine', 'skylight', 'vent', 'hvac'], r);
+      roofItems(S, eave, det >= 2 ? 5 : det >= 1 ? 3 : 1, ['turbine', 'turbine', 'skylight', 'skylight', 'vent', 'hvac'], r);
     }
   }
 
@@ -1632,7 +1840,7 @@ export async function build(ctx) {
     const m = MATS[bk.mk];
     const mesh = new THREE.Mesh(g, m);
     mesh.name = `${bk.mk}:${bk.chunk}`;
-    mesh.castShadow = CAST.has(bk.mk) || (Q === 2 && bk.mk === 'trim' && bk.chunk[0] === 'q');
+    mesh.castShadow = CAST.has(bk.mk) || (Q === 2 && DETAIL && bk.mk === 'trim' && bk.chunk[0] === 'q');
     mesh.receiveShadow = !NO_RECEIVE.has(bk.mk);
     if (bk.mk === 'decals' || bk.mk === 'ghost') mesh.renderOrder = 2;
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
@@ -1643,7 +1851,9 @@ export async function build(ctx) {
   group.userData.windowMaterials = [...windowMaterials];
   group.userData.signMaterials = [...signMaterials];
   group.userData.windowLevel = windowLevel;          // TSL uniform: windows with lit rank ≤ level glow
-  group.userData.autoWindows = true;                 // finishing sets false to drive windowLevel itself
+  group.userData.autoWindows = true;                 // finishing sets false to drive windowLevel / windowGlow itself
+  group.userData.windowGlow = glowK;                 // TSL uniform: emissive scale of lit windows (≈0.3 by day, 1 at night)
+  let envSeen = tex.mat.windowLit.envMap;
   group.userData.chunks = [...new Set(group.children.map(c => c.name.split(':')[1]))];
   group.userData.stats = (() => {
     let tris = 0, cast = 0, calls = 0;
@@ -1657,9 +1867,16 @@ export async function build(ctx) {
   if (typeof window !== 'undefined') window.__buildingStats = group.userData.stats;
 
   // windows switch on in stages with the clock (offices first, homes through the evening, then off again late)
+  const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
+  const glowAt = m => {
+    const h = ((m / 60) % 24 + 24) % 24;
+    if (h < 6 || h >= 18.5) return 1;
+    if (h < 8) return lerp(1, 0.3, (h - 6) / 2);
+    if (h < 16) return 0.3;
+    return lerp(0.3, 1, (h - 16) / 2.5);
+  };
   const levelAt = m => {
     const h = ((m / 60) % 24 + 24) % 24;
-    const lerp = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t));
     if (h < 6) return lerp(0.32, 0.14, (h - 0) / 6);
     if (h < 8) return lerp(0.14, 0.3, (h - 6) / 2);
     if (h < 16) return 0.3;
@@ -1670,7 +1887,17 @@ export async function build(ctx) {
   return {
     group,
     update(state) {
-      if (group.userData.autoWindows && state?.time) windowLevel.value = levelAt(state.time.minutes);
+      if (group.userData.autoWindows && state?.time) { windowLevel.value = levelAt(state.time.minutes); glowK.value = glowAt(state.time.minutes); }
+      // follow the library's environment map if finishing swaps it (setEnvMap updates only library materials)
+      const env = tex.mat.windowLit.envMap;
+      if (env !== envSeen) { envSeen = env; for (const m of [winMat, winFlat, MATS.storefront]) { m.envMap = env; m.needsUpdate = true; } }
+    },
+    /** free geometries, the materials this module cloned and its sign atlas (library materials are the library's) */
+    dispose() {
+      for (const o of group.children) o.geometry?.dispose();
+      for (const m of OWNED) m?.dispose?.();
+      signAtlas.texture?.dispose?.();
+      group.clear();
     },
   };
 }
