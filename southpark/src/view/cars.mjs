@@ -279,7 +279,7 @@ function loftBody(THREE, B, sp, { stations, arch, far = false, xfar = false, int
   for (let i = 0; i <= stations; i++) us.push(i / stations);
   for (const wz of sp.wheelZ) for (let k = 0; k <= arch * 2; k++) { const z = wz + sp.archR * Math.cos(Math.PI * k / (arch * 2)); us.push(z / sp.L + 0.5); }
   const keys = xfar ? [...sp.windshield, ...(sp.backlight || [])] : [...sp.side.flat(), ...(sp.pillarB || []), ...sp.windshield, ...(sp.backlight || []), ...(sp.bed || [])];
-  if (!far) for (const t of sp.top) keys.push(t[0]);
+  if (!xfar) for (const t of sp.top) keys.push(t[0]);   // far too: keeps the pickup's cab wall and roof crisp
   for (const k of keys) us.push(k);
   us.sort((a, b) => a - b);
   const U = us.filter((u, i) => u >= 0 && u <= 1 && (i === 0 || u - us[i - 1] > (far ? 0.02 : 0.003)));
@@ -290,6 +290,7 @@ function loftBody(THREE, B, sp, { stations, arch, far = false, xfar = false, int
   const nR = nH * 2 - 2;                  // full ring (axis points shared)
   const ringPt = (sec, j) => j < nH ? [sec[j][0], sec[j][1]] : [-sec[nR - j][0], sec[nR - j][1]];
   const halfSeg = j => (j < nH - 1 ? j : nR - 1 - j); // segment index in the half ring
+  const tagOf = (sec, hs) => sec[hs][2];
   const P = U.map((u, i) => { const z = (u - 0.5) * sp.L; const a = []; for (let j = 0; j < nR; j++) { const [x, y] = ringPt(secs[i], j); a.push([x, y, z]); } return a; });
   // smooth normals over the whole grid (area-weighted, degenerate quads add nothing)
   const N = P.map(r => r.map(() => [0, 0, 0]));
@@ -297,13 +298,13 @@ function loftBody(THREE, B, sp, { stations, arch, far = false, xfar = false, int
   for (let i = 0; i + 1 < U.length; i++) for (let j = 0; j < nR; j++) {
     const j1 = (j + 1) % nR;
     const n = cross(P[i][j], P[i][j1], P[i + 1][j]), n2 = cross(P[i + 1][j], P[i][j1], P[i + 1][j1]);
+    if (ring && tagOf(secs[i], halfSeg(j)) === 'under') continue;   // coarse ring: hard edge under the sill (flat normal below)
     for (const [a, b] of [[i, j], [i + 1, j], [i, j1], [i + 1, j1]]) { N[a][b][0] += n[0] + n2[0]; N[a][b][1] += n[1] + n2[1]; N[a][b][2] += n[2] + n2[2]; }
   }
   for (const r of N) for (const n of r) { const l = Math.hypot(...n) || 1; n[0] /= l; n[1] /= l; n[2] /= l; }
   // uv.x carries a wheel-arch grime mask for the paint shader (1 at the arch lip, fading over 25 cm)
   const archMask = (y, z) => { let m = 0; for (const wz of sp.wheelZ) { const d = Math.hypot(z - wz, y - sp.wheelR); m = Math.max(m, 1 - Math.min(1, Math.max(0, (d - sp.archR + 0.02) / 0.25))); } return m; };
-  const V = (i, j) => { const p = P[i][j], n = N[i][j]; return [p[0], p[1], p[2], n[0], n[1], n[2], archMask(p[1], p[2]), 0]; };
-  const tagOf = (sec, hs) => sec[hs][2];
+  const V = (i, j) => { const p = P[i][j], n = N[i][j]; return [p[0], p[1], p[2], n[0], n[1], n[2], ring ? 0 : archMask(p[1], p[2]), 0]; };   // coarse ring: too few vertices for the mask
   const inset = (i, j) => {   // 4 cm inside the skin, normal flipped
     const p = P[i][j], n = N[i][j], d = 0.04;
     return [p[0] - n[0] * d, p[1] - n[1] * d, p[2] - n[2] * d, -n[0], -n[1], -n[2], 0, 0.7];
@@ -316,13 +317,16 @@ function loftBody(THREE, B, sp, { stations, arch, far = false, xfar = false, int
       if (tag === 'crease') continue;
       let mat = 'paint';
       if (tag === 'under') mat = 'plastic';
-      else if (isArch && (tag === 'rocker' || (tag === 'lower' && hs <= (far ? 1 : 2)))) mat = 'plastic';   // wheel well
+      else if (!far && isArch && (tag === 'rocker' || (tag === 'lower' && hs <= 2))) mat = 'plastic';   // far: body sides stay paint   // wheel well
       else if (tag === 'win' && gh > 0.12 && (sp.side.some(r => inRange(um, r)) || (sp.bBlack && inRange(um, sp.pillarB)))) mat = 'glass';
       else if ((tag === 'roof' || (far && tag === 'edge')) && (inRange(um, sp.windshield) || inRange(um, sp.backlight))) mat = 'glass';
       if (sp.bed && inRange(um, sp.bed) && (tag === 'edge' || tag === 'roof')) continue;   // open pickup bed
       if (far && mat !== 'paint') mat = 'dark';
       const j1 = (j + 1) % nR;
       const a = V(i, j), b = V(i + 1, j), c = V(i, j1), d = V(i + 1, j1);
+      if (ring && tag === 'under') for (const q of [a, b, c, d]) { q[3] = 0; q[4] = -1; q[5] = 0; }
+      // coarse ring: body sides get level, outward normals, so the few arch stations don't shade as light/dark zig-zags
+      if (ring && tag === 'lower') for (const q of [a, b, c, d]) { const nx = Math.sign(q[0]) * Math.max(0.5, Math.abs(q[3])), l = Math.hypot(nx, q[5]) || 1; q[3] = nx / l; q[4] = 0; q[5] /= l; }   // (arch rows can fold the quad: force outward)
       if (mat === 'plastic') a[7] = b[7] = c[7] = d[7] = 1;      // underside / wheel well: cavity
       const bk = B.bucket(mat);
       const area = Math.hypot(...cross(P[i][j], P[i + 1][j], P[i][j1])) + Math.hypot(...cross(P[i + 1][j], P[i + 1][j1], P[i][j1]));
@@ -645,16 +649,32 @@ function buildKind(THREE, kind, tier, detail, merge = false) {
 function buildFar(THREE, kind, xfar = false) {
   const sp = prepSpec(kind);
   const B = makeBuilder(THREE);
-  loftBody(THREE, B, sp, { stations: xfar ? 5 : 8, arch: xfar ? 1 : 2, far: true, xfar });
-  if (xfar) return { sp, geos: B.finish() };
+  loftBody(THREE, B, sp, { stations: xfar ? 5 : 8, arch: xfar ? 1 : 3, far: true, xfar });
   const W2 = sp.W / 2, L2 = sp.L / 2;
+  // wheel-well walls (both faces): close the arch openings so the far side / sky never shows through the body
+  for (const wz of sp.wheelZ) for (const sx of [-1, 1]) {
+    const bk = B.bucket('dark'), xw = sx * (sp.track - sp.tyreW / 2 - 0.02), R = sp.archR + 0.02, n = 6;
+    for (let k = 0; k < n; k++) {
+      const a0 = Math.PI * k / n, a1 = Math.PI * (k + 1) / n;
+      const p0 = [xw, sp.wheelR + Math.sin(a0) * R, wz + Math.cos(a0) * R], p1 = [xw, sp.wheelR + Math.sin(a1) * R, wz + Math.cos(a1) * R], c = [xw, sp.wheelR - 0.1, wz];
+      for (const f of [1, -1]) { const v = p => [p[0], p[1], p[2], f, 0, 0, 0, 1]; if (f > 0) B.tri(bk, v(c), v(p1), v(p0)); else B.tri(bk, v(c), v(p0), v(p1)); }
+    }
+  }
+  if (xfar) return { sp, geos: B.finish() };
   for (const wz of sp.wheelZ) for (const sx of [-1, 1]) {
     const g = new THREE.CylinderGeometry(sp.wheelR, sp.wheelR, sp.tyreW, 7, 1, true); g.rotateZ(Math.PI / 2); g.translate(sx * sp.track, sp.wheelR, wz);
     const c = new THREE.CircleGeometry(sp.wheelR * 0.97, 7); c.rotateY(sx * Math.PI / 2); c.translate(sx * (sp.track + sp.tyreW / 2), sp.wheelR, wz); B.add('dark', c);
     B.add('dark', g);
   }
   for (const end of [1, -1]) B.box('dark', W2 * 1.9, sp.bumper.h, 0.2, [0, sp.bumper.y, end * (L2 - 0.06)], {});
-  if (sp.bed) { const z0 = (sp.bed[0] - 0.5) * sp.L, z1 = (sp.bed[1] - 0.5) * sp.L; B.box('dark', W2 * 1.8, 0.02, z1 - z0, [0, 1.0, (z0 + z1) / 2], {}); }
+  if (sp.bed) {   // bed floor plus inner walls, so the open bed reads as a box rather than a hollow shell
+    const z0 = (sp.bed[0] - 0.5) * sp.L, z1 = (sp.bed[1] - 0.5) * sp.L, zl = z1 - z0, zc = (z0 + z1) / 2;
+    const sec = section(sp, (sp.bed[0] + sp.bed[1]) / 2, []), xi = sec.w * 0.955 - 0.035, yF = 0.95, yR = sec.yT, hh = yR - yF;
+    B.box('dark', xi * 2, 0.03, zl, [0, yF, zc], {});
+    for (const sx of [-1, 1]) B.box('paint', 0.04, hh, zl, [sx * xi, yF + hh / 2, zc], {});
+    B.box('paint', xi * 2, hh, 0.05, [0, yF + hh / 2, z1 - 0.01], {});
+    B.box('paint', xi * 2, hh, 0.05, [0, yF + hh / 2, z0 + 0.02], {});
+  }
   return { sp, geos: B.finish() };
 }
 
@@ -723,9 +743,9 @@ export async function build(ctx) {
     const chalk = vec3(lum).mul(0.55).add(pc.mul(0.45)).add(0.1);
     const nD = mx_noise_float(pg.mul(vec3(3.0, 11.0, 3.0)));
     const band = float(1).sub(smoothstep(0.2, 0.6, pg.y.add(nD.mul(0.07))));
-    const dm = max(band, uv().x.mul(0.85)).mul(dirt).mul(smoothstep(-0.4, 0.3, nD.add(0.25))).mul(0.8);
+    const dm = max(band, uv().x.mul(0.7)).mul(dirt).mul(smoothstep(-0.4, 0.3, nD.add(0.25))).mul(0.8);
     const down = smoothstep(0.1, 0.65, ng.y.negate());                  // underside panels: grimy, no sky light
-    paintMat.colorNode = mix(mix(mix(faded, chalk, ox.mul(0.9)), vec3(0.19, 0.165, 0.14), dm), vec3(0.08, 0.07, 0.06), down.mul(0.8));
+    paintMat.colorNode = mix(mix(mix(faded, chalk, ox.mul(0.9)), vec3(0.12, 0.105, 0.09), dm), vec3(0.08, 0.07, 0.06), down.mul(0.8));
     paintMat.aoNode = float(1).sub(down.mul(0.8));
     paintMat.roughnessNode = min(float(0.3).add(wear.mul(0.28)).add(ox.mul(0.4)).add(dm.mul(0.35)), 0.95);
     paintMat.clearcoatNode = clamp(float(1).sub(wear.mul(0.5)).sub(ox.mul(1.2)).sub(dm).sub(down), 0, 1);
@@ -932,9 +952,10 @@ export async function build(ctx) {
     let cx = car.x, cz = car.z, r = 6;
     if (lit) { cx += Math.sin(car.heading) * 5; cz += Math.cos(car.heading) * 5; r = 10; }
     sphere.center.set(cx, 1, cz); sphere.radius = r;
-    if (!frustum.intersectsSphere(sphere)) { stats.culled++; return; }
+    if (!frustum.intersectsSphere(sphere) || Math.hypot(car.x - cp.x, car.z - cp.z, 1 - cp.y) > tier.farDist) {
+      stats.culled++; (moving ? vsM(car.id) : vsP(car.id)).wasNear = false; return;   // hysteresis restarts after a cull
+    }
     const d = Math.hypot(car.x - cp.x, car.z - cp.z, 1 - cp.y);
-    if (d > tier.farDist) return;
     const v = vpool[visible.length] ||= { car: null, moving: false, d: 0 };
     v.car = car; v.moving = moving; v.d = d;
     visible.push(v);
