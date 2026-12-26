@@ -285,7 +285,15 @@ function loftBody(THREE, B, sp, { stations, arch, far = false, xfar = false, int
   const U = us.filter((u, i) => u >= 0 && u <= 1 && (i === 0 || u - us[i - 1] > (far ? 0.02 : 0.003)));
   if (U[U.length - 1] < 1) U.push(1);
   const ring = far ? FAR_RING : null;
-  const secs = U.map(u => { const s = section(sp, u); return ring ? Object.assign(ring.map(i => s[i]), { arch: s.arch, gh: s.gh }) : s; });
+  const secs = U.map(u => {
+    const s = section(sp, u);
+    if (!ring) return s;
+    // coarse ring: keep the side points rising (over a wheel arch the raised sill can pass the next point and fold
+    // the quad, which then glints white in the sun)
+    const r = ring.map(i => s[i].slice());
+    for (let k = 2; k < r.length - 1; k++) if (r[k][1] < r[k - 1][1] + 0.004 && r[k][2] !== 'roof') r[k][1] = r[k - 1][1] + 0.004;
+    return Object.assign(r, { arch: s.arch, gh: s.gh });
+  });
   const nH = secs[0].length;              // half-ring points (incl. both axis points)
   const nR = nH * 2 - 2;                  // full ring (axis points shared)
   const ringPt = (sec, j) => j < nH ? [sec[j][0], sec[j][1]] : [-sec[nR - j][0], sec[nR - j][1]];
@@ -319,9 +327,9 @@ function loftBody(THREE, B, sp, { stations, arch, far = false, xfar = false, int
       if (tag === 'under') mat = 'plastic';
       else if (!far && isArch && (tag === 'rocker' || (tag === 'lower' && hs <= 2))) mat = 'plastic';   // far: body sides stay paint   // wheel well
       else if (tag === 'win' && gh > 0.12 && (sp.side.some(r => inRange(um, r)) || (sp.bBlack && inRange(um, sp.pillarB)))) mat = 'glass';
-      else if ((tag === 'roof' || (far && tag === 'edge')) && (inRange(um, sp.windshield) || inRange(um, sp.backlight))) mat = 'glass';
+      else if (tag === 'roof' && (inRange(um, sp.windshield) || inRange(um, sp.backlight))) mat = 'glass';   // far: roof edges/pillars stay paint
       if (sp.bed && inRange(um, sp.bed) && (tag === 'edge' || tag === 'roof')) continue;   // open pickup bed
-      if (far && mat !== 'paint') mat = 'dark';
+      if (far && mat === 'glass') mat = 'dark';   // far: glass → glossy dark; underside / wells stay matte plastic
       const j1 = (j + 1) % nR;
       const a = V(i, j), b = V(i + 1, j), c = V(i, j1), d = V(i + 1, j1);
       if (ring && tag === 'under') for (const q of [a, b, c, d]) { q[3] = 0; q[4] = -1; q[5] = 0; }
@@ -645,32 +653,32 @@ function buildKind(THREE, kind, tier, detail, merge = false) {
   return { sp, geos: B.finish(), lamps, plates, wheels };
 }
 
-/** Far impostor body: coarse loft, paint + one dark bucket (glass, wheels, bumpers, underbody). */
+/** Far impostor body: coarse loft; paint, dark (glossy glass) and plastic (matte wheels, bumpers, underside). */
 function buildFar(THREE, kind, xfar = false) {
   const sp = prepSpec(kind);
   const B = makeBuilder(THREE);
   loftBody(THREE, B, sp, { stations: xfar ? 5 : 8, arch: xfar ? 1 : 3, far: true, xfar });
   const W2 = sp.W / 2, L2 = sp.L / 2;
-  // wheel-well walls (both faces): close the arch openings so the far side / sky never shows through the body
+  // wheel-well walls (both faces, dark bucket): close the arch openings so the far side / sky never shows through the body
   for (const wz of sp.wheelZ) for (const sx of [-1, 1]) {
-    const bk = B.bucket('dark'), xw = sx * (sp.track - sp.tyreW / 2 - 0.02), R = sp.archR + 0.02, n = 6;
+    const bk = B.bucket('plastic'), xw = sx * (sp.track - sp.tyreW / 2 - 0.02), R = sp.archR + 0.02, n = 6;
     for (let k = 0; k < n; k++) {
       const a0 = Math.PI * k / n, a1 = Math.PI * (k + 1) / n;
       const p0 = [xw, sp.wheelR + Math.sin(a0) * R, wz + Math.cos(a0) * R], p1 = [xw, sp.wheelR + Math.sin(a1) * R, wz + Math.cos(a1) * R], c = [xw, sp.wheelR - 0.1, wz];
-      for (const f of [1, -1]) { const v = p => [p[0], p[1], p[2], f, 0, 0, 0, 1]; if (f > 0) B.tri(bk, v(c), v(p1), v(p0)); else B.tri(bk, v(c), v(p0), v(p1)); }
+      for (const f of [1, -1]) { const v = p => [p[0], p[1], p[2], 0, -1, 0, 0, 1]; /* normals down: the glossy dark material mirrors the road */ if (f > 0) B.tri(bk, v(c), v(p1), v(p0)); else B.tri(bk, v(c), v(p0), v(p1)); }
     }
   }
   if (xfar) return { sp, geos: B.finish() };
   for (const wz of sp.wheelZ) for (const sx of [-1, 1]) {
     const g = new THREE.CylinderGeometry(sp.wheelR, sp.wheelR, sp.tyreW, 7, 1, true); g.rotateZ(Math.PI / 2); g.translate(sx * sp.track, sp.wheelR, wz);
-    const c = new THREE.CircleGeometry(sp.wheelR * 0.97, 7); c.rotateY(sx * Math.PI / 2); c.translate(sx * (sp.track + sp.tyreW / 2), sp.wheelR, wz); B.add('dark', c);
-    B.add('dark', g);
+    const c = new THREE.CircleGeometry(sp.wheelR * 0.97, 7); c.rotateY(sx * Math.PI / 2); c.translate(sx * (sp.track + sp.tyreW / 2), sp.wheelR, wz); B.add('plastic', c);
+    B.add('plastic', g);
   }
-  for (const end of [1, -1]) B.box('dark', W2 * 1.9, sp.bumper.h, 0.2, [0, sp.bumper.y, end * (L2 - 0.06)], {});
+  for (const end of [1, -1]) B.box('plastic', W2 * 1.9, sp.bumper.h, 0.2, [0, sp.bumper.y, end * (L2 - 0.06)], {});
   if (sp.bed) {   // bed floor plus inner walls, so the open bed reads as a box rather than a hollow shell
     const z0 = (sp.bed[0] - 0.5) * sp.L, z1 = (sp.bed[1] - 0.5) * sp.L, zl = z1 - z0, zc = (z0 + z1) / 2;
     const sec = section(sp, (sp.bed[0] + sp.bed[1]) / 2, []), xi = sec.w * 0.955 - 0.035, yF = 0.95, yR = sec.yT, hh = yR - yF;
-    B.box('dark', xi * 2, 0.03, zl, [0, yF, zc], {});
+    B.box('plastic', xi * 2, 0.03, zl, [0, yF, zc], {});
     for (const sx of [-1, 1]) B.box('paint', 0.04, hh, zl, [sx * xi, yF + hh / 2, zc], {});
     B.box('paint', xi * 2, hh, 0.05, [0, yF + hh / 2, z1 - 0.01], {});
     B.box('paint', xi * 2, hh, 0.05, [0, yF + hh / 2, z0 + 0.02], {});
