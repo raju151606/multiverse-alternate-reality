@@ -47,7 +47,7 @@ test('sim code never imports three.js or touches the DOM', () => {
 // deterministic; parked cars fill the curbs without overlapping; step cost.
 // ======================================================================================================
 import { createTraffic, KINDS } from '../src/sim/traffic.mjs';
-import { createLayout } from '../src/sim/layout.mjs';
+import { createLayout, stadiumPoint } from '../src/sim/layout.mjs';
 import { makeRng } from '../src/sim/rng.mjs';
 import { signalPhase } from '../src/sim/world.mjs';
 
@@ -79,7 +79,7 @@ const runTraffic = (seed, secs, phaseFn, player) => {
 
 test('traffic: cars stop at red (ns held red) and queue at the stop bars', () => {
   const { layout, frames } = runTraffic(11, 90, () => 'ew-green');
-  const bar = layout.STREET.halfWidth + 4.85; // painted bar (roads.mjs): 4.4–4.85 m behind the box edge
+  const bar = layout.STREET.halfWidth + layout.MARKINGS.signalBarFromBox; // the painted stop bar (roads.mjs)
   let violations = 0, queued = 0;
   for (let f = 1; f < frames.length; f++) for (const c of frames[f]) {
     const p = frames[f - 1][c.id];
@@ -177,4 +177,89 @@ test('traffic: step cost for the pool stays under budget', () => {
   const ms = (performance.now() - t0) / N;
   console.log(`# traffic step: ${ms.toFixed(3)} ms for ${tr.cars.length} cars + 120 peds`);
   assert.ok(ms < 1.0, `traffic step ${ms} ms`);
+});
+
+/** Step traffic one frame at a time; onFrame(tr, w, dbg) sees the sim internals after every step. */
+function stepTraffic(seed, secs, phaseFn, peds, onFrame) {
+  const layout = createLayout(2000), tr = createTraffic(layout, makeRng(seed)), w = fakeWorld(layout, phaseFn);
+  if (peds) w.state.peds = peds;
+  for (let i = 0; i < secs * 60; i++) { w.tick(FIXED_DT); tr.step(FIXED_DT, w); onFrame(tr, w, tr.debug()); }
+  return { layout, tr };
+}
+
+test('traffic: cycled signals — no car crosses a red stop bar on either axis; yellow commits are honoured', () => {
+  const layout = createLayout(2000);
+  const phaseFn = (t, s) => signalPhase(t, s.offset).phase;
+  const prev = [];
+  const n = { ns: { green: 0, yellow: 0, red: 0 }, ew: { green: 0, yellow: 0, red: 0 } };
+  let committedSeen = 0;
+  stepTraffic(21, 300, phaseFn, null, (tr, w, dbg) => {
+    dbg.forEach((d, i) => {
+      const e = tr.net.edges[d.edge], p = prev[i];
+      if (d.committed >= 0) committedSeen++;
+      if (e.control === 'signal' && p && p.edge === d.edge) {
+        const bar = e.barS + 0.2, f0 = p.s + d.hl, f1 = d.s + d.hl;     // front bumper vs the painted bar
+        if (f0 < bar && f1 >= bar) {
+          const sig = layout.signals[e.sig];
+          const now = phaseFn(w.state.t, sig), before = phaseFn(w.state.t - 0.5, sig); // red for > 0.5 s counts
+          const isGo = ph => ph === e.axis + '-green' || ph === e.axis + '-yellow';
+          if (now === e.axis + '-green') n[e.axis].green++;
+          else if (isGo(now) || isGo(before)) n[e.axis].yellow++;
+          else n[e.axis].red++;
+        }
+      }
+      prev[i] = d;
+    });
+  });
+  console.log(`# signal bar crossings: ${JSON.stringify(n)}, committed frames ${committedSeen}`);
+  for (const ax of ['ns', 'ew']) {
+    assert.equal(n[ax].red, 0, `${ax}: ${n[ax].red} cars crossed a red stop bar`);
+    assert.ok(n[ax].green >= 10, `${ax}: cars cross on green (${n[ax].green})`);
+  }
+  assert.ok(n.ns.yellow + n.ew.yellow >= 1, 'some cars cross on yellow (committed)');
+  assert.ok(committedSeen > 0, 'the yellow-commit state is exercised');
+});
+
+test('traffic: stub stop signs — every car stops for stopWait before its bar, none runs it', () => {
+  let stops = 0, runs = 0;
+  const prev = [];
+  stepTraffic(8, 300, (t, s) => signalPhase(t, s.offset).phase, null, (tr, w, dbg) => {
+    dbg.forEach((d, i) => {
+      const e = tr.net.edges[d.edge], p = prev[i];
+      if (e.control === 'stop' && p && p.edge === d.edge) {
+        const bar = e.barS + 0.2, f0 = p.s + d.hl, f1 = d.s + d.hl;
+        if (f0 < bar && f1 >= bar) { if (p.stopT >= tr.stopWait - 1e-9) stops++; else runs++; }
+      }
+      prev[i] = d;
+    });
+  });
+  console.log(`# stop signs: ${stops} stops, ${runs} runs`);
+  assert.equal(runs, 0, `${runs} cars ran a stop sign`);
+  assert.ok(stops >= 3, `cars stop at the stub stop signs (${stops})`);
+});
+
+test('traffic: pedestrians standing in lanes are never hit (after t > 1 s)', () => {
+  const layout = createLayout(2000);
+  const peds = [];
+  for (const l of layout.lanes.filter(l => l.kind === 'line')) {
+    const st = layout.streetById[l.street];
+    const a = (peds.length % 2 ? -1 : 1) * 40;                       // mid-block, clear of junctions
+    peds.push(st.axis === 'z' ? { x: l.p0.x, z: a } : { x: a, z: l.p0.z });
+  }
+  for (const l of layout.lanes.filter(l => l.kind === 'loop')) { const p = stadiumPoint(l.r, 0.1); peds.push({ x: p.x, z: p.z }); }
+  let hits = 0, waiting = 0;
+  stepTraffic(4, 120, (t, s) => signalPhase(t, s.offset).phase, peds, (tr, w) => {
+    if (w.state.t <= 1) return;
+    for (const c of tr.cars) {
+      const k = KINDS[c.kind], fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+      for (const p of peds) {
+        const dx = p.x - c.x, dz = p.z - c.z, along = dx * fx + dz * fz, lat = dx * fz - dz * fx;
+        if (Math.abs(along) < k.L / 2 + 0.3 && Math.abs(lat) < k.W / 2 + 0.3) hits++;
+        if (Math.abs(lat) < 1 && along > 0 && along < k.L / 2 + 4 && c.speed < 0.2) waiting++;
+      }
+    }
+  });
+  console.log(`# peds in lanes: ${peds.length} peds, ${hits} hits, ${waiting} car-frames waiting`);
+  assert.equal(hits, 0, `cars overlapped a pedestrian ${hits} times`);
+  assert.ok(waiting > 0, 'cars wait for pedestrians in their lane');
 });

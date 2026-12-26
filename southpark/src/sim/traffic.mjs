@@ -13,7 +13,7 @@
 //   no room after the junction) and anything standing in the swept corridor ahead (player, peds, crossing cars).
 // - Cars leaving the simulated extent respawn at a free entry (pooling). The pool size is fixed.
 // state.cars entries hold plain data only (JSON-safe); sim internals live in a parallel array.
-import { stadiumPoint, stadiumLength } from './layout.mjs';
+import { stadiumPoint, stadiumLength, MARKINGS } from './layout.mjs';
 
 // ---------------------------------------------------------------- vehicle archetypes (RULEBOOK §3 sizes)
 // L, W, H in metres. kind ids are shared with src/view/cars.mjs.
@@ -54,9 +54,6 @@ const P = {
   gapTime: 4.5,        // accepted gap at stop signs / left turns (s)
   dusk: 17 * 60 + 8, dawn: 7 * 60 + 15, // headlights on (game minutes); per-car offset added
 };
-// Stop-bar placement matches the markings roads.mjs paints (crosswalk inside the sidewalk line, bar behind it).
-const SIGNAL_BAR_FROM_BOX = 4.85;  // signal stop bar: this far behind the intersection box edge (curb line)
-const STUB_BAR_INSET = 1.65;       // stub stop bar: this far inside the block property line
 
 // ---------------------------------------------------------------- polylines
 /** Resample dense points [{x,z}] into an even-arc-length path. */
@@ -110,8 +107,9 @@ const rightOf = d => ({ x: -d.z, z: d.x }); // right-hand side of a travel direc
 export function buildNetwork(layout) {
   const { STREET, SP, BLOCK, streets } = layout;
   const HW = STREET.halfWidth, S = SP.straightHalf;
+  const MK = layout.MARKINGS ?? MARKINGS;   // stop bars where roads.mjs paints them
   const edges = [], junctions = [];
-  const addEdge = (e) => { e.id = edges.length; e.outs = []; e.ins = 0; e.cars = []; edges.push(e); return e; };
+  const addEdge = (e) => { e.id = edges.length; e.outs = []; e.ins = 0; e.cars = []; e.n = 0; edges.push(e); return e; };
   const junction = (kind, x, z, extra = {}) => { const j = { id: junctions.length, kind, x, z, incoming: [], outgoing: [], internal: [], ...extra }; junctions.push(j); return j; };
 
   // junctions on the outer streets
@@ -162,7 +160,8 @@ export function buildNetwork(layout) {
       pending = e => { thr.outs.push(e); outRec.edge = e; };
       if (ev.J.kind === 'signal') {
         inE.control = 'signal'; inE.sig = ev.J.sig; inE.axis = st.axis === 'z' ? 'ns' : 'ew';
-        inE.barS = inE.path.len - SIGNAL_BAR_FROM_BOX - 0.2;
+        inE.greenPh = inE.axis + '-green'; inE.yellowPh = inE.axis + '-yellow';
+        inE.barS = inE.path.len - MK.signalBarFromBox - 0.2;
       } else inE.control = 'none';
       a = aOut;
     }
@@ -179,7 +178,7 @@ export function buildNetwork(layout) {
     // outbound (toward the outer street), keeps right
     const dOut = { x: sx, z: 0 }, zOut = rightOf(dOut).z * stubZ;
     const out = addEdge({ type: 'lane', street: 'stub', path: makePath([{ x: xCap, z: zOut }, { x: xCurb, z: zOut }], 0.5), vmax: P.vStub, control: 'stop', gateJ: T.id });
-    out.barS = Math.abs(xCurb - xCap) - (Math.abs(xCurb) - (BLOCK.x - STUB_BAR_INSET)) - 0.2;
+    out.barS = Math.abs(xCurb - xCap) - (Math.abs(xCurb) - (BLOCK.x - MK.stubBarInset)) - 0.2;
     T.incoming.push({ edge: out, arm: 'stub', rightness: 0, pos: { x: xCurb, z: zOut }, dir: dOut, street: 'stub' });
     C.outgoing.push({ edge: out, arm: 'stub', rightness: 0, pos: { x: xCap, z: zOut }, dir: dOut, street: 'stub' });
     const dIn = { x: -sx, z: 0 }, zIn = rightOf(dIn).z * stubZ;
@@ -303,18 +302,25 @@ export function createTraffic(layout, rng) {
   const sim = [];      // internals, same index
   const pose = { x: 0, z: 0, h: 0 };
 
+  const wScratch = new Float64Array(8);
   function chooseNext(edge, car) {
     const outs = edge.outs;
     if (!outs.length) return null;
     if (outs.length === 1) return outs[0];
-    const w = outs.map(o => {
-      if (o.type === 'through') return edge.street === 'southpark' ? 0.55 : 0.64;
-      const intoStub = o.outs[0]?.street === 'stub';
-      const base = o.turn === 'right' ? 0.2 : 0.16;
-      return intoStub ? base * 1.8 + (car.kind === 'cab' ? 0.1 : 0) : edge.street === 'southpark' ? 0.45 : base;
-    });
-    let x = rRoute.next() * w.reduce((a, b) => a + b, 0);
-    for (let i = 0; i < outs.length; i++) { x -= w[i]; if (x <= 0) return outs[i]; }
+    let sum = 0;
+    for (let i = 0; i < outs.length; i++) {
+      const o = outs[i];
+      let w;
+      if (o.type === 'through') w = edge.street === 'southpark' ? 0.55 : 0.64;
+      else {
+        const intoStub = o.outs[0]?.street === 'stub';
+        const base = o.turn === 'right' ? 0.2 : 0.16;
+        w = intoStub ? base * 1.8 + (car.kind === 'cab' ? 0.1 : 0) : edge.street === 'southpark' ? 0.45 : base;
+      }
+      wScratch[i] = w; sum += w;
+    }
+    let x = rRoute.next() * sum;
+    for (let i = 0; i < outs.length; i++) { x -= wScratch[i]; if (x <= 0) return outs[i]; }
     return outs[outs.length - 1];
   }
   function planRoute(c) {
@@ -337,27 +343,47 @@ export function createTraffic(layout, rng) {
     Object.assign(sim[i], { kind, L: k.L, W: k.W, hl: k.L / 2, hw: k.W / 2, v0f: r.range(0.86, 1.08), lightOff: r.int(-12, 12) });
     Object.assign(cars[i], { kind, color: PALETTE[r.weighted(COLOR_MIX[kind])] });
   }
-  // initial placement: spread over lanes (not in the last metres before a gate), a share on South Park
+  /** True when a car of half-size (hw, hl) at (edge, s) would come within 1 m of any point in pts ({x,z}). */
+  function footprintHits(e, s, hw, hl, pts) {
+    poseAt(e.path, s, pose);
+    const fx = Math.sin(pose.h), fz = Math.cos(pose.h);
+    for (const p of pts) {
+      if (!p) continue;
+      const dx = p.x - pose.x, dz = p.z - pose.z;
+      if (Math.abs(dx * fx + dz * fz) < hl + 1 && Math.abs(dx * fz - dz * fx) < hw + 1) return true;
+    }
+    return false;
+  }
+  // initial placement: spread over lanes (not in the last metres before a gate), a share on South Park,
+  // never on top of another car, the player spawn (peds are checked on the first step)
   const laneEdges = net.edges.filter(e => e.type === 'lane');
   const spEdges = laneEdges.filter(e => e.street === 'southpark' || e.street === 'stub');
   const outerEdges = laneEdges.filter(e => e.street !== 'southpark' && e.street !== 'stub');
   const wsum = a => a.reduce((t, e) => t + e.path.len, 0);
   const pickEdge = list => { let x = rSpawn.next() * wsum(list); for (const e of list) { x -= e.path.len; if (x <= 0) return e; } return list[list.length - 1]; };
-  for (let i = 0; i < P.pool; i++) {
-    cars.push({ id: i, x: 0, z: 0, heading: 0, speed: 0, kind: 'sedan', color: 0, braking: false, signalLeft: false, signalRight: false, lights: false });
-    sim.push({ i });
-    newIdentity(i, rSpawn);
-    for (let tries = 0; tries < 60; tries++) {
+  const spawnAvoid = [layout.spawn];
+  function spawnCar(i, avoid) {
+    const c = sim[i];
+    c.edge = null;
+    for (let tries = 0; tries < 80; tries++) {
       const e = pickEdge(i < Math.round(P.pool * 0.22) ? spEdges : outerEdges);
       const maxS = e.control && e.control !== 'none' ? e.path.len - 18 : e.path.len - 3;
       if (maxS < 4) continue;
       const s = rSpawn.range(3, maxS);
-      if (sim.some((o, j) => j < i && o.edge === e && Math.abs(o.s - s) < 14)) continue;
+      if (sim.some((o, j) => j !== i && o.edge === e && Math.abs(o.s - s) < 14)) continue;
+      if (footprintHits(e, s, c.hw, c.hl, avoid)) continue;
       placeCar(i, e, s, e.vmax * 0.6);
-      break;
+      return;
     }
-    if (!sim[i].edge) placeCar(i, net.entries[i % net.entries.length], 0, 6);
+    placeCar(i, net.entries[i % net.entries.length], 0, 6);
   }
+  for (let i = 0; i < P.pool; i++) {
+    cars.push({ id: i, x: 0, z: 0, heading: 0, speed: 0, kind: 'sedan', color: 0, braking: false, signalLeft: false, signalRight: false, lights: false });
+    sim.push({ i, blk: [], nBlk: 0 });
+    newIdentity(i, rSpawn);
+    spawnCar(i, spawnAvoid);
+  }
+  for (const c of sim) for (let j = 0; j < P.pool; j++) c.blk.push({ o: null, g: 0, vo: 0 });
 
   // ---------------------------------------------------------------- helpers
   const dist2 = (ax, az, bx, bz) => (ax - bx) * (ax - bx) + (az - bz) * (az - bz);
@@ -367,27 +393,22 @@ export function createTraffic(layout, rng) {
     return -P.aMax * (sStar / g) * (sStar / g);
   }
   function freeAcc(v, v0) { return P.aMax * (1 - Math.pow(Math.max(0, v) / Math.max(v0, 0.1), P.delta)); }
-  /** Distance along the route from the car's centre to the start of route[k] (k=-1 → current edge start). */
-  function walkRoute(c, fn) {
-    let d = c.edge.path.len - c.s;
-    if (fn(c.edge, -1, -c.s) === false) return;
-    for (let k = 0; k < c.route.length; k++) {
-      if (fn(c.route[k], k, d) === false) return;
-      d += c.route[k].path.len;
-      if (d > P.look + 20) return;
-    }
-  }
+  // Route walking without closures: edge k of a car is c.edge for k = -1, else c.route[k];
+  // routeD(c, k) is the distance from the car's centre to the start of that edge (−s for the current edge).
+  const routeEdge = (c, k) => (k < 0 ? c.edge : c.route[k]);
+  const ROUTE_REACH = P.look + 20;
   function conflictClear(c, J, inEdge, gapWin = P.gapTime) {
     for (const rec of J.incoming) {
       if (rec.edge === inEdge || rec.arm === inEdge.arm) continue;
-      for (const o of rec.edge.cars) {
+      for (let q = 0; q < rec.edge.n; q++) {
+        const o = rec.edge.cars[q];
         const d = rec.edge.path.len - o.s;
         if (d > 50 || o.v < 0.6) continue;
         if (o.gateEdge === rec.edge.id && !o.gateOk) continue;   // that car will stop
         if (d / Math.max(o.v, 0.1) < gapWin) return false;
       }
     }
-    for (const e of J.internal) for (const o of e.cars) if (o !== c && e.fromArm !== inEdge.arm) return false;
+    for (const e of J.internal) for (let q = 0; q < e.n; q++) if (e.cars[q] !== c && e.fromArm !== inEdge.arm) return false;
     return true;
   }
   function roomAfter(c, k) {
@@ -397,25 +418,54 @@ export function createTraffic(layout, rng) {
       const e = c.route[q];
       if (e.type === 'lane') {
         let minS = 1e9;
-        for (const o of e.cars) if (o !== c) minS = Math.min(minS, o.s - o.hl);
+        for (let q = 0; q < e.n; q++) { const o = e.cars[q]; if (o !== c) minS = Math.min(minS, o.s - o.hl); }
         return minS - ahead > c.L + 1.5 || minS > 1e8;
       }
-      for (const o of e.cars) if (o !== c && o.v < 1) ahead += o.L + 1;
+      for (let q = 0; q < e.n; q++) { const o = e.cars[q]; if (o !== c && o.v < 1) ahead += o.L + 1; }
     }
     return true;
+  }
+  // swept corridor ahead of the current car (filled per car in pass 1)
+  const lookPts = new Float64Array(64 * 3);
+  let nPts = 0, curHw = 0, curX = 0, curZ = 0;
+  const R2 = (P.look + 6) ** 2;
+  /** Distance along the corridor to an obstacle of radius rad at (px, pz), minus margin; 1e9 if clear. */
+  function corridor(px, pz, rad, margin) {
+    if (dist2(px, pz, curX, curZ) > R2) return 1e9;
+    const lat = curHw + rad + 0.15;
+    for (let q = 0; q < nPts; q++) {
+      const dx = px - lookPts[q * 3], dz = pz - lookPts[q * 3 + 1];
+      if (dx * dx + dz * dz < lat * lat) return lookPts[q * 3 + 2] - rad - margin;
+    }
+    return 1e9;
+  }
+  // first step: move any car that started on a pedestrian or the player
+  let placedAgainstPeds = false;
+  function clearInitial(peds, player) {
+    placedAgainstPeds = true;
+    const avoid = [player, ...peds];
+    for (const c of sim) if (footprintHits(c.edge, c.s, c.hw, c.hl, avoid)) {
+      spawnCar(c.i, avoid);
+      poseAt(c.edge.path, c.s, pose);
+      Object.assign(cars[c.i], { x: pose.x, z: pose.z, heading: pose.h, speed: c.v });
+    }
   }
 
   // ---------------------------------------------------------------- step
   let tSim = 0;
-  const lookPts = new Float64Array(64 * 3);
   function step(dt, world) {
     const st = world.state;
     tSim += dt;
-    for (const e of net.edges) e.cars.length = 0;
-    for (const c of sim) c.edge.cars.push(c);
-    for (const e of net.edges) if (e.cars.length > 1) e.cars.sort((a, b) => a.s - b.s);
     const minutes = st.time?.minutes ?? 990;
     const peds = st.peds || [], player = st.player;
+    if (!placedAgainstPeds) clearInitial(peds, player);
+    // cars per edge, sorted by s (fixed-capacity arrays + count, insertion sort: no allocation per step)
+    for (let i = 0; i < net.edges.length; i++) net.edges[i].n = 0;
+    for (let i = 0; i < sim.length; i++) { const c = sim[i], e = c.edge; e.cars[e.n++] = c; }
+    for (let i = 0; i < net.edges.length; i++) {
+      const e = net.edges[i], a = e.cars;
+      for (let p = 1; p < e.n; p++) { const x = a[p]; let q = p - 1; while (q >= 0 && a[q].s > x.s) { a[q + 1] = a[q]; q--; } a[q + 1] = x; }
+    }
 
     // pass 1: obstacles and acceleration
     for (const c of sim) {
@@ -425,44 +475,45 @@ export function createTraffic(layout, rng) {
       let acc = freeAcc(v, v0);
       let minGap = 1e9;
       // anticipate slower edges (turns, loop)
-      walkRoute(c, (e, k, d) => {
-        if (k < 0) return;
-        const dd = Math.max(0, d - c.hl);
+      for (let k = 0, d = c.edge.path.len - c.s; k < c.route.length && d <= ROUTE_REACH; d += c.route[k].path.len, k++) {
+        const e = c.route[k], dd = Math.max(0, d - c.hl);
         const vAllow = Math.sqrt(e.vmax * e.vmax * c.v0f * c.v0f + 2 * P.bComf * 0.7 * dd);
         if (vAllow < v0) { v0 = vAllow; acc = Math.min(acc, freeAcc(v, v0)); }
-      });
+      }
       // path leader
-      let leaderGap = 1e9;
-      walkRoute(c, (e, k, d) => {
+      for (let k = -1, d = -c.s; k < c.route.length && (k < 0 || d <= ROUTE_REACH); k++) {
+        const e = routeEdge(c, k);
         let best = null;
-        for (const o of e.cars) {
+        for (let q = 0; q < e.n; q++) {
+          const o = e.cars[q];
           if (o === c) continue;
           if (k < 0 && o.s <= c.s) continue;
           if (!best || o.s < best.s) best = o;
         }
         if (best) {
           const gap = (k < 0 ? best.s - c.s : d + best.s) - c.hl - best.hl;
-          leaderGap = gap;
           acc = Math.min(acc, freeAcc(v, v0) + idm(v, gap, v - best.v, P.s0));
-          return false;
+          minGap = Math.min(minGap, gap);
+          break;
         }
-      });
-      minGap = Math.min(minGap, leaderGap);
+        d = k < 0 ? c.edge.path.len - c.s : d + e.path.len;
+      }
       // gates: the next controlled junction entry along the route
       c.gateEdge = -1; c.gateOk = true;
-      walkRoute(c, (e, k, d) => {
-        if (e.type !== 'lane' || e.gateJ === undefined) return;
-        const endD = (k < 0 ? e.path.len - c.s : d + e.path.len);
-        if (endD - c.hl > P.look) return false;
+      for (let k = -1, d = -c.s; k < c.route.length && (k < 0 || d <= ROUTE_REACH); k++) {
+        const e = routeEdge(c, k);
+        const dNext = k < 0 ? c.edge.path.len - c.s : d + e.path.len;
+        if (e.type !== 'lane' || e.gateJ === undefined) { d = dNext; continue; }
+        if (dNext - c.hl > P.look) break;
         const nextIdx = k + 1;               // route index of the junction piece after e
         const nxt = c.route[nextIdx];
-        if (!nxt) return false;
+        if (!nxt) break;
         const J = net.junctions[e.gateJ];
         const barD = (k < 0 ? (e.barS ?? e.path.len) - c.s : d + (e.barS ?? e.path.len)) - c.hl; // front bumper → bar
         let ok = true;
         if (e.control === 'signal') {
           const ph = st.signals[e.sig]?.phase || 'all-red';
-          const green = ph === e.axis + '-green', yellow = ph === e.axis + '-yellow';
+          const green = ph === e.greenPh, yellow = ph === e.yellowPh;
           if (barD < -0.5) ok = true;                                  // already over the bar
           else if (green) ok = true;
           else if (yellow) ok = c.committed === e.id || barD < v * v / (2 * 3.2) + 0.5;
@@ -482,10 +533,10 @@ export function createTraffic(layout, rng) {
           acc = Math.min(acc, freeAcc(v, v0) + idm(v, barD, v, P.s0Stop));
           minGap = Math.min(minGap, barD);
         }
-        return false;
-      });
+        break;
+      }
       // corridor: player, pedestrians and crossing cars in the swept path ahead
-      let nPts = 0;
+      nPts = 0; curHw = c.hw; curX = car.x; curZ = car.z;
       {
         const lim = Math.min(P.look, 8 + v * 3.2);
         let sEdge = c.s + c.hl, e = c.edge, k = -1, d = 0;
@@ -497,17 +548,7 @@ export function createTraffic(layout, rng) {
           sEdge += 1.5; d += 1.5;
         }
       }
-      const cx = car.x, cz = car.z, R2 = (P.look + 6) ** 2;
-      const corridor = (px, pz, rad, margin) => {
-        if (dist2(px, pz, cx, cz) > R2) return 1e9;
-        const lat = c.hw + rad + 0.15;
-        for (let q = 0; q < nPts; q++) {
-          const dx = px - lookPts[q * 3], dz = pz - lookPts[q * 3 + 1];
-          if (dx * dx + dz * dz < lat * lat) return lookPts[q * 3 + 2] - rad - margin;
-        }
-        return 1e9;
-      };
-      c.blockers = null;
+      c.nBlk = 0;
       if (player) {
         const g = corridor(player.x, player.z, 0.35, 1.2);
         if (g < 1e9) { acc = Math.min(acc, freeAcc(v, v0) + idm(v, g, v, P.s0Stop)); minGap = Math.min(minGap, g); }
@@ -519,13 +560,13 @@ export function createTraffic(layout, rng) {
       for (const o of sim) {
         if (o === c || o.edge === c.edge || c.route.includes(o.edge)) continue;   // same flow: handled by the leader
         const oc = cars[o.i];
-        if (dist2(oc.x, oc.z, cx, cz) > R2) continue;
+        if (dist2(oc.x, oc.z, curX, curZ) > R2) continue;
         const fx = Math.sin(oc.heading), fz = Math.cos(oc.heading), off = o.hl - o.hw;
         let g = 1e9;
-        for (const t of [-off, 0, off]) g = Math.min(g, corridor(oc.x + fx * t, oc.z + fz * t, o.hw, 0.6));
+        for (let t = -1; t <= 1; t++) g = Math.min(g, corridor(oc.x + fx * t * off, oc.z + fz * t * off, o.hw, 0.6));
         if (g < 1e9) {
-          let dh = oc.heading - car.heading; dh = Math.cos(dh);
-          (c.blockers ||= []).push({ o, g, vo: Math.max(0, o.v * dh) });
+          const b = c.blk[c.nBlk++];
+          b.o = o; b.g = g; b.vo = Math.max(0, o.v * Math.cos(oc.heading - car.heading));
         }
       }
       c.accBase = acc; c.v0 = v0; c.minGap = minGap;
@@ -533,9 +574,11 @@ export function createTraffic(layout, rng) {
     // pass 2: crossing cars — if two cars see each other, the one further from the conflict (then higher id) yields
     for (const c of sim) {
       let acc = c.accBase;
-      if (c.blockers) for (const { o, g, vo } of c.blockers) {
-        const mutual = o.blockers && o.blockers.find(b => b.o === c);
-        if (mutual && (mutual.g > g + 0.5 || (Math.abs(mutual.g - g) <= 0.5 && o.i > c.i))) continue; // they yield to us
+      for (let q = 0; q < c.nBlk; q++) {
+        const { o, g, vo } = c.blk[q];
+        let mg = -1;
+        for (let r = 0; r < o.nBlk; r++) if (o.blk[r].o === c) { mg = o.blk[r].g; break; }
+        if (mg >= 0 && (mg > g + 0.5 || (Math.abs(mg - g) <= 0.5 && o.i > c.i))) continue; // they yield to us
         acc = Math.min(acc, freeAcc(c.v, c.v0) + idm(c.v, g, c.v - vo, P.s0Stop));
         c.minGap = Math.min(c.minGap, g);
       }
@@ -559,7 +602,7 @@ export function createTraffic(layout, rng) {
         planRoute(c);
       }
       if (respawn) {
-        // pooled: reappear at a free entry with a new identity
+        // pooled: reappear at a free entry with a new identity (rare: allocation here is fine)
         const far = e => Math.hypot(e.path.X[0] - car.x, e.path.Z[0] - car.z) > 60;   // not a visible U-turn
         const free = net.entries.filter(e => far(e) && !sim.some(o => o !== c && o.edge === e && o.s < 25));
         if (free.length) {
@@ -574,7 +617,12 @@ export function createTraffic(layout, rng) {
       // indicators: an upcoming turn within 40 m, or on it
       let sig = null;
       if (c.edge.type === 'turn') sig = c.edge.turn;
-      else walkRoute(c, (e, k, d) => { if (k < 0) return; if (d - c.hl > 40) return false; if (e.type === 'turn') { sig = e.turn; return false; } if (e.type === 'lane') return false; });
+      else for (let k = 0, d = c.edge.path.len - c.s; k < c.route.length; d += c.route[k].path.len, k++) {
+        const e = c.route[k];
+        if (d - c.hl > 40) break;
+        if (e.type === 'turn') { sig = e.turn; break; }
+        if (e.type === 'lane') break;
+      }
       car.signalLeft = sig === 'left'; car.signalRight = sig === 'right';
       const m = minutes;
       car.lights = m >= P.dusk + c.lightOff || m < P.dawn + c.lightOff;
@@ -588,7 +636,8 @@ export function createTraffic(layout, rng) {
     cars,
     net,
     /** internal per-car view for tests / debugging (read-only use) */
-    debug: () => sim.map(c => ({ edge: c.edge.id, type: c.edge.type, s: c.s, v: c.v, gateOk: c.gateOk, gateEdge: c.gateEdge })),
+    debug: () => sim.map(c => ({ edge: c.edge.id, type: c.edge.type, control: c.edge.control, barS: c.edge.barS, hl: c.hl, s: c.s, v: c.v, gateOk: c.gateOk, gateEdge: c.gateEdge, stopT: c.stopT, committed: c.committed })),
+    stopWait: P.stopWait,
     colliders(add) {
       for (const p of parked) { const k = KINDS[p.kind]; add.addOrientedBox(p.x, p.z, k.W / 2, k.L / 2, p.heading, k.H, 'parked'); }
     },
