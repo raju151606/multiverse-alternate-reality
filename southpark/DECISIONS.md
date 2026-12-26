@@ -20,3 +20,12 @@ Each accepted layer change gets one line: date, layer, what changed, why, and th
 | 2026-12-25 | 2 Materials | sidewalk per-slab variation, 7% replaced slabs, gum, stains, cracks, joint grime | sterile cool sidewalk | neutral #979789 → #a7a59b, std 3.2 → 10.2 |
 | 2026-12-25 | 8 Grass | lawn albedo lifted, dry and dirt patches, grassColor uniforms | too dark and saturated | lit luma 54 → 84 |
 | 2026-12-25 | 3 Sky light | interim scene.environment = tex.envMap, hemisphere 0.9 → 0.25 (placeholder finishing) | no IBL meant shaded ground stayed dark | shaded asphalt luma 19 → 35, lawn 30 → 54 |
+| 2026-12-26 | 7 Wet | tyre polish darker (×0.93) and only slightly glossier; puddle ≈ damp asphalt ×0.85, envMap 0.9, Fresnel opacity 0.6→0.97 | tracks read as pale glare; puddles read as oil holes | Brannan asphalt std 13.9 → 7.5 |
+| 2026-12-26 | 7 Wet | gutter water film 25–40 cm, widening to ~85 cm at drains; drains moved into the gutter | gutter water not visible; drains were on the sidewalk (sign bug) | +4k tris, draws unchanged |
+| 2026-12-26 | 8 Trees | bare January planes from foliageBare twig cards + seed balls; 12 of 30 park trees evergreen ficus; warm grey-brown fill, no navy | pom-poms on sticks | tree tris 70k → 55k |
+| 2026-12-26 | 8 Grass | blades only near the camera, tinted to the lawn beneath, fading into it by 15 m (9 m low); baked coverage mask, one fetch per blade | stubble on a dark carpet; per-blade loop over 30+ shapes | 48k high / 14k low blades |
+| 2026-12-26 | 8 Park | one swept clipped hedge per park end | row of faceted balls | 4.8k → 3.5k tris |
+| 2026-12-26 | 1 Roads | irregular chipped patches of mixed age, sealed trench strips, tracks stop at crosswalks, stub seam closed | hard rectangles, seam across the road | ~40k → 31k tris |
+| 2026-12-26 | Budget | only poles, signal heads and trees cast; low tier merges paints and chunks | shadow share 55%; low barely cheaper | casters 20% high / 11% low; low 75 → 50 calls |
+| 2026-12-26 | Layout | driveways and painted curbs in layout.curbs; parking keeps them clear; MARKINGS shared | 50 parked cars over driveways and red/yellow curbs | conflicts 50 → 0 |
+| 2026-12-26 | Phase 1 | **textures PASS, roads PASS** (Judge A look round 3, Judge B engineering round 3) | — | high 87 calls / 236k, low 50 / 153k; first load ≈ 6.9 MB |
