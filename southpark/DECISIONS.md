@@ -31,3 +31,6 @@ Each accepted layer change gets one line: date, layer, what changed, why, and th
 | 2026-12-26 | Phase 1 | **textures PASS, roads PASS** (Judge A look round 3, Judge B engineering round 3) | — | high 87 calls / 236k, low 50 / 153k; first load ≈ 6.9 MB |
 | 2026-12-26 | 8 Grass | no grass blades on low; the lawn texture carries the park | sparse blades read as green spikes (dense-ring variant tried, still spiky) | low 50 → 49 calls, 153k → 139k tris |
 | 2026-12-26 | Code | roads.dispose() leaves library-cached track materials alone | rebuild would reuse a disposed material | — |
+| 2026-12-26 | 1/2/6/14 Buildings | corner lots get a second facade; exposed sides get one deliberate treatment (light court, party wall with ghost sign, clerestory); neighbouring lofts forced to differ; parallax shop interiors from the library's shop image; glass fades to reflection at grazing angles | blank corner walls, random side windows, repeated lofts, opaque shop glass | — |
+| 2026-12-26 | Budget | buildings fold near-identical materials on low with vertex-colour rescale; L-shaped context chunks; signs/ghost signs/awnings one mesh each | low whole frame had no headroom | low 104 → 26 calls; high 132 → 88 |
+| 2026-12-26 | Phase 2 | **buildings PASS** (Judge A look round 2, Judge B engineering round 2) | — | whole frame low 81–93 main calls, high 182–202 |
