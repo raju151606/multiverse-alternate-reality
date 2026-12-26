@@ -386,6 +386,7 @@ export async function build(ctx) {
   const group = new THREE.Group();
   if (off?.has('people')) return { group, update() {}, dispose() {} };
   const LOW = quality === 'low', MED = quality === 'medium';
+  const DEBUG = /[?&]debug\b/.test(globalThis.location?.search || '');
 
   // animation texture
   const { data, rows } = bakeClips();
@@ -616,10 +617,10 @@ export async function build(ctx) {
     stats.near = nNear; stats.mid = nMid; stats.far = nFar; stats.shadow = nSh;
     stats.tris = nNear * lods[0].tris + nMid * lods[1].tris + nFar * lods[2].tris; stats.shadowTris = nSh * shadowLod.tris;
     stats.lodTris = lods.map(l => l.tris);
-    (globalThis.window || {}).__peopleStats = stats;
+    if (DEBUG) globalThis.__peopleStats = stats;
   }
   return {
     group, update,
-    dispose() { blobG.dispose(); blobM.dispose(); for (const L of [...lods, shadowLod]) L.g.dispose(); for (const me of [...meshes, shadowMesh]) me.material.dispose(); boneTex.dispose(); },
+    dispose() { blobG.dispose(); blobM.dispose(); for (const L of [...lods, shadowLod]) L.g.dispose(); for (const me of [...meshes, shadowMesh]) { me.material.dispose(); me.dispose(); } blobs.dispose(); boneTex.dispose(); },
   };
 }

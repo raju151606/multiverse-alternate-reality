@@ -333,3 +333,23 @@ test('peds: step cost', async () => {
   assert.ok(ms < 0.5, `pedestrian step ${ms.toFixed(3)} ms`);
   console.log(`# pedestrian step: ${ms.toFixed(3)} ms for ${ped.activeCount} peds`);
 });
+test('peds: no ped–car deadlock — over 600 s no ped waits > 90 s and the car pool never fully stalls (2 seeds)', async () => {
+  for (const seed of [2000, 77]) {
+    const w = await createWorld({ seed });
+    const waitT = new Float64Array(w.state.peds.length), look = new Float64Array(w.state.peds.length);
+    let maxWait = 0, stalledRun = 0, maxStalled = 0;
+    const bus = w.layout.furniture.find(f => f.kind === 'busstop');
+    for (let i = 0; i < 600 * 60; i++) {
+      w.step(FIXED_DT, {});
+      w.state.peds.forEach((p, k) => {
+        if (look[k] !== p.look) { look[k] = p.look; waitT[k] = 0; }
+        const atBus = Math.hypot(p.x - bus.x, p.z - bus.z) < 5; // waiting for the bus is not a crossing wait
+        waitT[k] = p.active && p.pose === 'wait' && !atBus ? waitT[k] + FIXED_DT : 0; if (waitT[k] > maxWait) maxWait = waitT[k];
+      });
+      const cars = w.state.cars, stopped = cars.filter(c => c.speed < 0.05).length;
+      stalledRun = cars.length && stopped === cars.length ? stalledRun + FIXED_DT : 0; maxStalled = Math.max(maxStalled, stalledRun);
+    }
+    assert.ok(maxWait <= 90, `seed ${seed}: a ped waited ${maxWait.toFixed(0)} s`);
+    assert.ok(maxStalled < 20, `seed ${seed}: every car stopped for ${maxStalled.toFixed(0)} s`);
+  }
+});

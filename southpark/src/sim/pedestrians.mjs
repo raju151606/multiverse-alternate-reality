@@ -267,7 +267,7 @@ export function createPedestrians(layout, rng, opts = {}) {
   const X = new Float64Array(N), Z = new Float64Array(N), Y = new Float64Array(N), VX = new Float64Array(N), VZ = new Float64Array(N);
   const HD = new Float64Array(N), SPD = new Float64Array(N), LAT = new Float64Array(N), TMR = new Float64Array(N);
   const E = new Int32Array(N), DIR = new Int8Array(N), MODE = new Int8Array(N), SPOT = new Int32Array(N).fill(-1), PREV = new Int32Array(N).fill(-1);
-  const TGTN = new Int32Array(N).fill(-1), HOLD = new Float64Array(N), FADE = new Float64Array(N).fill(1), LEAVE = new Int8Array(N);
+  const TGTN = new Int32Array(N).fill(-1), HOLD = new Float64Array(N), STUCK = new Float64Array(N), SBEST = new Float64Array(N), LASTE = new Int32Array(N).fill(-1), FADE = new Float64Array(N).fill(1), LEAVE = new Int8Array(N);
   const peds = [];
   for (let i = 0; i < N; i++) peds.push({ id: i, x: FAR, y: -50, z: FAR, heading: 0, speed: 0, pose: 'stand', look: 0, kind: 'office', sex: 'm', h: 1.75, active: false, fade: 1 });
 
@@ -431,7 +431,8 @@ export function createPedestrians(layout, rng, opts = {}) {
       if (dx * dx + dz * dz > 64) continue;
       const kd = KINDS[c.kind] || KINDS.sedan, fx = Math.sin(c.heading), fz = Math.cos(c.heading);
       const lz = dx * fx + dz * fz, lx = dx * fz - dz * fx;
-      m = Math.min(m, Math.max(Math.abs(lx) - kd.W / 2 - R, Math.abs(lz) - kd.L / 2 - R));
+      // a moving car keeps a 0.3 m margin; a stopped one only blocks real overlap, so walkers can slide round it
+      m = Math.min(m, Math.max(Math.abs(lx) - kd.W / 2 - R, Math.abs(lz) - kd.L / 2 - R) - (c.speed > 0.3 ? 0.3 : 0));
     }
     return m;
   }
@@ -448,7 +449,7 @@ export function createPedestrians(layout, rng, opts = {}) {
       const c = cars[k];
       const kd = KINDS[c.kind] || KINDS.sedan;
       const d = segDist(c.x, c.z, A.x, A.z, B.x, B.z);
-      if (d < kd.L / 2 + 1.6) return false;
+      if (d < (c.speed > 0.3 ? kd.L / 2 + 1.6 : kd.W / 2 + R + 0.1)) return false; // a stopped car only blocks if it sits on the crossing line
       if (ed.type === T_FREE && c.speed > 0.4 && d < 26) {
         const mx = (A.x + B.x) / 2 - c.x, mz = (A.z + B.z) / 2 - c.z;
         const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
@@ -575,8 +576,22 @@ export function createPedestrians(layout, rng, opts = {}) {
       const onRoad = (MODE[i] === M_WALK && edges[E[i]].type !== T_WALK) || layout.surfaceAt(nx, nz) === 'road';
       if (onRoad) {
         const cn = carClear(nx, nz, cars);
-        if (cn < 0.3 && cn < carClear(X[i], Z[i], cars) + 1e-4) { nx = X[i]; nz = Z[i]; VX[i] *= 0.2; VZ[i] *= 0.2; HOLD[i] = 1.2; }
+        const cc = carClear(X[i], Z[i], cars);
+        if (cn < 0 && cn < cc + 1e-4) {
+          // slide along one axis if that keeps clear, else hold (and step back if the car is moving)
+          if (carClear(nx, Z[i], cars) >= Math.min(0, cc)) { nz = Z[i]; VZ[i] = 0; }
+          else if (carClear(X[i], nz, cars) >= Math.min(0, cc)) { nx = X[i]; VX[i] = 0; }
+          else { nx = X[i]; nz = Z[i]; VX[i] *= 0.2; VZ[i] *= 0.2; HOLD[i] = 1.2; }
+        }
       }
+      // stuck on a crossing beside a car (it yields to us, we can't pass it): turn back to the curb we came from
+      if (MODE[i] === M_WALK && edges[E[i]].type !== T_WALK) {
+        const ed = edges[E[i]], n0 = nodes[edgeFrom(E[i], DIR[i])], sg = DIR[i] ? -1 : 1;
+        const sNow = ((nx - n0.x) * ed.ux + (nz - n0.z) * ed.uz) * sg, key = E[i] * 2 + DIR[i];
+        if (LASTE[i] !== key) { LASTE[i] = key; SBEST[i] = sNow; STUCK[i] = 0; }
+        else if (sNow > SBEST[i] + 0.3) { SBEST[i] = sNow; STUCK[i] = 0; } else STUCK[i] += dt;
+        if (STUCK[i] > 4) { DIR[i] ^= 1; STUCK[i] = 0; HOLD[i] = 0; }
+      } else STUCK[i] = 0;
       X[i] = nx; Z[i] = nz;
       pushOut(i, MODE[i] !== M_TOSPOT && MODE[i] !== M_TONODE);
       Y[i] += (yAt(X[i], Z[i]) - Y[i]) * Math.min(1, dt * 14);
