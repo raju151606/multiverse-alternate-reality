@@ -1,5 +1,6 @@
 // Judges' tool: build, then capture the standard viewpoints + perf stats.
-// Usage: node tools/shots.mjs [cam ...] [--t=17:05] [--out=shots] [--w=1280 --h=720] [--q=low] [--off=ssr,bloom] [--gpu=webgpu]
+// Usage: node tools/shots.mjs [cam ...] [--t=17:05] [--out=shots] [--w=1280 --h=720] [--q=low] [--off=ssr,bloom] [--seq=4 --every=500] [--gpu=webgpu]
+// --seq=N: motion check. The sim runs (no pause) and N frames are saved per cam, --every ms apart (cam-1.png ...).
 // Headless WebGPU (SwiftShader) renders but screenshots blank, so shots default to the WebGL2 fallback backend.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -23,13 +24,14 @@ page.on('console', m => { if (['error', 'warning'].includes(m.type())) logs.push
 page.on('pageerror', e => logs.push('[pageerror] ' + e.message));
 const results = {};
 for (const cam of cams) {
-  const q = new URLSearchParams({ shot: '1', pause: '1', ...(cam !== 'player' ? { cam } : {}), ...(opt.t ? { t: opt.t } : {}), ...(opt.q ? { q: opt.q } : {}), ...(opt.off ? { off: opt.off } : {}), ...(opt.gpu === 'webgpu' ? {} : { gl: '1' }) });
+  const q = new URLSearchParams({ shot: '1', pause: opt.seq ? '0' : '1', ...(cam !== 'player' ? { cam } : {}), ...(opt.t ? { t: opt.t } : {}), ...(opt.q ? { q: opt.q } : {}), ...(opt.off ? { off: opt.off } : {}), ...(opt.gpu === 'webgpu' ? {} : { gl: '1' }) });
   const t0 = Date.now();
   await page.goto(baseUrl + '?' + q);
   await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
   await page.waitForTimeout(600);
   const s = await page.evaluate(() => ({ ...window.__stats, build: window.__buildTimes, backend: window.__backend }));
-  await page.screenshot({ path: new URL(cam + '.png', outDir).pathname });
+  if (opt.seq) for (let i = 1; i <= +opt.seq; i++) { await page.screenshot({ path: new URL(`${cam}-${i}.png`, outDir).pathname }); await page.waitForTimeout(+(opt.every || 500)); }
+  else await page.screenshot({ path: new URL(cam + '.png', outDir).pathname });
   results[cam] = { ...s, loadMs: Date.now() - t0 };
 }
 const report = { cams: results, console: [...new Set(logs)].slice(0, 40) };
