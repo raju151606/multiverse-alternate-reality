@@ -333,11 +333,12 @@ test('peds: step cost', async () => {
   assert.ok(ms < 0.5, `pedestrian step ${ms.toFixed(3)} ms`);
   console.log(`# pedestrian step: ${ms.toFixed(3)} ms for ${ped.activeCount} peds`);
 });
-test('peds: no ped–car deadlock — over 600 s no ped waits > 90 s and the car pool never fully stalls (2 seeds)', async () => {
+test('peds: no ped–car deadlock — over 600 s no ped waits > 90 s, no car stays stopped > 90 s, no moving car overlaps a ped (0.28 m), pool never stalls (2 seeds)', async () => {
   for (const seed of [2000, 77]) {
     const w = await createWorld({ seed });
     const waitT = new Float64Array(w.state.peds.length), look = new Float64Array(w.state.peds.length);
-    let maxWait = 0, stalledRun = 0, maxStalled = 0;
+    let maxWait = 0, stalledRun = 0, maxStalled = 0, maxCarStop = 0, maxSink = 0;
+    const carStop = new Map();
     const bus = w.layout.furniture.find(f => f.kind === 'busstop');
     for (let i = 0; i < 600 * 60; i++) {
       w.step(FIXED_DT, {});
@@ -347,9 +348,13 @@ test('peds: no ped–car deadlock — over 600 s no ped waits > 90 s and the car
         waitT[k] = p.active && p.pose === 'wait' && !atBus ? waitT[k] + FIXED_DT : 0; if (waitT[k] > maxWait) maxWait = waitT[k];
       });
       const cars = w.state.cars, stopped = cars.filter(c => c.speed < 0.05).length;
+      for (const c of cars) { const t = c.speed < 0.05 ? (carStop.get(c.id) || 0) + FIXED_DT : 0; carStop.set(c.id, t); if (t > maxCarStop) maxCarStop = t; }
+      for (const p of w.state.peds) if (p.active) for (const c of cars) if (c.speed > 0.3 && carHit(c, p, PED.radius - 0.02)) maxSink = 1;
       stalledRun = cars.length && stopped === cars.length ? stalledRun + FIXED_DT : 0; maxStalled = Math.max(maxStalled, stalledRun);
     }
     assert.ok(maxWait <= 90, `seed ${seed}: a ped waited ${maxWait.toFixed(0)} s`);
+    assert.ok(maxCarStop <= 90, `seed ${seed}: a car stayed stopped ${maxCarStop.toFixed(0)} s`);
+    assert.equal(maxSink, 0, `seed ${seed}: a moving car overlapped a ped (radius ${PED.radius} m)`);
     assert.ok(maxStalled < 20, `seed ${seed}: every car stopped for ${maxStalled.toFixed(0)} s`);
   }
 });

@@ -101,7 +101,7 @@ function poseSit(th) {
   const b = Math.sin(th);
   P[0] = { x: -8 }; P[1] = { x: -2 + 1 * b }; P[2] = { x: 6, y: 10 * Math.sin(th * 0.5) };
   P[9] = { x: -80, z: 5 }; P[10] = { x: 76 }; P[11] = { x: 12 }; P[12] = { x: -80, z: -5 }; P[13] = { x: 76 }; P[14] = { x: 12 };
-  P[3] = { x: -30, z: 6 }; P[4] = { x: -48 }; P[6] = { x: -30, z: -6 }; P[7] = { x: -48 }; P[5] = { x: 20 }; P[8] = { x: 20 };
+  P[3] = { x: -12, z: 9 }; P[4] = { x: -38 }; P[6] = { x: -12, z: -9 }; P[7] = { x: -38 }; P[5] = { x: 25 }; P[8] = { x: 25 };
   return { P, sway: 0, lift: 0, sit: true };
 }
 // FK → per-bone skin matrices [R | t] with v' = R v + t
@@ -455,10 +455,12 @@ export async function build(ctx) {
       const px = abs(positionGeometry.x), pz = positionGeometry.z;
       const isSkin = region.lessThan(0.5), isTop = region.greaterThan(0.5).and(region.lessThan(1.5)), isBot = region.greaterThan(1.5).and(region.lessThan(2.5));
       let ao = smoothstep(0.0, 0.45, y).mul(0.25).add(0.75);
-      ao = ao.mul(select(isSkin.and(y.lessThan(1.56)).and(y.greaterThan(1.45)), 0.72, 1.0));                                        // under the chin, neck
-      ao = ao.mul(select(isSkin.and(px.greaterThan(0.012)).and(px.lessThan(0.05)).and(y.greaterThan(1.655)).and(y.lessThan(1.69)).and(pz.greaterThan(0.06)), 0.74, 1.0)); // eye sockets
-      ao = ao.mul(select(isSkin.and(px.lessThan(0.03)).and(y.greaterThan(1.598)).and(y.lessThan(1.618)).and(pz.greaterThan(0.06)), 0.8, 1.0)); // under the nose
-      ao = ao.mul(select(isSkin.and(y.greaterThan(1.54)).and(y.lessThan(1.575)), 0.86, 1.0));                                          // jaw line
+      ao = ao.mul(select(isSkin.and(y.lessThan(1.56)).and(y.greaterThan(1.45)), 0.6, 1.0));                                        // under the chin, neck
+      ao = ao.mul(select(isSkin.and(px.greaterThan(0.012)).and(px.lessThan(0.05)).and(y.greaterThan(1.655)).and(y.lessThan(1.69)).and(pz.greaterThan(0.06)), 0.5, 1.0)); // eye sockets
+      ao = ao.mul(select(isSkin.and(px.lessThan(0.03)).and(y.greaterThan(1.598)).and(y.lessThan(1.618)).and(pz.greaterThan(0.06)), 0.62, 1.0)); // under the nose
+      ao = ao.mul(select(isSkin.and(y.greaterThan(1.69)).and(pz.greaterThan(0.03)), 0.78, 1.0));                                         // forehead shadow under the hairline
+      ao = ao.mul(select(isSkin.and(px.greaterThan(0.045)).and(y.greaterThan(1.6)).and(y.lessThan(1.66)).and(pz.greaterThan(0.04)), 1.12, 1.0)); // lit cheekbones
+      ao = ao.mul(select(isSkin.and(y.greaterThan(1.54)).and(y.lessThan(1.575)), 0.72, 1.0));                                          // jaw line
       ao = ao.mul(select(isTop.and(y.lessThan(0.93)), 0.8, 1.0));                                                                         // hem / waist
       ao = ao.mul(select(isTop.and(px.greaterThan(0.13)).and(px.lessThan(0.2)).and(y.greaterThan(1.26)).and(y.lessThan(1.4)), mix(0.62, 1.0, smoothstep(0.12, 0.19, px.add(abs(pz)).sub(0.03))), 1.0)); // armpits
       ao = ao.mul(select(isBot.and(px.lessThan(0.06)).and(y.lessThan(0.86)).and(y.greaterThan(0.7)), 0.7, 1.0));                         // crotch
@@ -490,7 +492,7 @@ export async function build(ctx) {
     const botR = select(vFlags.y.greaterThan(0.5), 0.9, 0.8);                                                // denim, twill
     m.roughnessNode = select(vReg.lessThan(0.5), 0.52, select(vReg.lessThan(1.5), topR, select(vReg.lessThan(2.5), botR, select(vReg.lessThan(3.5), 0.42, select(vReg.lessThan(4.5), 0.5, select(vReg.lessThan(5.5), 0.55, 0.8))))));
     // fade (thinning / portal spawns): screen-space hashed alpha, no sorting
-    m.alphaTest = 0.5;
+    m.alphaTest = 0.5; m.vFade = vFade;
     m.opacityNode = select(vFade.greaterThan(fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453))), 1.0, 0.0);
     return m;
   }
@@ -499,7 +501,10 @@ export async function build(ctx) {
     mesh.frustumCulled = false; mesh.count = 0; mesh.castShadow = false; mesh.receiveShadow = true; mesh.name = 'people-lod' + i;
     group.add(mesh); return mesh;
   });
-  const shadowMesh = new THREE.InstancedMesh(shadowLod.g, bodyMaterial(shadowLod), shadowLod.max);
+  const shadowMat = bodyMaterial(shadowLod);
+  // the shadow pass multiplies alpha by colorNode.a when alphaTest is set (our colour is vec3) and dropped every proxy: depth-only, fade as a mask
+  shadowMat.alphaTest = 0; shadowMat.opacityNode = null; shadowMat.maskShadowNode = shadowMat.vFade.greaterThan(0.5);
+  const shadowMesh = new THREE.InstancedMesh(shadowLod.g, shadowMat, shadowLod.max);
   shadowMesh.frustumCulled = false; shadowMesh.count = 0; shadowMesh.castShadow = true; shadowMesh.receiveShadow = false; shadowMesh.name = 'people-shadow';
   shadowMesh.layers.set(SHADOW_LAYER);
   if (!off?.has('shadow')) group.add(shadowMesh);
@@ -507,7 +512,7 @@ export async function build(ctx) {
   const blobG = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const blobM = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   blobM.name = 'PEOPLE_CONTACT';
-  { const r = uv().sub(0.5).length().mul(2); blobM.colorNode = vec3(0.02, 0.018, 0.016); blobM.opacityNode = smoothstep(1.0, 0.15, r).pow(1.5).mul(0.62); }
+  { const r = uv().sub(0.5).length().mul(2); blobM.colorNode = vec3(0.02, 0.018, 0.016); blobM.opacityNode = smoothstep(1.0, 0.1, r).pow(1.2).mul(0.88); }
   const blobs = new THREE.InstancedMesh(blobG, blobM, MAXI + 2);
   blobs.frustumCulled = false; blobs.count = 0; blobs.renderOrder = 1; blobs.name = 'people-contact';
   if (!off?.has('ao')) group.add(blobs);
@@ -519,14 +524,14 @@ export async function build(ctx) {
     _p.set(x + Math.sin(h) * fw * scale, y + 0.012, z + Math.cos(h) * fw * scale);
     _q.setFromAxisAngle(_up, h);
     const k = scale * (0.6 + 0.4 * fade);
-    _s.set((sit ? 0.75 : 0.62) * k, 1, (sit ? 0.95 : 0.5) * k);
+    _s.set((sit ? 0.8 : 0.7) * k, 1, (sit ? 1.0 : 0.58) * k);
     _m.compose(_p, _q, _s); blobs.setMatrixAt(nBlob++, _m);
   }
   let shadowMode = 0; // 0 unknown, 1 proxy on the shadow layer, 2 fallback (near + mid cast)
   function enableShadowLayer() {
     let sun = null;
     scene.traverse(o => { if (!sun && o.isDirectionalLight && o.castShadow) sun = o; });
-    if (sun && !off?.has('peopleproxy')) { sun.shadow.camera.layers.enable(SHADOW_LAYER); shadowMode = 1; }
+    if (sun && !off?.has('peopleproxy')) shadowMode = 1; // finishing enables the proxy layer on the sun's shadow camera
     else { shadowMode = 2; meshes[0].castShadow = meshes[1].castShadow = true; shadowMesh.visible = false; }
   }
 
@@ -545,7 +550,7 @@ export async function build(ctx) {
   }
   function write(L, k, p, x, y, z, heading, pose, speed, ph) {
     const A = L.attrs, o = getOutfit(p), s = p.h / BASE_H;
-    const clip = pose === 'sit' ? CLIPS.sit : pose === 'wait' ? ((o.opts & BIT('bag')) && (p.look & 1) ? CLIPS.strap : CLIPS.wait) : pose === 'stand' ? CLIPS.idle : speed > 2.6 ? CLIPS.run : speed > 0.25 ? CLIPS.walk : CLIPS.idle;
+    const clip = pose === 'sit' ? CLIPS.sit : pose === 'wait' ? CLIPS.wait : pose === 'strap' ? CLIPS.strap : pose === 'stand' ? CLIPS.idle : speed > 2.6 ? CLIPS.run : speed > 0.25 ? CLIPS.walk : CLIPS.idle;
     A.iPos.array.set([x, y, z, heading], k * 4);
     if (L !== shadowLod) blob(x, y, z, heading, s, pose, p.fade ?? 1);
     A.iAnim.array.set([clip.row, clip.n, ph, s], k * 4);

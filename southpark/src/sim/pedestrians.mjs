@@ -62,8 +62,9 @@ export function createPedestrians(layout, rng, opts = {}) {
     const cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2;
     const off = 0.35;
     let x, z;
-    if (l.front === '+x') { x = l.x1 + off; z = cz; } else if (l.front === '-x') { x = l.x0 - off; z = cz; }
-    else if (l.front === '+z') { x = cx; z = l.z1 + off; } else { x = cx; z = l.z0 - off; }
+    const ex = l.entry ? l.entry.x : cx, ez = l.entry ? l.entry.z : cz; // the main door buildings draws (layout lot.entry)
+    if (l.front === '+x') { x = l.x1 + off; z = ez; } else if (l.front === '-x') { x = l.x0 - off; z = ez; }
+    else if (l.front === '+z') { x = ex; z = l.z1 + off; } else { x = ex; z = l.z0 - off; }
     if (l.street === 'southpark' && Math.abs(x) > S) continue; // wedge fronts sit off the ring
     doors.push({ x, z, street: l.street, lot: l.id });
   }
@@ -219,10 +220,9 @@ export function createPedestrians(layout, rng, opts = {}) {
   }
   if (busStop) {
     const bn = nodes.findIndex(n => n.busNode && n.z > busStop.z);
-    for (const [lx, lz, pose] of [[-1.1, 0.35, 'wait'], [0.15, 0.5, 'wait'], [1.15, 0.3, 'wait'], [0.45, -0.42, 'sit'], [2.4, 0.95, 'wait']]) {
-      const jit = pose === 'wait';
-      const [x, z] = local(busStop.x, busStop.z, busStop.heading, lx + (jit ? rng.range(-0.2, 0.2) : 0), lz + (jit ? rng.range(-0.15, 0.25) : 0));
-      spots.push({ x, z, y: H.sidewalk, heading: busStop.heading + (jit ? rng.range(-0.7, 0.7) : 0), pose, node: bn, occ: -1, kind: 'bus' });
+    for (const [lx, lz, pose, dh] of [[-1.45, -0.4, 'wait', 0.2], [0.35, -0.42, 'sit', 0], [0.5, 1.2, 'wait', 1.35], [2.95, 0.95, 'wait', 0.85], [-2.7, 0.75, 'strap', -0.55]]) {
+      const [x, z] = local(busStop.x, busStop.z, busStop.heading, lx + rng.range(-0.1, 0.1), lz + rng.range(-0.08, 0.08));
+      spots.push({ x, z, y: H.sidewalk, heading: busStop.heading + dh + rng.range(-0.2, 0.2), pose, node: bn, occ: -1, kind: 'bus' });
       nodes[bn].spots.push(spots.length - 1);
     }
   }
@@ -307,7 +307,7 @@ export function createPedestrians(layout, rng, opts = {}) {
     const nSit = 11;
     for (let k = 0; k < spotOrder.length && i < N; k++) {
       const sp = spots[spotOrder[k]];
-      const take = sp.kind === 'bench' ? rng.chance(nSit / 28) : sp.kind === 'bus' ? rng.chance(0.75) : true;
+      const take = sp.kind === 'bench' ? rng.chance(spotOrder[k] % 2 ? 0.28 : 0.62) : sp.kind === 'bus' ? rng.chance(0.92) : true;
       if (!take) continue;
       newPerson(i); toSpot(i, spotOrder[k], true); i++;
     }
@@ -419,7 +419,7 @@ export function createPedestrians(layout, rng, opts = {}) {
       if (useDoor ? dpl < 9 : dpl < 50) continue;
       const e = nd.adj[0], d = edges[e].a === n ? 0 : 1;
       placeOnEdge(i, e, d, 0.05); pushOut(i, true);
-      if (!useDoor) FADE[i] = 0;
+      FADE[i] = 0;
       return;
     }
     MODE[i] = M_OFF; activeCount--;
@@ -531,6 +531,7 @@ export function createPedestrians(layout, rng, opts = {}) {
           }
         }
         if (MODE[i] === M_WALK) {
+          if (ed.door && nodes[edgeTo(e, d)].kind === 1) FADE[i] = Math.min(FADE[i], Math.max(0, ed.len - 0.5 - s)); // fade into the doorway
           if (s >= ed.len - 0.5) {
             const n = edgeTo(e, d), nd = nodes[n];
             if (nd.kind && nd.adj.length === 1) { despawn(i, world); syncOut(i); continue; }
@@ -579,9 +580,16 @@ export function createPedestrians(layout, rng, opts = {}) {
         const cc = carClear(X[i], Z[i], cars);
         if (cn < 0 && cn < cc + 1e-4) {
           // slide along one axis if that keeps clear, else hold (and step back if the car is moving)
-          if (carClear(nx, Z[i], cars) >= Math.min(0, cc)) { nz = Z[i]; VZ[i] = 0; }
-          else if (carClear(X[i], nz, cars) >= Math.min(0, cc)) { nx = X[i]; VX[i] = 0; }
+          const sx = carClear(nx, Z[i], cars), sz = carClear(X[i], nz, cars);
+          if (sx >= cc && sx >= sz && sx >= 0) { nz = Z[i]; VZ[i] = 0; }
+          else if (sz >= cc && sz >= 0) { nx = X[i]; VX[i] = 0; }
           else { nx = X[i]; nz = Z[i]; VX[i] *= 0.2; VZ[i] *= 0.2; HOLD[i] = 1.2; }
+        }
+        if (cc < 0) { // a moving car is inside our margin: step to whichever side opens the most clearance
+          const st = Math.max(spd, 1.2) * dt;
+          let bx = nx, bz = nz, bc = carClear(nx, nz, cars);
+          for (let a = 0; a < 8; a++) { const tx = X[i] + Math.sin(a * 0.785) * st, tz = Z[i] + Math.cos(a * 0.785) * st, c = carClear(tx, tz, cars); if (c > bc) { bc = c; bx = tx; bz = tz; } }
+          nx = bx; nz = bz;
         }
       }
       // stuck on a crossing beside a car (it yields to us, we can't pass it): turn back to the curb we came from
