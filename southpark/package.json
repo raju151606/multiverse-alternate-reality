@@ -1,0 +1,17 @@
+{
+  "name": "southpark-2000",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/*.test.mjs",
+    "shots": "node tools/shots.mjs"
+  },
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "esbuild": "^0.28.2",
+    "recast-navigation": "^0.44.0",
+    "three": "^0.188.0"
+  },
+  "type": "module",
+  "private": true
+}

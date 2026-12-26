@@ -1,0 +1,777 @@
+{
+ "version": 2,
+ "generated": "tools/pack-textures.mjs",
+ "tools": {
+  "ktx2": "0.6.0",
+  "sharp": "0.35.6"
+ },
+ "sets": {
+  "asphalt_02": {
+   "name": "Asphalt 02",
+   "tile": 3,
+   "size": 2048,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "asphalt_02_c.ktx2",
+    "n": "asphalt_02_n.ktx2",
+    "orh": "asphalt_02_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/asphalt_02",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "use": "asphaltWorn (outer streets): weathered grey asphalt with tar-sealed cracks",
+   "source": {
+    "diff": {
+     "res": "2k",
+     "md5": "336af399fd98a39ab986d8b3bf73b4ff"
+    },
+    "nor_gl": {
+     "res": "2k",
+     "md5": "77ebd1cc0b020ccaa1c6b58f103d1f75"
+    },
+    "arm": {
+     "res": "2k",
+     "md5": "152c0fb79ad6f33040b79779fea98664"
+    }
+   },
+   "mean": [
+    0.3548,
+    0.3521,
+    0.3314
+   ],
+   "meanPacked": [
+    0.2997,
+    0.2975,
+    0.28
+   ],
+   "settings": "0723e336aca9",
+   "bytes": {
+    "c": 575671,
+    "n": 259706,
+    "orh": 34334
+   }
+  },
+  "clean_asphalt": {
+   "name": "Clean Asphalt",
+   "tile": 2.1,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "clean_asphalt_c.ktx2",
+    "n": "clean_asphalt_n.ktx2",
+    "orh": "clean_asphalt_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/clean_asphalt",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "asphalt (South Park St), wetAsphalt",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "7edccb95cbf72e63889baade8455f9e5"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "24dadd366637a722b59c19a672cbbcf6"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "8a10fddc8c708e2415d2dc5592296b1c"
+    }
+   },
+   "mean": [
+    0.2693,
+    0.2745,
+    0.2753
+   ],
+   "meanPacked": [
+    0.2533,
+    0.2582,
+    0.2589
+   ],
+   "settings": "61bffa94e24d",
+   "bytes": {
+    "c": 121478,
+    "n": 43560,
+    "orh": 29113
+   }
+  },
+  "tarred_gravel": {
+   "name": "Tarred Gravel",
+   "tile": 2.2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "tarred_gravel_c.ktx2",
+    "n": "tarred_gravel_n.ktx2",
+    "orh": "tarred_gravel_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/tarred_gravel",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "asphaltPatch, roofGravel, roofTar (tinted)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "d7b12ce931d0d7b7ecafffbf0a2d0574"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "4c2c48978cef51d2fd336f15391d1ead"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "6616be30a8a54e63a17f654c19be2fb0"
+    }
+   },
+   "mean": [
+    0.25,
+    0.2344,
+    0.2126
+   ],
+   "meanPacked": [
+    0.233,
+    0.2184,
+    0.1981
+   ],
+   "settings": "9e5a84cb90b4",
+   "bytes": {
+    "c": 142880,
+    "n": 67205,
+    "orh": 43344
+   }
+  },
+  "brushed_concrete_03": {
+   "name": "Brushed Concrete 03",
+   "tile": 1.5,
+   "size": 2048,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "brushed_concrete_03_c.ktx2",
+    "n": "brushed_concrete_03_n.ktx2",
+    "orh": "brushed_concrete_03_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/brushed_concrete_03",
+   "licence": "CC0",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "use": "sidewalk, curb, gutter, concrete: broom-finished concrete, expansion joints baked every 1.5 m",
+   "source": {
+    "diff": {
+     "res": "2k",
+     "md5": "47306c2e0ac2b2b15c40b18099533776"
+    },
+    "nor_gl": {
+     "res": "2k",
+     "md5": "a77e1091e6b2058c02ff68235454ff4e"
+    },
+    "arm": {
+     "res": "2k",
+     "md5": "7660e24d0de1ef81641e4ffd81a1dbe8"
+    },
+    "disp": {
+     "res": "2k",
+     "md5": "a66eb0c16aadbb5954ea96235c01e02f"
+    }
+   },
+   "mean": [
+    0.4187,
+    0.3658,
+    0.3002
+   ],
+   "meanPacked": [
+    0.3944,
+    0.3445,
+    0.2827
+   ],
+   "settings": "645181301832",
+   "bytes": {
+    "c": 553192,
+    "n": 208874,
+    "orh": 29670
+   }
+  },
+  "cracked_concrete": {
+   "name": "Cracked Concrete",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "cracked_concrete_c.ktx2",
+    "n": "cracked_concrete_n.ktx2",
+    "orh": "cracked_concrete_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/cracked_concrete",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "lotPaving: cracked concrete",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "6b4a88cd8b09f9f465fe163d330249a9"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "e2af6cadaa9bcc1e65803cba808f8d05"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "cdde3128ee167b36af1209ad1be30134"
+    }
+   },
+   "mean": [
+    0.4711,
+    0.4136,
+    0.3452
+   ],
+   "meanPacked": [
+    0.4583,
+    0.4024,
+    0.3359
+   ],
+   "settings": "02cd515495d2",
+   "bytes": {
+    "c": 154220,
+    "n": 60259,
+    "orh": 23959
+   }
+  },
+  "red_brick_03": {
+   "name": "Red Brick 03",
+   "tile": 1,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "red_brick_03_c.ktx2",
+    "n": "red_brick_03_n.ktx2",
+    "orh": "red_brick_03_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/red_brick_03",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "use": "brickRed: industrial red brick",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "d157c6d6dd774762b4269927a87fe9b5"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "e89ce432d9160edb7c902f901756865f"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "1b5472dd06888c7cf7db63e692e03978"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "dc6fe3e52888f2fe5ef544cab2d2dd4c"
+    }
+   },
+   "mean": [
+    0.4167,
+    0.3274,
+    0.295
+   ],
+   "meanPacked": [
+    0.3662,
+    0.2855,
+    0.2568
+   ],
+   "settings": "ff02b2f52732",
+   "bytes": {
+    "c": 166009,
+    "n": 235093,
+    "orh": 47693
+   }
+  },
+  "brick_wall_10": {
+   "name": "Brick Wall 10",
+   "tile": 1.9,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "brick_wall_10_c.ktx2",
+    "n": "brick_wall_10_n.ktx2",
+    "orh": "brick_wall_10_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/brick_wall_10",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "brickOxblood: dark oxblood brick",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "31bed4677b97c5feb8773a9198e6aa25"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "f7ebd2ad116d92426df06f069c19bfec"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "1938bdff14fe1b56cf53984d598158a2"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "684b90af60800feced0512d0f93a2a27"
+    }
+   },
+   "mean": [
+    0.2683,
+    0.2068,
+    0.186
+   ],
+   "meanPacked": [
+    0.238,
+    0.1827,
+    0.1665
+   ],
+   "settings": "0dce4022a797",
+   "bytes": {
+    "c": 155516,
+    "n": 209919,
+    "orh": 39313
+   }
+  },
+  "whitewashed_brick": {
+   "name": "Whitewashed Brick",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "whitewashed_brick_c.ktx2",
+    "n": "whitewashed_brick_n.ktx2",
+    "orh": "whitewashed_brick_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/whitewashed_brick",
+   "licence": "CC0",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "use": "brickPainted: painted brick (tinted cream)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "b5062dc5aea97d298593a79ebe35a04c"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "7e06ec2eb0d4750e9660481c1881f17b"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "67a450488e7170fb8d8865a5c4924dcf"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "4c93c6d7524a658e6845698fe33d45b4"
+    }
+   },
+   "mean": [
+    0.6497,
+    0.6012,
+    0.5509
+   ],
+   "meanPacked": [
+    0.6036,
+    0.5584,
+    0.5123
+   ],
+   "settings": "1d5aeb8e28e8",
+   "bytes": {
+    "c": 161766,
+    "n": 65442,
+    "orh": 41146
+   }
+  },
+  "white_planks_clean": {
+   "name": "White Planks Clean",
+   "tile": 1.8,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "white_planks_clean_c.ktx2",
+    "n": "white_planks_clean_n.ktx2",
+    "orh": "white_planks_clean_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/white_planks_clean",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "use": "woodSiding, trim: white painted boards (rotated to horizontal)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "50b7addfff3f66b46c0182d23faf2882"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "12225d3539c1404b79eb5d21e7d28a89"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "7e825e44dea0d7cec72fbfbc67df08eb"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "a9d3cec6ba6480e9aa18817d391a53d4"
+    }
+   },
+   "mean": [
+    0.7078,
+    0.6526,
+    0.617
+   ],
+   "meanPacked": [
+    0.6882,
+    0.6347,
+    0.6003
+   ],
+   "settings": "3c8a2003763e",
+   "bytes": {
+    "c": 87805,
+    "n": 10846,
+    "orh": 14457
+   }
+  },
+  "white_stucco": {
+   "name": "White Stucco",
+   "tile": 1.998,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "white_stucco_c.ktx2",
+    "n": "white_stucco_n.ktx2",
+    "orh": "white_stucco_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/white_stucco",
+   "licence": "CC0",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "use": "stucco (tinted)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "34b66656dbf2a90eec29306deb1a20d0"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "3e70f3be77f582fd41a9a08c8e8a6e66"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "8528cc4a2fe3c4c047161682ecacdf7f"
+    }
+   },
+   "mean": [
+    0.8433,
+    0.8272,
+    0.8147
+   ],
+   "meanPacked": [
+    0.8352,
+    0.8193,
+    0.8069
+   ],
+   "settings": "fd34f0f75c13",
+   "bytes": {
+    "c": 130737,
+    "n": 52699,
+    "orh": 5809
+   }
+  },
+  "corrugated_iron_02": {
+   "name": "Corrugated Iron 02",
+   "tile": 2.7,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "corrugated_iron_02_c.ktx2",
+    "n": "corrugated_iron_02_n.ktx2",
+    "orh": "corrugated_iron_02_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/corrugated_iron_02",
+   "licence": "CC0",
+   "authors": [
+    "Jenelle van Heerden",
+    "Sergej Majboroda"
+   ],
+   "use": "corrugated: galvanised sheet",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "0437ba7acc3a60e9a00245580ae7e10b"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "e3a9b41f29a5dee9f0835bddb440efbd"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "58d9a11932fae9f85d4cbcde4700abb2"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "660d5066ca459d33be41d572098c358d"
+    }
+   },
+   "mean": [
+    0.3474,
+    0.3448,
+    0.3179
+   ],
+   "meanPacked": [
+    0.3214,
+    0.319,
+    0.2942
+   ],
+   "settings": "436b7a6410d8",
+   "bytes": {
+    "c": 126690,
+    "n": 22817,
+    "orh": 28628
+   }
+  },
+  "painted_metal_shutter": {
+   "name": "Painted Metal Shutter",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "painted_metal_shutter_c.ktx2",
+    "n": "painted_metal_shutter_n.ktx2",
+    "orh": "painted_metal_shutter_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/painted_metal_shutter",
+   "licence": "CC0",
+   "authors": [
+    "Dario Barresi",
+    "Rico Cilliers",
+    "Charlotte Baglioni"
+   ],
+   "use": "rollupDoor, metalPaint",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "b2b648a56ca737d51999525e857f499a"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "a18c51114f00627f9e48254e870ceb91"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "be0154e168d571f601cff127181d5ca0"
+    }
+   },
+   "mean": [
+    0.5002,
+    0.5143,
+    0.5251
+   ],
+   "meanPacked": [
+    0.4683,
+    0.4816,
+    0.4918
+   ],
+   "settings": "c43375937edc",
+   "bytes": {
+    "c": 120927,
+    "n": 24873,
+    "orh": 14861
+   }
+  },
+  "leafy_grass": {
+   "name": "Leafy Grass",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "leafy_grass_c.ktx2",
+    "n": "leafy_grass_n.ktx2",
+    "orh": "leafy_grass_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/leafy_grass",
+   "licence": "CC0",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "use": "lawn, lawnDry (tinted)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "0dbc071e91d6905edfcfbe8eb785a1ab"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "8279e096e204ea326d57a318869f99df"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "44fb4e40ef0f3425a7d1a14bc328e4d8"
+    }
+   },
+   "mean": [
+    0.5922,
+    0.5151,
+    0.3495
+   ],
+   "meanPacked": [
+    0.5078,
+    0.4417,
+    0.2995
+   ],
+   "settings": "0ca9187b9db8",
+   "bytes": {
+    "c": 186455,
+    "n": 81519,
+    "orh": 36773
+   }
+  },
+  "bark_platanus": {
+   "name": "Bark Platanus",
+   "tile": 1.5,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "bark_platanus_c.ktx2",
+    "n": "bark_platanus_n.ktx2",
+    "orh": "bark_platanus_orh.ktx2"
+   },
+   "height": true,
+   "url": "https://polyhaven.com/a/bark_platanus",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "bark: London plane (Platanus) mottled bark",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "2824272c2b693b7784bc2515d0728a8a"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "850c131308d165e0ed3daa617a9a057f"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "1ac7f64028e231965bde55bd418623cc"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "b7bf4ec7bc2752c91c90ba2b54159075"
+    }
+   },
+   "mean": [
+    0.3375,
+    0.2799,
+    0.2346
+   ],
+   "meanPacked": [
+    0.3283,
+    0.2723,
+    0.2284
+   ],
+   "settings": "7c1a64ed688d",
+   "bytes": {
+    "c": 170879,
+    "n": 86769,
+    "orh": 33725
+   }
+  },
+  "stadium_limestone_gravel_floor": {
+   "name": "Stadium Limestone Gravel Floor",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "files": {
+    "c": "stadium_limestone_gravel_floor_c.ktx2",
+    "n": "stadium_limestone_gravel_floor_n.ktx2",
+    "orh": "stadium_limestone_gravel_floor_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/stadium_limestone_gravel_floor",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "path: decomposed granite",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "9a7970ae5c1a633a99aeb16d7aff4ff4"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "d91771dd45ae9d0d8c8ac628fc21b3cf"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "0fec43931354a7c7bcb7f007c90a26a2"
+    }
+   },
+   "mean": [
+    0.7111,
+    0.645,
+    0.5494
+   ],
+   "meanPacked": [
+    0.6397,
+    0.5804,
+    0.4944
+   ],
+   "settings": "d16bd7cb971b",
+   "bytes": {
+    "c": 166022,
+    "n": 79724,
+    "orh": 39855
+   }
+  }
+ },
+ "totalBytes": 4992232
+}
