@@ -35,6 +35,7 @@ const CURB_W = 0.3;          // RULEBOOK §3 curb width
 const GUTTER_W = 0.4;        // RULEBOOK §3 gutter strip
 const CR = 3;                // curb return radius at corners
 const LINE_W = 0.1;          // painted line width
+const BAR_W = 0.45;          // stop bar depth (18 in)
 const DASH = 3, GAP = 9;     // SF lane dashes (10 ft / 30 ft)
 const Y_MARK = 0.004, Y_PATCH = 0.002, Y_GUTTER = 0.0015;
 /** How far (m from the origin) the street grid and ground are drawn. Finishing should make its fog opaque by here. */
@@ -123,7 +124,6 @@ export async function build(ctx) {
   // big ground surfaces are split into the full chunk set; small furniture materials only into
   // block / context, which keeps the draw-call count low while still culling the context ring.
   const FINE = new Set(['asphalt', 'sidewalk', 'curb']);
-  const COARSE = new Set(['wetAsphalt', 'markWhite', 'gutter', 'lotPaving', 'asphaltPatch', 'metalPole', 'streetLamp', 'metalDark', 'groundDecals']);
   // every other material: block / park / context parts so nothing large is un-cullable
   const coarseOf = (name, x, z) => (Math.abs(x) >= CTX_X || Math.abs(z) >= CTX_Z ? 'ctx'
     : L.stadiumDist(x, z) < SP.property && Math.abs(x) < SP.straightHalf + SP.property ? 'park' : 'block');
@@ -186,7 +186,8 @@ export async function build(ctx) {
     contactB.quad(v[0], v[1], v[2], v[3]);
   }
 
-  const SPLIT_TRIS = 4000;
+  const SPLIT_TRIS = q === 0 ? Infinity : 4000; // low: draw count over culling
+  const MID = new Set(['gutter', 'markWhite']); // long thin strips: block + context sides (bounds stay local)
   function finalizeBuckets() {
     for (const b of buckets.values()) {
       if (!b.I.length) continue;
@@ -194,14 +195,20 @@ export async function build(ctx) {
       // B8: anything big enough to matter is split block / park / context so it can be culled;
       // small buckets stay one draw (splitting them would cost more draws than it saves)
       const split = !b.v.nochunk && b.I.length / 3 >= SPLIT_TRIS;
+      const fine = FINE.has(b.name) && !b.v.nochunk, mid = MID.has(b.name);
       for (let t = 0; t < b.I.length; t += 3) {
         const a = b.I[t], c = b.I[t + 1], d = b.I[t + 2];
         const cx = (b.P[3 * a] + b.P[3 * c] + b.P[3 * d]) / 3, cz = (b.P[3 * a + 2] + b.P[3 * c + 2] + b.P[3 * d + 2]) / 3;
-        const k = FINE.has(b.name) ? chunkOf(cx, cz) : split ? coarseOf(b.name, cx, cz) : 'all';
+        const inB = Math.abs(cx) < CTX_X && Math.abs(cz) < CTX_Z;
+        let k;
+        if (q === 0 && (fine || mid)) k = inB ? 'block' : 'ctx';                 // low: two parts
+        else if (fine) k = chunkOf(cx, cz);
+        else if (mid) { const c = chunkOf(cx, cz); k = c[0] === 'c' ? c : 'block'; } // block + 4 context sides
+        else k = split ? coarseOf(b.name, cx, cz) : 'all';
         if (!parts.has(k)) parts.set(k, []);
         parts.get(k).push(a, c, d);
       }
-      if (FINE.has(b.name)) { // tiny chunk pieces (corner fans) are not worth their own draw call
+      if (fine && q > 0) { // tiny chunk pieces (corner fans) are not worth their own draw call
         const small = [...parts].filter(([, v]) => v.length / 3 < 400);
         if (small.length > 1) { const all = []; for (const [k, v] of small) { for (const i of v) all.push(i); parts.delete(k); } parts.set('small', all); }
       }
@@ -267,7 +274,8 @@ export async function build(ctx) {
   /** pole parts of a model cast shadows (poles, lamp posts, utility poles); every other part never does */
   const castPoles = model => model.map(([n, g, v]) => (['metalPole', 'metalDark', 'wood'].includes(n) ? [n, g, { ...(v || {}), cast: 1 }] : [n, g, v]));
   // LOW tier: paint*, metalPaint and trim merge into one vertex-coloured painted-steel material (B10)
-  const LOWMERGE = q === 0 ? new Set(['paintRed', 'paintBlue', 'paintYellow', 'paintGreen', 'metalPaint', 'trim']) : null;
+  // all tiers: the four paints share one vertex-coloured material; low also folds in metalPaint and trim
+  const LOWMERGE = new Set(['paintRed', 'paintBlue', 'paintYellow', 'paintGreen', ...(q === 0 ? ['metalPaint', 'trim'] : [])]);
   const MERGE_RGB = { metalPaint: [0.1, 0.14, 0.11], trim: [0.8, 0.77, 0.7] };
   const mergeRGB = n => MERGE_RGB[n] || tex.mat[n].color.toArray();
   function bucketFor(name, v) {
@@ -480,37 +488,30 @@ export async function build(ctx) {
   function streetsById(id) { return L.streetById[id]; }
   const wedgeEdge = Math.max(...L.lots.filter(l => l.street === 'southpark').map(l => l.x1));
 
-  // ---- driveways (industrial and parking lots on outer streets) and painted curbs ----
+  // ---- driveways and painted curbs: positions from layout (L.curbs), shared with parking ----
   const driveways = [];
-  for (const lot of L.lots) {
-    const s = L.streetById[lot.street];
-    if (!s) continue;
-    const cxL = (lot.x0 + lot.x1) / 2, czL = (lot.z0 + lot.z1) / 2;
-    const side = Math.sign((s.axis === 'z' ? cxL : czL) - s.at);
-    const c = s.at + side * HW;
-    const along = s.axis === 'z' ? czL : cxL;
-    const len = s.axis === 'z' ? lot.z1 - lot.z0 : lot.x1 - lot.x0;
-    const f = frame(s.axis === 'z' ? 'z' : 'x', c, -side);
-    if (lot.arch === 'industrial' || lot.arch === 'parking') {
-      const w = lot.arch === 'parking' ? 6 : 4.4;
-      const a = along + (lot.arch === 'parking' ? 0 : rng.range(-0.25, 0.25) * (len - w - 2));
-      const [px, pz] = f.pt(a, 0);
-      const dx = s.axis === 'z' ? side : 0, dz = s.axis === 'z' ? 0 : side;
-      dips.push({ px, pz, tx: s.axis === 'z' ? 0 : 1, tz: s.axis === 'z' ? 1 : 0, dx, dz, half: w / 2, flare: 0.7, run: 1.0, depth: 0.125 });
-      addDense(f.id, a - w / 2 - 1, a + w / 2 + 1);
-      driveways.push({ lot: lot.id, street: s.id, x: px, z: pz, along: a, width: w, side });
-    } else if (!lot.context && lot.arch === 'commercial' && rng.chance(0.4)) {
-      addPaint(f.id, along - 3.5, along + 3.5, rng.chance(0.75) ? 'paintYellow' : 'paintGreen');
-    }
+  const curbFrame = (s, side) => frame(s.axis === 'z' ? 'z' : 'x', s.at + side * HW, -side);
+  for (const d of L.curbs.driveways) {
+    const s = L.streetById[d.street]; if (!s) continue;
+    const f = curbFrame(s, d.side), [px, pz] = f.pt(d.along, 0);
+    const dx = s.axis === 'z' ? d.side : 0, dz = s.axis === 'z' ? 0 : d.side;
+    dips.push({ px, pz, tx: s.axis === 'z' ? 0 : 1, tz: s.axis === 'z' ? 1 : 0, dx, dz, half: d.width / 2, flare: 0.7, run: 1.0, depth: 0.125 });
+    addDense(f.id, d.along - d.width / 2 - 1, d.along + d.width / 2 + 1);
+    driveways.push({ lot: d.lot, street: d.street, x: px, z: pz, along: d.along, width: d.width, side: d.side });
   }
-  for (const fu of L.furniture) {
-    if (fu.kind !== 'hydrant' && fu.kind !== 'busstop') continue;
-    const s = streets.find(s => Math.abs((s.axis === 'z' ? fu.x : fu.z) - s.at) < STREET.propertyOffset);
-    if (!s) continue;
-    const side = Math.sign((s.axis === 'z' ? fu.x : fu.z) - s.at), along = s.axis === 'z' ? fu.z : fu.x;
-    const f = frame(s.axis === 'z' ? 'z' : 'x', s.at + side * HW, -side);
-    const half = fu.kind === 'busstop' ? 9 : 1.6;
-    addPaint(f.id, along - half, along + half, 'paintRed');
+  const ZONE_PAINT = { red: 'paintRed', yellow: 'paintYellow', green: 'paintGreen' };
+  for (const z of L.curbs.zones) {
+    const s = L.streetById[z.street]; if (!s) continue;
+    addPaint(curbFrame(s, z.side).id, z.a0, z.a1, ZONE_PAINT[z.kind]);
+  }
+  // check: parked cars (layout.parking) across a driveway or a no-parking curb (green is legal); expect none
+  const curbConflicts = [];
+  for (const p of L.parking) {
+    const s = L.streetById[p.street]; if (!s) continue;
+    const side = Math.sign((s.axis === 'z' ? p.x : p.z) - s.at), along = s.axis === 'z' ? p.z : p.x;
+    const fid = frame(s.axis === 'z' ? 'z' : 'x', s.at + side * HW, -side).id;
+    for (const d of driveways) if (d.street === s.id && d.side === side && Math.abs(d.along - along) < d.width / 2 + 2.2) curbConflicts.push({ kind: 'driveway', lot: d.lot, x: p.x, z: p.z });
+    for (const z of linePaint.get(fid) || []) if (z.name !== 'paintGreen' && along > z.a0 - 2.2 && along < z.a1 + 2.2) curbConflicts.push({ kind: z.name === 'paintRed' ? 'red curb' : 'loading zone', x: p.x, z: p.z });
   }
 
   // ---- road surfaces ----
@@ -536,11 +537,31 @@ export async function build(ctx) {
     const lanes = near.filter(n => n.axis === s.axis).flatMap(n => [-1.5, -0.5, 0.5, 1.5].map(k => n.at + k * LANE));
     return B('asphaltTracks', { ao: true, tracks: { axis: s.axis === 'z' ? 'z' : 'x', at: 0, lanes, trackHalf: 0.8 } });
   }
+  // tracks stop at the crosswalks (the junction boxes, stubs and the oval keep plain asphalt, where traffic
+  // turns) and across the South Park stub mouths on 2nd / 3rd
+  const TRACK_END = 3.6; // crosswalk depth from the junction box edge
   function roadStrip(s, a0, a1) {
+    const cuts = [];
+    if (s.near && tex.asphaltTracks) {
+      if (a0 > -WORLD_EDGE) cuts.push([a0, a0 + TRACK_END]);
+      if (a1 < WORLD_EDGE) cuts.push([a1 - TRACK_END, a1]);
+      if (s.axis === 'z') cuts.push([-SWW - 1, SWW + 1]);
+    }
+    // pieces: [from, to, plain?]
+    const bounds = new Set([a0, a1]);
+    for (const [c0, c1] of cuts) { if (c0 > a0 && c0 < a1) bounds.add(c0); if (c1 > a0 && c1 < a1) bounds.add(c1); }
+    const bs = [...bounds].sort((p, q) => p - q);
+    for (let i = 0; i + 1 < bs.length; i++) {
+      const p0 = bs[i], p1 = bs[i + 1], mid = (p0 + p1) / 2;
+      const plain = cuts.some(([c0, c1]) => mid > c0 && mid < c1);
+      roadPiece(s, p0, p1, plain ? asph : trackB(s));
+    }
+  }
+  function roadPiece(s, a0, a1, b) {
     const f = s.axis === 'z' ? frame('z', s.at, 1) : frame('x', s.at, 1);
     const n = Math.ceil((a1 - a0) / 40), as = [];
     for (let i = 0; i <= n; i++) as.push(a0 + (a1 - a0) * i / n);
-    flatStrip(trackB(s), linePts(f, as), [[-HW, 0.85], [-HW + 0.6, 0.96], [-HW + 2.4, 1], [0, 1], [HW - 2.4, 1], [HW - 0.6, 0.96], [HW, 0.85]], () => H.road);
+    flatStrip(b, linePts(f, as), [[-HW, 0.85], [-HW + 0.6, 0.96], [-HW + 2.4, 1], [0, 1], [HW - 2.4, 1], [HW - 0.6, 0.96], [HW, 0.85]], () => H.road);
   }
   function crossings(s) { return (s.axis === 'z' ? ZS : XS).map(c => c.at); }
   for (const s of all) {
@@ -745,13 +766,14 @@ export async function build(ctx) {
   /** trench strip with patch UVs: v 0–1 across; u 0 at the cut ends and 0.5 along the body, so the library's
    *  seal band runs along both long edges and across the ends at a constant width. lateral = across the street */
   function trench(b, f, a0, a1, o0, o1, y, ao, lateral = false) {
-    const L0 = lateral ? o1 - o0 : a1 - a0, end = Math.min(0.5, L0 / 3), n = Math.max(1, Math.ceil(L0 / 20));
+    const L0 = lateral ? o1 - o0 : a1 - a0, end = Math.min(0.5, L0 / 3), n = Math.max(1, Math.ceil(L0 / 2));
     const ts = [0, end]; for (let i = 1; i < n; i++) ts.push(end + (L0 - 2 * end) * i / n); ts.push(L0 - end, L0);
     let prev = null;
     for (const t of ts) {
       const u = t < 0.01 || t > L0 - 0.01 ? 0 : 0.5;
       const row = [0, 1].map(w => {
-        const [x, z] = lateral ? f.pt(a0 + (a1 - a0) * w, o0 + t) : f.pt(a0 + t, o0 + (o1 - o0) * w);
+        const j = 0.035 * noise1(t * 0.9 + w * 31 + a0 + o0) * (w ? 1 : -1); // saw-cut edges wander a few cm
+        const [x, z] = lateral ? f.pt(a0 + (a1 - a0) * w + j, o0 + t) : f.pt(a0 + t, o0 + (o1 - o0) * w + j);
         return b.vert(x, y, z, 0, 1, 0, u, w, ao);
       });
       if (prev) b.quad(prev[0], row[0], row[1], prev[1]);
@@ -802,7 +824,7 @@ export async function build(ctx) {
           if (!s.oneWay || s.flow === t) {
             const rs = rightSign(s, t);
             const [o0, o1] = s.oneWay ? [-2 * LANE, 2 * LANE] : rs > 0 ? [0.25, 2 * LANE] : [-2 * LANE, -0.25];
-            [p0, p1] = d(4.4, 4.85); mark(mW, f, p0, p1, o0, o1);
+            [p0, p1] = d(L.MARKINGS.signalBarFromBox - BAR_W, L.MARKINGS.signalBarFromBox); mark(mW, f, p0, p1, o0, o1);
           }
         } else {
           let [p0, p1] = d(0.5, 0.8); mark(mW, f, p0, p1, -HW + 0.5, HW - 0.5);
@@ -856,12 +878,12 @@ export async function build(ctx) {
     for (const sx of [-1, 1]) {
       const fx = frame('x', 0, 1);
       const capEnd = S + Math.sqrt(RP * RP - ZC * ZC), cw0 = BLOCK.x + 0.2, cw1 = stubCurbX - 0.2;
-      const xs = [capEnd, BLOCK.x - 1.8].map(v => sx * v).sort((a, b) => a - b);
+      const xs = [capEnd, BLOCK.x - L.MARKINGS.stubBarInset - 0.15].map(v => sx * v).sort((a, b) => a - b);
       mark(mY, fx, xs[0], xs[1], -0.18, -0.08); mark(mY, fx, xs[0], xs[1], 0.08, 0.18);
       for (const xc of [cw0, cw1 - 0.3]) { const a = sx * xc, b2 = sx * (xc + 0.3); mark(mW, fx, Math.min(a, b2), Math.max(a, b2), -SHW + 0.4, SHW - 0.4); }
       // traffic heading out toward the outer street keeps right: +X travel → +Z side
       const t = sx, rs = t; // rightSign for x-axis travel
-      const sb = [sx * (BLOCK.x - 1.65), sx * (BLOCK.x - 1.2)].sort((a, b) => a - b);
+      const sb = [sx * (BLOCK.x - L.MARKINGS.stubBarInset), sx * (BLOCK.x - L.MARKINGS.stubBarInset + BAR_W)].sort((a, b) => a - b);
       mark(mW, fx, sb[0], sb[1], rs > 0 ? 0.25 : -SHW + 0.4, rs > 0 ? SHW - 0.4 : -0.25);
     }
   }
@@ -878,16 +900,19 @@ export async function build(ctx) {
   function patchPoly(fresh, x, z, tx, tz, hl, hw, tone, y = Y_PATCH) {
     // rim points walk the unit square's perimeter (corners included) so the library's 0–1 UV tar-seal band
     // follows the whole irregular outline; positions get saw-cut-and-broken noise
-    const b = fresh ? patchB : patchLB, nx = -tz, nz = tx, seed = x * 0.37 + z * 1.13, PER = 4;
+    const b = fresh ? patchB : patchLB, nx = -tz, nz = tx, seed = x * 0.37 + z * 1.13, PER = q === 0 ? 4 : 7;
     const sq = [];
     for (let side = 0; side < 4; side++) for (let i = 0; i < PER; i++) {
       const t = i / PER;
       sq.push(side === 0 ? [t, 0] : side === 1 ? [1, t] : side === 2 ? [1 - t, 1] : [0, 1 - t]);
     }
+    if (!fresh) tone *= 0.82; // old light patches: only a little paler than the road
     const c = b.vert(x, y, z, 0, 1, 0, 0.5, 0.5, tone);
     const rim = sq.map(([u, w], i) => {
-      const k = 1 + 0.14 * noise1(seed + i * 0.9) + 0.05 * noise1(seed * 2 + i * 2.7);
-      const lx = (u - 0.5) * 2 * hl * k, lz = (w - 0.5) * 2 * hw * k;
+      // broken, not ruled: low-frequency wobble plus a per-point chip of a few cm
+      const k = 1 + 0.12 * noise1(seed + i * 0.6) + 0.05 * noise1(seed * 2 + i * 2.7);
+      const chip = 0.05 * hash1(seed * 3.1 + i * 7.7);
+      const lx = (u - 0.5) * 2 * hl * k + Math.sign(u - 0.5) * chip, lz = (w - 0.5) * 2 * hw * k + Math.sign(w - 0.5) * chip;
       const px = x + tx * lx + nx * lz, pz = z + tz * lx + nz * lz;
       return b.vert(px, y, pz, 0, 1, 0, u, w, tone * 0.97);
     });
@@ -987,7 +1012,6 @@ export async function build(ctx) {
     drains.push({ f: frame('x', sz * ROUT, -sz), a: sx * 0.4 * S, up: sx, side: sz, sp: true });
     drains.push({ f: frame('x', sz * RIN, sz), a: sx * 0.22 * S, up: -sx, side: sz, sp: true });
   }
-  const trickle = new Bucket('water', {});
   const drainB = B('stormDrain', GD(3)), inletB = B('metalDark');
   for (const d of drains) {
     if (d.ring) {
@@ -1008,19 +1032,6 @@ export async function build(ctx) {
     }
     const [ix, iz] = d.f.pt(d.a, 0.004);
     inletB.geom(box(1.1, 0.07, 0.03), M(ix, 0.06, iz, tx ? 0 : Math.PI / 2));
-    // trickle: a thin strip of moving water along the gutter, a stretch upstream of the drain
-    if (rng.chance(d.sp ? 0.9 : 0.6)) {
-      const len = rng.range(6, 16), n = Math.ceil(len / 0.8);
-      const rows = [];
-      for (let i = 0; i <= n; i++) {
-        const s = i / n, a = d.a + d.up * s * len;
-        const wid = 0.05 + 0.12 * Math.sin(Math.PI * Math.min(1, s * 1.2 + 0.05)) * (1 - s * 0.6);
-        const [x0, z0] = d.f.pt(a, 0.01), [x1, z1] = d.f.pt(a, 0.01 + wid);
-        const alpha = Math.min(1, s * 8) * (1 - Math.pow(s, 3));
-        rows.push([trickle.vert(x0, Y_MARK + 0.0015, z0, 0, 1, 0, s * len, 0, alpha), trickle.vert(x1, Y_MARK + 0.0015, z1, 0, 1, 0, s * len, wid, alpha * 0.6)]);
-      }
-      for (let i = 0; i < n; i++) trickle.quad(rows[i][0], rows[i + 1][0], rows[i + 1][1], rows[i][1]);
-    }
   }
   // puddles (A3): noise-outlined fans in real low spots (gutter sags at drains, curb-ramp dips at corners,
   // South Park kerbside sags, lot sags, a trodden dip at a path edge). Vertex colour = depth (1 inside,
@@ -1044,10 +1055,53 @@ export async function build(ctx) {
     puddle(x, z, rng.range(0.5, 0.9), rng.range(0.25, 0.4), horiz ? 0 : Math.PI / 2, H.lawn + 0.006);
   }
   if (!NO_WATER) {
-    // gutter runoff: U runs upstream from the drain (0 at the grate), so flowDir −U carries the ripples into it
-    const gw = tex.makeWater ? tex.makeWater({ flowDir: [-1, 0], flowSpeed: 0.45, ripple: 0.35, color: 0x15191c }) : tex.mat.gutterWater; // = library gutterWater, flowing into the drain
-    if (gw !== tex.mat.gutterWater) gw.name = 'gutterWaterToDrain';
-    addWaterMesh(trickle, gw, 'trickle');
+    // gutter pan film (round-2 item 2): a 25–40 cm dark, low-roughness water film along every curb that
+    // widens and deepens toward each drain. colour attribute = (across 0 curb → 1 edge, strength); U = metres
+    // from the nearest drain, so flowDir −U carries the ripples into it.
+    const gb = new Bucket('gutterFilm', {});
+    const film = (samples, drainPts) => { // samples: [x, z, nx, nz] on the curb face line, n into the road
+      let prev = null;
+      samples.forEach(([x, z, nx, nz], i) => {
+        if (x === null) { prev = null; return; }
+        let dd = 99; for (const [dx, dz] of drainPts) dd = Math.min(dd, Math.hypot(dx - x, dz - z));
+        const near = Math.pow(Math.max(0, 1 - dd / 7), 1.5), t = x * 0.31 + z * 0.17;
+        const w = 0.25 + 0.15 * (0.5 + 0.5 * noise1(t)) + 0.45 * near, k = Math.min(1, 0.75 + 0.12 * noise1(t * 1.7 + 3) + 0.25 * near);
+        const y = Y_GUTTER + 0.003;
+        const row = [gb.vert(x + nx * 0.01, y, z + nz * 0.01, 0, 1, 0, dd, 0, [0, k, 0]), gb.vert(x + nx * w, y, z + nz * w, 0, 1, 0, dd, w, [1, k, 0])];
+        if (prev) gb.quad(prev[0], row[0], row[1], prev[1]);
+        prev = row;
+      });
+    };
+    for (const s of nearStreets) for (const side of [-1, 1]) {
+      const fc = frame(s.axis === 'z' ? 'z' : 'x', s.at + side * HW, -side);
+      const dps = drains.filter(d => d.f.id === fc.id).map(d => d.f.pt(d.a, 0.2));
+      const aMax = (s.axis === 'z' ? CTX_Z : CTX_X) + HW, smp = [];
+      for (let a = -aMax; a <= aMax; a += 1) smp.push(inRoad(s, a) && !(s.axis === 'z' && side === -Math.sign(s.at) && Math.abs(a) < SWW) ? [...fc.pt(a, 0), fc.nrm[0], fc.nrm[1]] : [null]);
+      film(smp, dps);
+    }
+    { // South Park St, both curbs (stub mouths skipped)
+      const spDrains = drains.filter(d => d.sp).map(d => d.f.pt(d.a, 0.2));
+      for (const [r, inward] of [[ROUT, -1], [RIN, 1]]) { // inward = sign of the into-road direction along the outward radial
+        const n = Math.ceil(L.stadiumLength(r)), smp = [];
+        for (let i = 0; i <= n; i++) {
+          const p = L.stadiumPoint(r, i / n), ox = p.x - (Math.abs(p.x) > S ? Math.sign(p.x) * S : p.x), lo = Math.hypot(ox, p.z) || 1;
+          const nx = inward * ox / lo, nz = inward * p.z / lo;
+          const mouth = r === ROUT && Math.abs(p.x) > S && Math.abs(p.z) < SWW;
+          smp.push(mouth ? [null] : [p.x, p.z, nx, nz]); // n points into the road: inward for the outer curb, outward for the park curb
+        }
+        film(smp, spDrains);
+      }
+    }
+    const gw = tex.makeWater ? tex.makeWater({ flowDir: [-1, 0], flowSpeed: 0.3, ripple: 0.25, color: 0x0d1012 }) : tex.mat.gutterWater;
+    if (gw !== tex.mat.gutterWater) {
+      gw.name = 'gutterFilm';
+      const col = attribute('color', 'vec3');
+      gw.roughnessNode = mix(float(0.14), float(0.35), col.x);
+      if (tex.envMap) gw.envMap = tex.envMap; // own envMap so the intensity below applies (scene.environment ignores it)
+      gw.envMapIntensity = 0.18; // dark film with a soft sheen, not a mirror of the pale sky
+      gw.opacityNode = clamp(gw.opacityNode.mul(1.25), 0, 1).mul(float(1).sub(smoothstep(0.75, 1, col.x))).mul(col.y);
+    }
+    addWaterMesh(gb, gw, 'gutterFilm');
     const pm = tex.mat.puddle;
     addWaterMesh(puddleB, pm, 'puddles');
   }
@@ -1142,7 +1196,7 @@ export async function build(ctx) {
     const flush = () => { contactRibbon(run, 0.3, 0.5, 0.55, s.at + side * 3); contactRibbon(runB, 0.35, 0.6, 0.5, s.at * 2 + side); run = []; runB = []; };
     const aMax = (s.axis === 'z' ? CTX_Z : CTX_X) + HW; // dressing where the player walks, not out in the fog
     for (let a = -aMax; a <= aMax; a += 2) {
-      if (!inRoad(s, a)) { flush(); continue; }
+      if (!inRoad(s, a) || (s.axis === 'z' && side === -Math.sign(s.at) && Math.abs(a) < SWW)) { flush(); continue; }
       const [x, z] = fc.pt(a, 0.01), [bx, bz] = fb.pt(a, 0.02);
       run.push([x, z, nrm[0], nrm[1], Y_GUTTER + 0.004]);
       if (walkOK(bx, bz)) runB.push([bx, bz, nrm[0], nrm[1], H.sidewalk + 0.006]); else if (runB.length) { contactRibbon(runB, 0.35, 0.6, 0.5, a); runB = []; }
@@ -1381,25 +1435,63 @@ export async function build(ctx) {
     for (let i = 0; i < 2; i++) bench.push(['wood', box(1.85, 0.11, 0.035, 0, 0.62 + i * 0.16, -0.27 - i * 0.03, 0, -0.18)]);
     for (const b of L.park.benches) { place(bench, b.x, lawnY, b.z, b.heading); contact(b.x, b.z, 0.55, 0.55, -b.heading, 1.9); }
   }
-  // hedges around the cap ends of the lawn (lumpy, wind-stirred)
+  // clipped hedge around each cap end of the lawn: one continuous swept box-hedge per run (flat clipped top,
+  // rounded shoulders, slightly battered sides), vertex noise for the lumpy clipping, library hedge material
   {
-    const hb = B('hedge', { wind: [0.03, 0.2, 1] });
-    const hr = ctx.rng('roads-hedge');
+    const hb = B('hedge', { wind: [0.02, 0.4, 1] });
     if (!NO_TREES) {
-    const spine = L.park.paths.find(p => p.z0 === p.z1), gapZ = spine ? spine.width / 2 + 1 : 2.5;
-    for (const sx of [-1, 1]) {
-      const r = LAWN - 1.2, n = 40;
-      for (let i = 0; i < n; i++) {
-        const a = -Math.PI / 2 + Math.PI * (i + 0.5) / n;
-        const x = sx * (S + r * Math.cos(a)), z = r * Math.sin(a);
-        if (Math.abs(z) < gapZ || Math.abs(x) < S + 3) continue;
-        const pg = L.park.playground;
-        if (x > pg.x0 - 1 && x < pg.x1 + 1 && z > pg.z0 - 1 && z < pg.z1 + 1) continue;
-        const s = hr.range(0.75, 1.05);
-        const g = new THREE.IcosahedronGeometry(0.62, q ? 1 : 0); displace(g, 0.12, i * 13.7);
-        hb.geom(g, M(x, lawnY + 0.35 * s, z, -a * sx, s * 1.25, s * 0.85, s));
+      const spine = L.park.paths.find(p => p.z0 === p.z1), gapZ = spine ? spine.width / 2 + 1 : 2.5;
+      const pg = L.park.playground;
+      const HH = 0.95, HWd = 0.5; // clipped height, half-width
+      const PROF = (q === 0 ? [[-1, 0], [-0.96, 0.6], [-0.7, 1], [0.7, 1], [0.96, 0.6], [1, 0]]
+        : [[-1, 0], [-1, 0.35], [-0.97, 0.7], [-0.88, 0.9], [-0.65, 1], [-0.25, 1.02], [0.25, 1.02], [0.65, 1], [0.88, 0.9], [0.97, 0.7], [1, 0.35], [1, 0]])
+        .map(([o, h]) => [o * HWd * (1 - 0.06 * h), h * HH]);
+      const step = q === 0 ? 0.6 : 0.3, r = LAWN - 1.2;
+      const blocked = (x, z) => Math.abs(z) < gapZ || Math.abs(x) < S + 3 || (x > pg.x0 - 1 && x < pg.x1 + 1 && z > pg.z0 - 1 && z < pg.z1 + 1);
+      const lump = (x, y, z) => 0.07 * noise2(x * 1.1 + y * 0.7, z * 1.1) + 0.035 * noise2(x * 3.3, z * 3.3 + y * 2.1);
+      for (const sx of [-1, 1]) {
+        const n = Math.ceil(Math.PI * r / step);
+        let run = [];
+        const flushRun = () => {
+          if (run.length > 2) {
+            const P = [], U = [], I = [];
+            let along = 0;
+            run.forEach((pt, i) => {
+              if (i) along += Math.hypot(pt.x - run[i - 1].x, pt.z - run[i - 1].z);
+              let v = 0;
+              PROF.forEach(([o, h], j) => {
+                if (j) v += Math.hypot(o - PROF[j - 1][0], h - PROF[j - 1][1]);
+                const bx = pt.x + pt.nx * o, bz = pt.z + pt.nz * o, d = h > 0.02 ? lump(bx, h, bz) : 0;
+                P.push(bx + pt.nx * Math.sign(o) * d, lawnY + h + (h > HH * 0.8 ? d : 0), bz + pt.nz * Math.sign(o) * d);
+                U.push(along, v);
+              });
+            });
+            const m = PROF.length;
+            for (let i = 0; i + 1 < run.length; i++) for (let j = 0; j + 1 < m; j++) { // wind outward on both cap ends
+              const a0 = i * m + j;
+              if (sx > 0) I.push(a0, a0 + m, a0 + m + 1, a0, a0 + m + 1, a0 + 1); else I.push(a0, a0 + m + 1, a0 + m, a0, a0 + 1, a0 + m + 1);
+            }
+            for (const [e, dir] of [[0, -1], [run.length - 1, 1]]) { // rounded end caps: fan over the profile
+              const pt = run[e], cIdx = P.length / 3;
+              P.push(pt.x + pt.tx * dir * 0.25, lawnY + HH * 0.55, pt.z + pt.tz * dir * 0.25); U.push(0.5, 0.5);
+              for (let j = 0; j + 1 < m; j++) { const t = [cIdx, e * m + j, e * m + j + 1]; if ((dir > 0) !== (sx > 0)) t.reverse(); I.push(...t); }
+            }
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+            g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+            g.setIndex(I); g.computeVertexNormals(); g.userData.uvm = true;
+            hb.geom(g, new THREE.Matrix4());
+          }
+          run = [];
+        };
+        for (let i = 0; i <= n; i++) {
+          const a = -Math.PI / 2 + Math.PI * i / n, c = Math.cos(a), sn = Math.sin(a);
+          const x = sx * (S + r * c), z = r * sn;
+          if (blocked(x, z)) { flushRun(); continue; }
+          run.push({ x, z, nx: sx * c, nz: sn, tx: -sx * sn, tz: c });
+        }
+        flushRun();
       }
-    }
     }
   }
   function displace(g, amt, seed) {
@@ -2044,8 +2136,10 @@ export async function build(ctx) {
     return { tex, x0, z0, w, h };
   }
   function buildGrass() {
-    // nested rings around the camera: [outer radius m, blades, width scale]; high 60k, medium 34k, low 15k blades
-    const LEVELS = [[[5, 17000, 1], [11, 14000, 1.6], [22, 11000, 2.5], [44, 6000, 3.8]], [[5, 10000, 1.1], [11, 9000, 1.8], [22, 7000, 2.8], [42, 4000, 4.2]], [[4.5, 4500, 1.2], [9, 4000, 1.9], [18, 3500, 3], [38, 2000, 4.6]]][2 - q];
+    // nested rings around the camera: [outer radius m, blades, width scale]; high 48k, medium 27k, low 14k blades.
+    // Blades live only near the camera and fade (height and colour) into the lawn texture by FADE[1] m.
+    const LEVELS = [[[3, 5500, 1], [6, 5000, 1.4], [9, 3500, 1.9]], [[4, 10000, 0.95], [8, 9000, 1.3], [13, 8000, 2]], [[4, 18000, 0.85], [8, 15000, 1.2], [15, 15000, 1.8]]][q];
+    const FADE = [[5.5, 9], [8, 13], [9, 15]][q];
     const N = LEVELS.reduce((a, l) => a + l[1], 0);
     const g = new THREE.InstancedBufferGeometry();
     // one triangle per blade (base pair + tip): the wind bends it at the tip
@@ -2077,10 +2171,11 @@ export async function build(ctx) {
     const gm = grassMask();
     const mk = texture(gm.tex, vec2(w.x.sub(gm.x0).div(gm.w), w.y.sub(gm.z0).div(gm.h))).level(0);
     const mask = mk.x, wear = mk.y, clump = mk.z;
-    const s = mask.mul(fadeIn).mul(fadeOut);
+    const farFade = float(1).sub(smoothstep(FADE[0], FADE[1], d));
+    const s = mask.mul(fadeIn).mul(fadeOut).mul(farFade);
     const r1 = o.z, r2 = fract(o.z.mul(57.31)), r3 = fract(o.z.mul(131.7));
     // height: per blade, per clump (tufts), shorter where trodden
-    const hgt = r2.mul(0.2).add(0.11).mul(s).mul(mix(float(0.55), float(1.45), clump)).mul(mix(float(1), float(0.4), wear))
+    const hgt = r2.mul(0.14).add(0.07).mul(s).mul(mix(float(0.55), float(1.45), clump)).mul(mix(float(1), float(0.4), wear))
       .mul(mix(float(0.8), float(1.15), fract(sin(w.x.mul(0.31).add(w.y.mul(0.47))).mul(4373.1))));
     const wid = l.y.mul(0.036).mul(s.sqrt());
     const ang = r1.mul(81.7);
@@ -2101,15 +2196,26 @@ export async function build(ctx) {
     // varied in patches across the lawn and per blade; dark at the root (self-shadowing), warm at the tip.
     const lin = c => vec3(...new THREE.Color(c).toArray()); // Color() stores linear values
     const vR = varying(r2), vP = varying(TSL.mx_noise_float(vec3(w.x.mul(0.18), 0, w.y.mul(0.18))).mul(0.5).add(0.5)), vW = varying(wear);
-    const vFar = varying(smoothstep(8, 40, d));
+    const vFar = varying(smoothstep(FADE[0] * 0.6, FADE[1], d)), vW2 = varying(w);
     const GC = tex.uniforms?.grassColor ?? lin(0x5d7a3a), GD0 = tex.uniforms?.grassDryColor ?? lin(0x8a8a52);
     const base = mix(GC.mul(vec3(0.78, 0.8, 0.7)), GC.mul(vec3(1.02, 0.96, 0.82)), vP); // patchy hue across the lawn
-    const dryB = mix(base, GD0, smoothstep(0.78, 1, vR).mul(0.85)); // a few dry, straw blades
+    const dryB = mix(base, GD0, smoothstep(0.7, 1, vR).mul(0.9)); // a quarter of the blades dry, straw
     const blade = mix(dryB, mix(GD0, GD0.mul(vec3(0.85, 0.75, 0.6)), vR), smoothstep(0.15, 0.85, vW).mul(0.8)); // worn: straw / dead
     const tY = uv().y;
-    const root = blade.mul(mix(float(0.42), float(0.66), vFar));
-    const tip = mix(blade.mul(vec3(1.12, 1.08, 0.78)), blade.mul(0.85), vFar);
-    m.colorNode = mix(root, tip, pow(tY, 0.8));
+    // the lawn ground beneath (library lawn photo + tint, its worn/dry noise): blades take its colour at the
+    // root, half of it at the tip, and all of it as they fade out, so they melt into the texture
+    let ground = blade;
+    const LS = tex.tex?.sets?.leafy_grass, lawnM = tex.mat.lawn;
+    if (LS?.c && lawnM?.color) {
+      const tl = typeof tex.tile?.lawn === 'number' ? tex.tile.lawn : LS.tile ?? 1;
+      ground = texture(LS.c, vW2.div(tl)).rgb.mul(vec3(...lawnM.color.toArray()));
+      const pw = vec3(vW2.x, H.lawn, vW2.y);
+      const wn = TSL.mx_noise_float(pw.mul(vec3(0.09, 0, 0.09))).add(TSL.mx_noise_float(pw.mul(0.45)).mul(0.3));
+      ground = mix(ground, ground.mul(GD0).div(max(GC, vec3(0.02))), smoothstep(0.25, 0.6, wn).mul(0.8));
+    }
+    const root = mix(ground.mul(0.85), blade.mul(0.5), 0.3);
+    const tip = mix(blade.mul(vec3(1.1, 1.06, 0.82)), ground.mul(1.2), 0.5);
+    m.colorNode = mix(mix(root, tip, pow(tY, 0.8)), ground, vFar);
     m.roughnessNode = float(0.8);
     // blade-facing normal tilted up: lit by the sun from the side, not flooded by the blue sky dome
     const vN = varying(normalize(vec3(sa.negate().mul(0.55), 0.8, ca.mul(0.55))));
@@ -2117,7 +2223,7 @@ export async function build(ctx) {
     const mesh = new THREE.Mesh(g, m);
     mesh.name = 'grass'; mesh.frustumCulled = false; mesh.receiveShadow = true;
     group.add(mesh);
-    return { mesh, cam, maxR: LEVELS[LEVELS.length - 1][0] };
+    return { mesh, cam, maxR: LEVELS[LEVELS.length - 1][0], maskTex: gm.tex };
   }
 
   // =====================================================================================
@@ -2134,6 +2240,7 @@ export async function build(ctx) {
   group.userData.steamVents = steam;
   group.userData.steamEmitters = steam;
   group.userData.driveways = driveways;
+  group.userData.curbConflicts = curbConflicts;
   group.userData.chunks = [...new Set(group.children.map(c => c.name.split(':')[1]).filter(Boolean))];
   group.userData.stats = group.children.filter(o => o.isMesh).map(o => {
     const g = o.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3;
@@ -2143,11 +2250,26 @@ export async function build(ctx) {
 
   return {
     group,
+    /** free everything this module created; shared library materials and textures (tex.mat) are left alone */
+    dispose() {
+      const shared = new Set(Object.values(tex.mat)), mats = new Set(), texs = new Set();
+      group.traverse(o => {
+        if (!o.isMesh) return;
+        o.geometry?.dispose();
+        for (const m of [].concat(o.material)) if (m && !shared.has(m)) mats.add(m);
+        if (o.isInstancedMesh) o.dispose?.();
+      });
+      for (const m of mats) m.dispose();
+      if (grass?.maskTex) texs.add(grass.maskTex);
+      if (roadSigns) { texs.add(roadSigns.texture); if (roadSigns.material.emissiveMap) texs.add(roadSigns.material.emissiveMap); }
+      for (const t of texs) t.dispose();
+      group.removeFromParent();
+    },
     update(state, dt) {
       updateSignals(state, dt);
       const c = ctx.camera.position;
       if (grass) grass.cam.value.set(c.x, c.z);
-      if (grass) grass.mesh.visible = L.stadiumDist(c.x, c.z) < LAWN + grass.maxR && c.y < 120;
+      if (grass) grass.mesh.visible = L.stadiumDist(c.x, c.z) < LAWN + grass.maxR && c.y < grass.maxR * 1.5;
     },
   };
 }
