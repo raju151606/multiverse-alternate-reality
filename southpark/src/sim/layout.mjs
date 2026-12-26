@@ -307,7 +307,39 @@ export const MARKINGS = {
   stubBarInset: 1.65,     // stub stop bar: this far inside the block property line
 };
 
-function buildParking() {
+// ---------- curb uses: driveways and painted curbs (shared by roads paint, buildings doors, parking) ----------
+// driveways: { lot, street, side, along, width } — side = which side of the street centre (−1/+1), along = position on the street axis.
+// zones: { street, side, a0, a1, kind: 'red' | 'yellow' | 'green' } — red = hydrant / bus stop (no parking), yellow = loading, green = short-term.
+function buildCurbs(seed, lots, furniture) {
+  const rng = makeRng(seed);
+  const driveways = [], zones = [];
+  for (const lot of lots) {
+    const s = streetById[lot.street];
+    if (!s) continue;
+    const cxL = (lot.x0 + lot.x1) / 2, czL = (lot.z0 + lot.z1) / 2;
+    const side = Math.sign((s.axis === 'z' ? cxL : czL) - s.at);
+    const along = s.axis === 'z' ? czL : cxL;
+    const len = s.axis === 'z' ? lot.z1 - lot.z0 : lot.x1 - lot.x0;
+    if (lot.arch === 'industrial' || lot.arch === 'parking') {
+      const width = lot.arch === 'parking' ? 6 : 4.4;
+      const a = along + (lot.arch === 'parking' ? 0 : rng.range(-0.25, 0.25) * (len - width - 2));
+      driveways.push({ lot: lot.id, street: s.id, side, along: a, width });
+    } else if (!lot.context && lot.arch === 'commercial' && rng.chance(0.4)) {
+      zones.push({ street: s.id, side, a0: along - 3.5, a1: along + 3.5, kind: rng.chance(0.75) ? 'yellow' : 'green' });
+    }
+  }
+  for (const fu of furniture) {
+    if (fu.kind !== 'hydrant' && fu.kind !== 'busstop') continue;
+    const s = streets.find(s => Math.abs((s.axis === 'z' ? fu.x : fu.z) - s.at) < STREET.propertyOffset);
+    if (!s) continue;
+    const side = Math.sign((s.axis === 'z' ? fu.x : fu.z) - s.at), along = s.axis === 'z' ? fu.z : fu.x;
+    const half = fu.kind === 'busstop' ? 9 : 1.6;
+    zones.push({ street: s.id, side, a0: along - half, a1: along + half, kind: 'red' });
+  }
+  return { driveways, zones };
+}
+
+function buildParking(curbs) {
   const slots = [];
   const PL = STREET.halfWidth - STREET.parking / 2; // 7.8
   for (const s of streets) for (const side of [-1, 1]) {
@@ -319,6 +351,9 @@ function buildParking() {
       let heading;
       if (s.axis === 'z') heading = (s.oneWay ? s.flow < 0 : side > 0) ? Math.PI : 0;
       else heading = (s.oneWay ? s.flow < 0 : side < 0) ? -Math.PI / 2 : Math.PI / 2;
+      // keep driveways and painted curbs clear (a car is ~5 m long: 2.2 m margin each way from the slot centre)
+      if (curbs.driveways.some(d => d.street === s.id && d.side === side && Math.abs(d.along - a) < d.width / 2 + 2.2)) continue;
+      if (curbs.zones.some(zn => zn.street === s.id && zn.side === side && zn.kind !== 'green' && a > zn.a0 - 2.2 && a < zn.a1 + 2.2)) continue;
       const [x, z] = s.axis === 'z' ? [s.at + side * PL, a] : [a, s.at + side * PL];
       slots.push({ x, z, heading, street: s.id });
     }
@@ -346,13 +381,15 @@ export const SIGNAL_CYCLE = [ // seconds; 'ns' = streets along Z (2nd, 3rd)
 
 export function createLayout(seed = 2000) {
   const lots = buildLots(seed);
+  const furniture = buildFurniture(seed + 2, lots);
+  const curbs = buildCurbs(seed + 3, lots, furniture);
   return {
     seed, H, STREET, SP, BLOCK, MARKINGS, streets, streetById, STREET_EXTENT,
     lots,
     park: buildPark(seed + 1),
-    furniture: buildFurniture(seed + 2, lots),
+    furniture, curbs,
     lanes: buildLanes(),
-    parking: buildParking(),
+    parking: buildParking(curbs),
     signals: buildSignals(),
     surfaceAt, groundHeight, stadiumPoint, stadiumLength, stadiumDist,
     spawn: { x: 0, z: -(SP.outerCurb + 1.5), heading: Math.PI / 2 },
