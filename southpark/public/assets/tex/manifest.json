@@ -24,6 +24,20 @@
     "Rob Tuytel"
    ],
    "use": "asphaltWorn (outer streets): weathered grey asphalt with tar-sealed cracks",
+   "source": {
+    "diff": {
+     "res": "2k",
+     "md5": "336af399fd98a39ab986d8b3bf73b4ff"
+    },
+    "nor_gl": {
+     "res": "2k",
+     "md5": "77ebd1cc0b020ccaa1c6b58f103d1f75"
+    },
+    "arm": {
+     "res": "2k",
+     "md5": "152c0fb79ad6f33040b79779fea98664"
+    }
+   },
    "mean": [
     0.3548,
     0.3521,
@@ -34,7 +48,7 @@
     0.2975,
     0.28
    ],
-   "settings": "a225dbd7cdf3",
+   "settings": "0723e336aca9",
    "bytes": {
     "c": 575671,
     "n": 259706,
@@ -59,6 +73,20 @@
     "Dimitrios Savva"
    ],
    "use": "asphalt (South Park St), wetAsphalt",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "7edccb95cbf72e63889baade8455f9e5"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "24dadd366637a722b59c19a672cbbcf6"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "8a10fddc8c708e2415d2dc5592296b1c"
+    }
+   },
    "mean": [
     0.2693,
     0.2745,
@@ -69,7 +97,7 @@
     0.2582,
     0.2589
    ],
-   "settings": "97d9fe7f1eaa",
+   "settings": "61bffa94e24d",
    "bytes": {
     "c": 121478,
     "n": 43560,
@@ -94,6 +122,20 @@
     "Dimitrios Savva"
    ],
    "use": "asphaltPatch, roofGravel, roofTar (tinted)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "d7b12ce931d0d7b7ecafffbf0a2d0574"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "4c2c48978cef51d2fd336f15391d1ead"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "6616be30a8a54e63a17f654c19be2fb0"
+    }
+   },
    "mean": [
     0.25,
     0.2344,
@@ -104,7 +146,7 @@
     0.2184,
     0.1981
    ],
-   "settings": "2625aa858887",
+   "settings": "9e5a84cb90b4",
    "bytes": {
     "c": 142880,
     "n": 67205,
@@ -129,6 +171,24 @@
     "Amal Kumar"
    ],
    "use": "sidewalk, curb, gutter, concrete: broom-finished concrete, expansion joints baked every 1.5 m",
+   "source": {
+    "diff": {
+     "res": "2k",
+     "md5": "47306c2e0ac2b2b15c40b18099533776"
+    },
+    "nor_gl": {
+     "res": "2k",
+     "md5": "a77e1091e6b2058c02ff68235454ff4e"
+    },
+    "arm": {
+     "res": "2k",
+     "md5": "7660e24d0de1ef81641e4ffd81a1dbe8"
+    },
+    "disp": {
+     "res": "2k",
+     "md5": "a66eb0c16aadbb5954ea96235c01e02f"
+    }
+   },
    "mean": [
     0.4187,
     0.3658,
@@ -139,7 +199,7 @@
     0.3445,
     0.2827
    ],
-   "settings": "777e619434e7",
+   "settings": "645181301832",
    "bytes": {
     "c": 553192,
     "n": 208874,
@@ -164,6 +224,20 @@
     "Dimitrios Savva"
    ],
    "use": "lotPaving: cracked concrete",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "6b4a88cd8b09f9f465fe163d330249a9"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "e2af6cadaa9bcc1e65803cba808f8d05"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "cdde3128ee167b36af1209ad1be30134"
+    }
+   },
    "mean": [
     0.4711,
     0.4136,
@@ -174,7 +248,7 @@
     0.4024,
     0.3359
    ],
-   "settings": "f3a2fde5bb70",
+   "settings": "02cd515495d2",
    "bytes": {
     "c": 154220,
     "n": 60259,
@@ -199,21 +273,39 @@
     "Rob Tuytel"
    ],
    "use": "brickRed: industrial red brick",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "d157c6d6dd774762b4269927a87fe9b5"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "e89ce432d9160edb7c902f901756865f"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "1b5472dd06888c7cf7db63e692e03978"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "dc6fe3e52888f2fe5ef544cab2d2dd4c"
+    }
+   },
    "mean": [
     0.4167,
-    0.3273,
+    0.3274,
     0.295
    ],
    "meanPacked": [
-    0.3664,
+    0.3662,
     0.2855,
-    0.2569
+    0.2568
    ],
-   "settings": "3128d300c0c2",
+   "settings": "ff02b2f52732",
    "bytes": {
-    "c": 167117,
-    "n": 229386,
-    "orh": 46813
+    "c": 166009,
+    "n": 235093,
+    "orh": 47693
    }
   },
   "brick_wall_10": {
@@ -234,6 +326,24 @@
     "Dimitrios Savva"
    ],
    "use": "brickOxblood: dark oxblood brick",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "31bed4677b97c5feb8773a9198e6aa25"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "f7ebd2ad116d92426df06f069c19bfec"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "1938bdff14fe1b56cf53984d598158a2"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "684b90af60800feced0512d0f93a2a27"
+    }
+   },
    "mean": [
     0.2683,
     0.2068,
@@ -244,7 +354,7 @@
     0.1827,
     0.1665
    ],
-   "settings": "e99a95e39f63",
+   "settings": "0dce4022a797",
    "bytes": {
     "c": 155516,
     "n": 209919,
@@ -269,6 +379,24 @@
     "Charlotte Baglioni"
    ],
    "use": "brickPainted: painted brick (tinted cream)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "b5062dc5aea97d298593a79ebe35a04c"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "7e06ec2eb0d4750e9660481c1881f17b"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "67a450488e7170fb8d8865a5c4924dcf"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "4c93c6d7524a658e6845698fe33d45b4"
+    }
+   },
    "mean": [
     0.6497,
     0.6012,
@@ -279,7 +407,7 @@
     0.5584,
     0.5123
    ],
-   "settings": "911f62dbf3dc",
+   "settings": "1d5aeb8e28e8",
    "bytes": {
     "c": 161766,
     "n": 65442,
@@ -304,6 +432,24 @@
     "Rob Tuytel"
    ],
    "use": "woodSiding, trim: white painted boards (rotated to horizontal)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "50b7addfff3f66b46c0182d23faf2882"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "12225d3539c1404b79eb5d21e7d28a89"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "7e825e44dea0d7cec72fbfbc67df08eb"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "a9d3cec6ba6480e9aa18817d391a53d4"
+    }
+   },
    "mean": [
     0.7078,
     0.6526,
@@ -314,7 +460,7 @@
     0.6347,
     0.6003
    ],
-   "settings": "0972b95ca325",
+   "settings": "3c8a2003763e",
    "bytes": {
     "c": 87805,
     "n": 10846,
@@ -339,6 +485,20 @@
     "Amal Kumar"
    ],
    "use": "stucco (tinted)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "34b66656dbf2a90eec29306deb1a20d0"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "3e70f3be77f582fd41a9a08c8e8a6e66"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "8528cc4a2fe3c4c047161682ecacdf7f"
+    }
+   },
    "mean": [
     0.8433,
     0.8272,
@@ -349,7 +509,7 @@
     0.8193,
     0.8069
    ],
-   "settings": "f84aaa535ebf",
+   "settings": "fd34f0f75c13",
    "bytes": {
     "c": 130737,
     "n": 52699,
@@ -375,6 +535,24 @@
     "Sergej Majboroda"
    ],
    "use": "corrugated: galvanised sheet",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "0437ba7acc3a60e9a00245580ae7e10b"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "e3a9b41f29a5dee9f0835bddb440efbd"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "58d9a11932fae9f85d4cbcde4700abb2"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "660d5066ca459d33be41d572098c358d"
+    }
+   },
    "mean": [
     0.3474,
     0.3448,
@@ -385,7 +563,7 @@
     0.319,
     0.2942
    ],
-   "settings": "d2d774866408",
+   "settings": "436b7a6410d8",
    "bytes": {
     "c": 126690,
     "n": 22817,
@@ -412,6 +590,20 @@
     "Charlotte Baglioni"
    ],
    "use": "rollupDoor, metalPaint",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "b2b648a56ca737d51999525e857f499a"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "a18c51114f00627f9e48254e870ceb91"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "be0154e168d571f601cff127181d5ca0"
+    }
+   },
    "mean": [
     0.5002,
     0.5143,
@@ -422,7 +614,7 @@
     0.4816,
     0.4918
    ],
-   "settings": "5620b2a3f65b",
+   "settings": "c43375937edc",
    "bytes": {
     "c": 120927,
     "n": 24873,
@@ -447,6 +639,20 @@
     "Charlotte Baglioni"
    ],
    "use": "lawn, lawnDry (tinted)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "0dbc071e91d6905edfcfbe8eb785a1ab"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "8279e096e204ea326d57a318869f99df"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "44fb4e40ef0f3425a7d1a14bc328e4d8"
+    }
+   },
    "mean": [
     0.5922,
     0.5151,
@@ -457,7 +663,7 @@
     0.4417,
     0.2995
    ],
-   "settings": "424bec29dd10",
+   "settings": "0ca9187b9db8",
    "bytes": {
     "c": 186455,
     "n": 81519,
@@ -482,6 +688,24 @@
     "Dimitrios Savva"
    ],
    "use": "bark: London plane (Platanus) mottled bark",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "2824272c2b693b7784bc2515d0728a8a"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "850c131308d165e0ed3daa617a9a057f"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "1ac7f64028e231965bde55bd418623cc"
+    },
+    "disp": {
+     "res": "1k",
+     "md5": "b7bf4ec7bc2752c91c90ba2b54159075"
+    }
+   },
    "mean": [
     0.3375,
     0.2799,
@@ -492,7 +716,7 @@
     0.2723,
     0.2284
    ],
-   "settings": "e5ec984f43aa",
+   "settings": "7c1a64ed688d",
    "bytes": {
     "c": 170879,
     "n": 86769,
@@ -517,6 +741,20 @@
     "Dimitrios Savva"
    ],
    "use": "path: decomposed granite",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "9a7970ae5c1a633a99aeb16d7aff4ff4"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "d91771dd45ae9d0d8c8ac628fc21b3cf"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "0fec43931354a7c7bcb7f007c90a26a2"
+    }
+   },
    "mean": [
     0.7111,
     0.645,
@@ -527,7 +765,7 @@
     0.5804,
     0.4944
    ],
-   "settings": "f058f7f7a67f",
+   "settings": "d16bd7cb971b",
    "bytes": {
     "c": 166022,
     "n": 79724,
@@ -535,5 +773,5 @@
    }
   }
  },
- "totalBytes": 4986753
+ "totalBytes": 4992232
 }

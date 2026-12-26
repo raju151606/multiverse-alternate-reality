@@ -74,9 +74,10 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
 
   // ------------------------------------------------------------ texture helpers
   const isWebGPU = !!renderer?.backend?.isWebGPUBackend;
-  function track(t, w, h, bpp) { stats.textures++; stats.gpuBytes += w * h * bpp * 4 / 3; return t; }
+  const owned = new Set(); // every texture the library creates; dispose() frees them
+  function track(t, w, h, bpp) { stats.textures++; stats.gpuBytes += w * h * bpp * 4 / 3; owned.add(t); return t; }
   function makeCanvas(w, h) {
-    const c = typeof OffscreenCanvas !== 'undefined' && !isWebGPU ? document.createElement('canvas') : document.createElement('canvas');
+    const c = document.createElement('canvas');
     c.width = w; c.height = h; return c;
   }
   /** Contract helper: draw(ctx, w, h) on a canvas → CanvasTexture. opts.tile (metres) sets repeat = 1/tile. */
@@ -114,7 +115,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   }
   function flat(color, srgb = true) {
     const t = new THREE.DataTexture(new Uint8Array(color), 1, 1);
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t;
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; owned.add(t); return t;
   }
 
   // ------------------------------------------------------------ KTX2 sets (Poly Haven CC0)
@@ -236,17 +237,21 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     if (o.soot) col = col.mul(float(1).sub(streaks().mul(o.soot)));
     let rough = orh.g.mul(o.rough ?? 1).add(o.roughAdd ?? 0);
     if (slabNew) rough = rough.mul(mix(float(1), float(0.9), slabNew));
+    let nScale = float(o.normal ?? 1);
     if (o.detail) { // sidewalk life: gum, stains, cracks, joint dirt (world-space overlay, non-commensurate tile)
-      const d = texture(detailTex, positionWorld.xz.div(o.detail));
+      // each slab reads the overlay at its own random offset (the joint hides the jump), so nothing repeats slab to slab
+      const off = slabK ? vec2(fract(sin(dot(floor(uv().mul(1 / tileM)), vec2(7.13, 3.71))).mul(9631.7)), fract(sin(dot(floor(uv().mul(1 / tileM)), vec2(2.31, 8.97))).mul(5413.3))) : vec2(0);
+      const d = texture(detailTex, positionWorld.xz.div(o.detail).add(off));
       col = mix(col, d.rgb, d.a);
       rough = mix(rough, float(0.6), d.a.mul(0.5));
       if (o.slabs) {
         const f = fract(uv().mul(1 / tileM));
         const e = min(min(f.x, float(1).sub(f.x)), min(f.y, float(1).sub(f.y))).mul(tileM); // metres to the nearest joint
-        col = col.mul(mix(vec3(0.6, 0.6, 0.6), vec3(1), smoothstep(0.003, 0.018, e)));          // grime packed into joints
+        const je = smoothstep(0.003, 0.018, e);
+        col = col.mul(mix(vec3(0.6, 0.6, 0.6), vec3(1), je));          // grime packed into joints
+        rough = mix(float(1), rough, je); nScale = mix(float(0.3), nScale, je); // dirty joints: no sky glint along the groove
       }
     }
-    let nScale = float(o.normal ?? 1);
     if (o.wet) {
       // broad damp: at most ~12 % darker; strong darkening only in real low spots (standing water)
       const w = uniforms.wetness.mul(mx_noise_float(positionWorld.mul(0.09)).mul(0.3).add(0.85)).clamp(0, 1);
@@ -261,11 +266,11 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
         nScale = mix(nScale, float(0.12), ls);
       }
     }
-    if (o.tracks) { // wheel-track polish: lighter, glossier bands; an oil-drip strip between them
+    if (o.tracks) { // tyre polish: slightly darker (rubber + oil film) and only a little glossier; oil strip between
       const { mask, oil } = o.tracks;
-      col = col.mul(mix(float(1), float(1.28), mask)).mul(mix(float(1), float(0.78), oil));
-      rough = rough.mul(mix(float(1), float(0.5), mask));
-      nScale = nScale.mul(mix(float(1), float(0.55), mask));
+      col = col.mul(mix(float(1), float(0.93), mask)).mul(mix(float(1), float(0.8), oil));
+      rough = rough.mul(mix(float(1), float(0.8), mask));
+      nScale = nScale.mul(mix(float(1), float(0.8), mask));
     }
     m.colorNode = col;
     m.roughnessNode = clamp(rough, 0.03, 1);
@@ -337,15 +342,15 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
         wrap(x, y, r, (X, Y) => { const g = ctx.createRadialGradient(X, Y, r * 0.2, X, Y, r); const c = dark ? '52,44,34' : '70,62,50';
           g.addColorStop(0, `rgba(${c},0.22)`); g.addColorStop(0.85, `rgba(${c},0.3)`); g.addColorStop(1, `rgba(${c},0)`); blob(ctx, X, Y, r, g, 1, rng); });
       }
-      for (let c = 0; c < 9; c++) { // gum clusters (old gum is flattened, dark grey to near black)
-        const cx = rng.range(0, N), cy = rng.range(0, N), n = rng.int(10, 45), spread = px * rng.range(0.4, 1.2);
+      for (let c = 0; c < 4; c++) { // gum clusters (old gum is flattened, dark grey to near black)
+        const cx = rng.range(0, N), cy = rng.range(0, N), n = rng.int(6, 25), spread = px * rng.range(0.4, 1.2);
         for (let k = 0; k < n; k++) {
           const x = cx + rng.range(-1, 1) * spread * rng.next(), y = cy + rng.range(-1, 1) * spread * rng.next(), r = px * rng.range(0.008, 0.02);
           const g = rng.int(28, 70);
           wrap(x, y, r, (X, Y) => { ctx.fillStyle = `rgba(${g},${g},${g + 2},0.92)`; ctx.beginPath(); ctx.ellipse(X, Y, r, r * rng.range(0.7, 1), rng.range(0, 3), 0, 7); ctx.fill(); });
         }
       }
-      for (let k = 0; k < 120; k++) { // scattered gum and drips
+      for (let k = 0; k < 45; k++) { // scattered gum and drips
         const x = rng.range(0, N), y = rng.range(0, N), r = px * rng.range(0.006, 0.016), g = rng.int(30, 80);
         wrap(x, y, r, (X, Y) => { ctx.fillStyle = `rgba(${g},${g - 2},${g - 4},0.85)`; ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill(); });
       }
@@ -390,8 +395,8 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     const seal = float(1).sub(smoothstep(band * 0.6, band, e)).mul(unitUV);
     const Lm = dot(vec3(...(manifest.sets.tarred_gravel.meanPacked ?? manifest.sets.tarred_gravel.mean).map(lin)), LUMA);
     const t0 = texture(S.c, wuv).rgb, tx = t0.mul(pow(max(dot(t0, LUMA), 1e-4).div(Lm), 1.0)); // grain x2 contrast
-    m.colorNode = mix(tx.mul(materialColor).mul(macro(0.08, 0.3)), vec3(0.035, 0.034, 0.033), seal.mul(0.85));
-    m.roughnessNode = mix(texture(S.orh, wuv).g.mul(mix(float(1), float(0.75), uniforms.wetness)), float(0.22), seal);
+    m.colorNode = mix(tx.mul(materialColor).mul(macro(0.08, 0.3)), vec3(0.022, 0.021, 0.02), seal.mul(0.85));
+    m.roughnessNode = mix(texture(S.orh, wuv).g.mul(mix(float(1), float(0.75), uniforms.wetness)), float(0.6), seal); // seal band: tar, not glass
     if (S.n && !LOW) m.normalNode = normalMap(texture(S.n, wuv), vec2(mix(float(1.3), float(0.15), seal)));
     tile[name] = 'patch 0–1 UV (grain world-space 2.2 m)';
     return (mats[name] = m);
@@ -633,18 +638,20 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     // Fresnel-weighted coverage: looking straight down you see the wet ground through the film; at grazing angles it mirrors
     const fres = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 4);
     let shape = float(1);
-    if (puddle) { // soft noise-shaped edge, no hard rim
-      const q = uv().sub(0.5).mul(2);
-      const d = length(q).add(mx_noise_float(vec3(uv().mul(3.2), 1.7)).mul(0.32)).add(mx_noise_float(vec3(uv().mul(9), 4.1)).mul(0.08));
-      shape = float(1).sub(smoothstep(0.35, 0.95, d));
+    if (puddle) { // soft, stretched, noise-shaped edge (long axis = U), no rim
+      const q = uv().sub(0.5).mul(vec2(1.7, 2.2));
+      const w = vec3(uv().mul(vec2(2.2, 3.4)), 1.7);
+      const d = length(q).add(mx_noise_float(w).mul(0.38)).add(mx_noise_float(vec3(uv().mul(vec2(6, 9)), 4.1)).mul(0.1));
+      shape = float(1).sub(smoothstep(0.2, 1.0, d)).pow(1.5);
     }
-    m.opacityNode = shape.mul(mix(float(puddle ? 0.55 : 0.7), float(puddle ? 0.85 : 0.97), fres));
+    // straight down: mostly see-through (damp ground ~15 % darker); grazing: the film becomes a sky mirror
+    m.opacityNode = shape.mul(mix(float(puddle ? 0.6 : 0.7), float(0.97), fres));
     m.userData.uniforms = u;
     return m;
   }
   mats.water = makeWater({});
   mats.gutterWater = makeWater({ flowSpeed: 0.45, ripple: 0.35, color: 0x15191c });
-  mats.puddle = makeWater({ puddle: true, flowSpeed: 0.02, ripple: 0.12, color: 0x07090b, envMapIntensity: 0.45 });
+  mats.puddle = makeWater({ puddle: true, flowSpeed: 0.02, ripple: 0.12, color: 0x3a3836, envMapIntensity: 0.9 }); // base ≈ damp asphalt × 0.85
   tile.water = tile.gutterWater = 1;
   atlas.puddle = { cells: [[0, 0, 1, 1]], note: '0–1 UV quad a few mm above asphalt; soft irregular edge via opacity' };
 
@@ -994,20 +1001,23 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   uniforms.sunColor = uniform(new THREE.Color(1.0, 0.78, 0.52));
   uniforms.translucency = uniform(0.9);
   const ign = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)))));
-  function cardMaterial(name, drawFn, seed, { rough = 0.8, translucent = 1, bg = '#556b30' } = {}) {
+  function cardMaterial(name, drawFn, seed, { rough = 0.8, translucent = 1, bg = '#556b30', fill = 0.22, diffuse = 1 } = {}) {
     const N = C(512);
     const colT = makeCanvasTexture(N, N, (ctx) => { ctx.fillStyle = bg; ctx.fillRect(0, 0, N, N); drawFn(ctx, N, rngFor(seed), false); }, { repeat: false });
     const aT = makeCanvasTexture(N, N, (ctx) => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, N, N); drawFn(ctx, N, rngFor(seed), true); }, { repeat: false, srgb: false });
     const m = new THREE.MeshStandardNodeMaterial({ roughness: rough, side: THREE.DoubleSide, transparent: false });
     m.name = name;
     const c = texture(colT, uv()).rgb.mul(materialColor);
-    m.colorNode = c;
+    m.colorNode = c.mul(diffuse);
     m.opacityNode = texture(aT, uv()).r;
     m.alphaTestNode = ign.mul(0.5).add(0.25);
+    m.envMapIntensity = 0.45; // thin cards: cap the blue sky share
+    const warmFill = c.mul(vec3(0.55, 0.42, 0.3)).mul(fill); // grey-brown floor so shade sides never go navy
+    m.emissiveNode = warmFill;
     if (translucent) {
       const V = normalize(cameraPosition.sub(positionWorld));
       const back = pow(max(dot(V.negate(), uniforms.sunDir), 0), 3);
-      m.emissiveNode = c.mul(uniforms.sunColor).mul(back.mul(uniforms.translucency).mul(translucent).add(0.06));
+      m.emissiveNode = c.mul(uniforms.sunColor).mul(back.mul(uniforms.translucency).mul(translucent)).add(warmFill);
     }
     atlas[name] = { cells: [[0, 0, 1, 1]], note: 'one card per quad, 0–1 UV, double-sided, dithered alpha. Bend normals with tex.bendFoliageNormals(geometry, centre) for rounded crowns.' };
     return (mats[name] = m);
@@ -1046,7 +1056,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
       } else if (rng.chance(0.05)) { ctx.fillStyle = alpha ? '#fff' : rng.pick(['#8c6a36', '#a2803e']); ctx.beginPath(); ctx.ellipse(x2, y2, N * 0.018, N * 0.012, rng.range(0, 3), 0, 7); ctx.fill(); }
     };
     for (let k = 0; k < 3; k++) twig(N * (0.35 + k * 0.15), N * 0.98, -Math.PI / 2 + rng.range(-0.4, 0.4), N * 0.22, N / 70, 0);
-  }, 'bare', { bg: '#6a6252', rough: 0.9, translucent: 0 });
+  }, 'bare', { bg: '#6a6252', rough: 0.9, translucent: 0, fill: 0.5, diffuse: 0.65 }); // thin twigs: mostly self-lit warm grey-brown, sky can't turn them navy
   /** rewrite a foliage geometry's normals toward "outward from the crown centre" (amount 0..1) so cards shade like a volume */
   function bendFoliageNormals(geometry, center = null, amount = 0.75) {
     geometry.computeBoundingBox();
@@ -1073,7 +1083,10 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     const n2 = mx_noise_float(pw.mul(6).add(vec3(13.1, 0, 7.7))).add(mx_noise_float(pw.mul(17)).mul(0.3));
     const [c0, c1, c2] = tones.map(h => { const c = new THREE.Color(h); return vec3(c.r, c.g, c.b); });
     let col = mix(c0, c1, smoothstep(-0.15, 0.2, n1).mul(mottle));
-    col = mix(col, c2, smoothstep(0.1, 0.45, n2).mul(0.8 * mottle));
+    col = mix(col, c2, smoothstep(0.25, 0.55, n2).mul(0.45 * mottle));
+    // large grey-olive patches (25–50 cm) so the trunk stays mottled at mid distance where flakes average out
+    const n3 = mx_noise_float(pw.mul(1.8).add(vec3(5.3, 0, 2.1))).add(mx_noise_float(pw.mul(4.2)).mul(0.3));
+    col = mix(col, vec3(0.17, 0.18, 0.13), smoothstep(-0.2, 0.3, n3).mul(0.72 * mottle));
     m.colorNode = col.mul(detail).mul(materialColor);
     m.roughnessNode = texture(S.orh, uvN).g.mul(rough);
     m.aoNode = mix(float(1), texture(S.orh, uvN).r, 0.6);
@@ -1081,7 +1094,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     tile[name] = S.tile;
     return (mats[name] = m);
   }
-  barkMat('bark', ['#7f7660', '#a8a184', '#c4bc98'], { mottle: 1, normal: 0.7 });          // London plane: grey-brown, olive, cream
+  barkMat('bark', ['#77705c', '#9b977c', '#bdb592'], { mottle: 1, normal: 0.7 });          // London plane: grey-brown, olive, cream
   barkMat('barkFicus', ['#7c7a74', '#8c8a83', '#96938b'], { mottle: 0.5, normal: 0.35, rough: 0.9 }); // ficus: smooth grey
   pbr('hedge', 'leafy_grass', { target: '#3f5a2a', tile: 0.8, normal: 1.6, macro: [0.25, 1.2] });
 
@@ -1202,7 +1215,13 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   stats.ms = Math.round(performance.now() - T0);
   stats.gpuMB = +(stats.gpuBytes / 1048576).toFixed(1);
   stats.downloadMB = +(stats.downloadBytes / 1048576).toFixed(2);
-  const lib = { mat, tex: texs, atlas, tile, uniforms, envMap, emissives, makeCanvasTexture, makeSignAtlas, triplanar, makeWater, asphaltTracks, trackMask, bendFoliageNormals, setEnvMap, stats, quality };
+  /** free everything the library made: materials (incl. triplanar / track variants) and canvas, data and KTX2 textures */
+  function dispose() {
+    for (const m of new Set([...Object.values(mats), ...Object.values(triCache), ...Object.values(trackCache)])) m?.dispose?.();
+    for (const t of owned) t.dispose();
+    owned.clear();
+  }
+  const lib = { mat, tex: texs, atlas, tile, uniforms, envMap, emissives, makeCanvasTexture, makeSignAtlas, triplanar, makeWater, asphaltTracks, trackMask, bendFoliageNormals, setEnvMap, dispose, stats, quality };
   setEnvMap(envMap);
   if (typeof window !== 'undefined') window.__texStats = stats;
   console.info(`[tex] ${Object.keys(mats).length} materials, ${stats.textures} textures, ~${stats.gpuMB} MB GPU, ${stats.downloadMB} MB KTX2; load ${stats.loadMs} ms, build ${stats.buildMs} ms`);

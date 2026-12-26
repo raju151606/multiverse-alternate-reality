@@ -15,7 +15,7 @@ import { execSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { mkdir, writeFile, readFile, stat, cp } from 'node:fs/promises';
 import { join } from 'node:path';
-import { SETS } from './texture-sets.mjs';
+import { SETS, MAPS } from './texture-sets.mjs';
 
 const here = new URL('..', import.meta.url).pathname;
 const src = join(here, 'assets-src/polyhaven');
@@ -35,7 +35,7 @@ const ENC = {
   aoBake: 0.55, joint: { halfW: 0.006, margin: 0.03, groove: 0.012, heightHalfW: 0.008 },
 };
 const { createHash } = await import('node:crypto');
-const settingsHash = s => createHash('sha1').update(JSON.stringify({ s, ENC: { ...ENC, colour: ENC.colour(s.size) }, PINNED, v: 2 })).digest('hex').slice(0, 12);
+const settingsHash = (s, src) => createHash('sha1').update(JSON.stringify({ s, src, ENC: { ...ENC, colour: ENC.colour(s.size) }, PINNED, v: 2 })).digest('hex').slice(0, 12);
 let oldManifest = {}; try { oldManifest = JSON.parse(await readFile(join(here, 'public/assets/tex/manifest.json'), 'utf8')); } catch {}
 
 if (!(await exists(join(toolsDir, 'node_modules/ktx2-encoder')))) {
@@ -82,6 +82,11 @@ for (const s of SETS) {
   const files = { c: `${s.id}_c.ktx2`, n: `${s.id}_n.ktx2`, orh: `${s.id}_orh.ktx2` };
   const entry = { name: info.name, tile: tileM, size: s.size, nsize: s.nsize, rsize: s.rsize, files, height: !!s.disp, url: `https://polyhaven.com/a/${s.id}`, licence: 'CC0', authors: Object.keys(info.authors || {}), use: s.use };
   manifest.sets[s.id] = entry;
+  { // source file md5s from Poly Haven's files.json: a repack is reproducible only from these exact jpgs
+    const pf = JSON.parse(await readFile(join(dir, 'files.json'), 'utf8'));
+    entry.source = {};
+    for (const [key, apiName] of Object.entries(MAPS)) { const f = pf[apiName]?.[s.res]?.jpg; if (f && (key !== 'disp' || s.disp)) entry.source[key] = { res: s.res, md5: f.md5 }; }
+  }
   { // mean colour (sRGB 0–1) so the runtime can tint each set to the rulebook palette (§6)
     const st = await sharp(join(dir, 'diff.jpg')).resize(64, 64).stats();
     entry.mean = st.channels.slice(0, 3).map(c => +(c.mean / 255).toFixed(4));
@@ -101,7 +106,7 @@ for (const s of SETS) {
   // mean of what the GPU actually samples (sRGB 0–1); the runtime tints against this one
   entry.meanPacked = acc.map(v => +(v / (c.width * c.height) / 255).toFixed(4));
 
-  entry.settings = settingsHash(s);
+  entry.settings = settingsHash(s, entry.source);
   const same = oldManifest.sets?.[s.id]?.settings === entry.settings && (await exists(join(out, files.orh)));
   const skip = !force && (only.length ? !only.includes(s.id) : same);
   const sizes = async () => { entry.bytes = {}; for (const [k, f] of Object.entries(files)) total += (entry.bytes[k] = (await stat(join(out, f))).size); };
