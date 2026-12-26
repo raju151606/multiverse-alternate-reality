@@ -62,13 +62,14 @@ export function surfaceAt(x, z) {
   }
   const ax = Math.abs(x);
   if (ax < BLOCK.x && Math.abs(z) < BLOCK.z) {
-    // stubs
-    if (Math.abs(z) < SP.stub.roadHalf && ax > SP.straightHalf) return 'road';
-    if (Math.abs(z) < SP.stub.walkHalf && ax > SP.straightHalf + SP.property - 0.01) return 'sidewalk';
+    // the oval first (lawn, inner walk, loop road), so the stubs never claim the park caps
     const d = stadiumDist(x, z);
     if (d < SP.lawn) return 'lawn';
     if (d < SP.innerCurb) return 'sidewalk';
     if (d < SP.outerCurb) return 'road';
+    // stubs run from the loop road out to 2nd / 3rd St
+    if (Math.abs(z) < SP.stub.roadHalf && ax > SP.straightHalf) return 'road';
+    if (Math.abs(z) < SP.stub.walkHalf && ax > SP.straightHalf + SP.property - 0.01) return 'sidewalk';
     if (d < SP.property) return 'sidewalk';
   }
   return 'lot';

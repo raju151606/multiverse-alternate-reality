@@ -67,7 +67,7 @@ export async function createWorld(opts = {}) {
 
   const traffic = createTraffic(layout, rng.fork('traffic'));
   traffic.colliders?.(colliders);
-  const pedsSim = createPedestrians(layout, rng.fork('peds'));
+  const pedsSim = createPedestrians(layout, rng.fork('peds'), { minutes: opts.startMinutes ?? 16 * 60 + 30 });
 
   const startMin = opts.startMinutes ?? 16 * 60 + 30;
   const state = {

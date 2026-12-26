@@ -263,3 +263,73 @@ test('traffic: pedestrians standing in lanes are never hit (after t > 1 s)', () 
   assert.equal(hits, 0, `cars overlapped a pedestrian ${hits} times`);
   assert.ok(waiting > 0, 'cars wait for pedestrians in their lane');
 });
+
+// ======================================================================================================
+// pedestrians (PEOPLE builder): deterministic; never inside a lot or furniture after 120 s; never step onto a
+// signalled crosswalk on red; never overlap a car; the crowd thins after dark; step cost.
+// ======================================================================================================
+import { PED, crowdFraction, createPedestrians } from '../src/sim/pedestrians.mjs';
+
+const pedRun = async (seed, steps, check) => {
+  const w = await createWorld({ seed });
+  for (let i = 0; i < steps; i++) { w.step(FIXED_DT, {}); check?.(w, i); }
+  return w;
+};
+const carHit = (c, p, r) => {
+  const k = KINDS[c.kind], fx = Math.sin(c.heading), fz = Math.cos(c.heading), dx = p.x - c.x, dz = p.z - c.z;
+  return Math.abs(dx * fz - dz * fx) < k.W / 2 + r && Math.abs(dx * fx + dz * fz) < k.L / 2 + r;
+};
+test('peds: same seed gives the same crowd', async () => {
+  const a = (await pedRun(7, 1500)).state.peds, b = (await pedRun(7, 1500)).state.peds;
+  assert.deepEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b)));
+  assert.ok(a.filter(p => p.active).length >= 80, 'about 80–150 peds at 16:30');
+});
+test('peds: 120 s without entering lots or furniture, crossing on red or touching a car', async () => {
+  const prevRoad = new Map();
+  let crossings = 0, carOverlaps = 0;
+  const w = await pedRun(2000, 7200, (w) => {
+    const L = w.layout;
+    for (const p of w.state.peds) {
+      if (!p.active) continue;
+      for (const c of w.state.cars) if (carHit(c, p, 0.1)) carOverlaps++;
+      // stepping off the curb into a signalled junction's crosswalk: the matching green must be on
+      const road = L.surfaceAt(p.x, p.z) === 'road';
+      const was = prevRoad.get(p.id); prevRoad.set(p.id, road);
+      if (!road || was !== false) continue;
+      const si = L.signals.findIndex(s => Math.abs(p.x - s.x) < 14 && Math.abs(p.z - s.z) < 14);
+      if (si < 0) continue;
+      const s = L.signals[si], acrossZStreet = Math.abs(p.z - s.z) > 9; // on the crosswalk across the street along Z (2nd/3rd)
+      assert.equal(w.state.signals[si].phase, acrossZStreet ? 'ew-green' : 'ns-green', `ped ${p.id} stepped onto the crosswalk at ${s.id} on ${w.state.signals[si].phase}`);
+      crossings++;
+    }
+  });
+  assert.equal(carOverlaps, 0, 'ped–car overlaps');
+  assert.ok(crossings > 5, 'peds use the crosswalks: ' + crossings);
+  const fr = { streetlight: 0.2, parklamp: 0.15, hydrant: 0.25, streettree: 0.35, trashcan: 0.35, mailbox: 0.35, payphone: 0.4, newsbox: 0.3, stopsign: 0.08 };
+  for (const p of w.state.peds) {
+    if (!p.active) continue;
+    for (const l of w.layout.lots) if (l.arch !== 'parking') assert.ok(!(p.x > l.x0 + 0.01 && p.x < l.x1 - 0.01 && p.z > l.z0 + 0.01 && p.z < l.z1 - 0.01), `ped ${p.id} inside lot ${l.id}`);
+    for (const f of w.layout.furniture) if (fr[f.kind]) assert.ok(Math.hypot(p.x - f.x, p.z - f.z) > fr[f.kind], `ped ${p.id} inside ${f.kind}`);
+    for (const t of w.layout.park.trees) assert.ok(Math.hypot(p.x - t.x, p.z - t.z) > 0.45, `ped ${p.id} inside a tree`);
+    for (const c of w.state.parked) assert.ok(!carHit(c, p, 0), `ped ${p.id} inside a parked car`);
+  }
+});
+test('peds: crowd thins after dark', async () => {
+  assert.ok(crowdFraction(16.5 * 60) === 1 && crowdFraction(20 * 60) < 0.5 && crowdFraction(23.5 * 60) < 0.2);
+  const w = await createWorld({ startMinutes: 19 * 60 + 30, timeScale: 120 }); // 2 game minutes per real second
+  for (let i = 0; i < 60 * 90; i++) w.step(FIXED_DT, {});
+  const n = w.state.peds.filter(p => p.active).length;
+  assert.ok(n < PED.count * 0.6, 'active after dark: ' + n);
+});
+test('peds: step cost', async () => {
+  const w = await createWorld({});
+  const ped = createPedestrians(w.layout, makeRng(5));
+  const st = { ...w.state, peds: ped.peds };
+  const fake = { ...w, state: st };
+  for (let i = 0; i < 300; i++) { w.step(FIXED_DT, {}); ped.step(FIXED_DT, fake); }
+  const t0 = performance.now();
+  for (let i = 0; i < 1200; i++) ped.step(FIXED_DT, fake);
+  const ms = (performance.now() - t0) / 1200;
+  assert.ok(ms < 0.5, `pedestrian step ${ms.toFixed(3)} ms`);
+  console.log(`# pedestrian step: ${ms.toFixed(3)} ms for ${ped.activeCount} peds`);
+});
