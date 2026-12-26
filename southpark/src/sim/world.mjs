@@ -3,7 +3,7 @@ import { makeRng } from './rng.mjs';
 import { createLayout, SIGNAL_CYCLE } from './layout.mjs';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createColliders } from './collide.mjs';
-import { createTraffic } from './traffic.mjs';
+import { createTraffic, KINDS } from './traffic.mjs';
 import { createPedestrians } from './pedestrians.mjs';
 
 export const FIXED_DT = 1 / 60;
@@ -49,7 +49,14 @@ export async function createWorld(opts = {}) {
     addOrientedBox(x, z, halfW, halfL, heading, height, tag) {
       const q = { x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) };
       phys.createCollider(RAPIER.ColliderDesc.cuboid(halfW, height / 2, halfL).setTranslation(x, height / 2, z).setRotation(q), ground);
-      return grid.addCircle(x, z, Math.min(halfW, halfL), tag);
+      // grid: a row of circles along the length, so the long sides are covered too
+      const n = Math.max(1, Math.ceil(halfL / halfW)), sx = Math.sin(heading), cz = Math.cos(heading);
+      let last;
+      for (let i = 0; i < n; i++) {
+        const o = n === 1 ? 0 : -halfL + halfW + (i * (2 * halfL - 2 * halfW)) / (n - 1);
+        last = grid.addCircle(x + sx * o, z + cz * o, halfW, tag);
+      }
+      return last;
     },
     resolve: (x, z, r) => grid.resolve(x, z, r),
   };
@@ -83,16 +90,18 @@ export async function createWorld(opts = {}) {
   controller.enableSnapToGround(0.3);
   controller.setApplyImpulsesToDynamicBodies(true);
   // Moving cars: kinematic bodies the traffic sim positions each step (pool grows as needed).
-  const carBodies = [];
+  const carBodies = [], carCols = [], carKinds = [];
   function syncCars() {
     for (let i = 0; i < state.cars.length; i++) {
       let b = carBodies[i];
-      if (!b) {
-        b = phys.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-        phys.createCollider(RAPIER.ColliderDesc.cuboid(0.9, 0.7, 2.35).setTranslation(0, 0.7, 0), b);
-        carBodies[i] = b;
-      }
+      if (!b) { b = phys.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); carBodies[i] = b; }
       const c = state.cars[i];
+      if (carKinds[i] !== c.kind) { // pooled car respawned as another kind: resize its collider to that kind
+        if (carCols[i]) phys.removeCollider(carCols[i], false);
+        const k = KINDS[c.kind] ?? KINDS.sedan;
+        carCols[i] = phys.createCollider(RAPIER.ColliderDesc.cuboid(k.W / 2, k.H / 2, k.L / 2).setTranslation(0, k.H / 2, 0), b);
+        carKinds[i] = c.kind;
+      }
       b.setNextKinematicTranslation({ x: c.x, y: 0, z: c.z });
       b.setNextKinematicRotation({ x: 0, y: Math.sin(c.heading / 2), z: 0, w: Math.cos(c.heading / 2) });
     }
