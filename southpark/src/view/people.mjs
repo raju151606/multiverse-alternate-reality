@@ -250,10 +250,6 @@ function buildBody(lod) {
     tube([{ y: 1.668, rx: 0.011, f: 0.008, k: 0.004, cz: 0.087, b: B(2) }, { y: 1.64, rx: 0.014, f: 0.02, k: 0.006, cz: 0.088, b: B(2) }, { y: 1.622, rx: 0.016, f: 0.022, k: 0.006, cz: 0.084, b: B(2) }, { y: 1.612, rx: 0.003, f: 0.004, k: 0.003, cz: 0.084, b: B(2) }], 6, RG.skin);
     for (const m of [1, -1]) tube([{ y: 1.685, rx: 0.002, cx: 0.075, cz: -0.012, b: B(2) }, { y: 1.67, rx: 0.011, f: 0.02, k: 0.016, cx: 0.077, cz: -0.012, b: B(2) }, { y: 1.64, rx: 0.01, f: 0.016, k: 0.014, cx: 0.076, cz: -0.012, b: B(2) }, { y: 1.628, rx: 0.002, cx: 0.075, cz: -0.012, b: B(2) }], 5, RG.skin, 0, m);
   }
-  if (lod === 0) for (const m of [1, -1]) { // eyes and brows: small dark ovals
-    tube([{ y: 1.676, rx: 0.002, f: 0.002, k: 0.002, cx: 0.031, cz: 0.084, b: B(2) }, { y: 1.671, rx: 0.012, f: 0.006, k: 0.004, cx: 0.031, cz: 0.085, b: B(2) }, { y: 1.664, rx: 0.002, f: 0.002, k: 0.002, cx: 0.031, cz: 0.084, b: B(2) }], 6, RG.eye, 0, m);
-    tube([{ y: 1.694, rx: 0.002, cx: 0.032, cz: 0.088, b: B(2) }, { y: 1.69, rx: 0.017, f: 0.006, k: 0.004, cx: 0.032, cz: 0.088, b: B(2) }, { y: 1.686, rx: 0.002, cx: 0.032, cz: 0.088, b: B(2) }], 5, RG.hair, 0, m);
-  }
   // hair: short shell (default), long curtain, cap, beanie
   const HR = (y, r, f, k, cz, tilt = 0) => ({ y, rx: r, f, k, cz, tilt, b: B(2) });
   tube([HR(1.662, 0.081, 0.09, 0.104, -0.014, 0.62), HR(1.685, 0.087, 0.097, 0.11, -0.016, 0.5), HR(1.722, 0.088, 0.094, 0.11, -0.018, 0.25), HR(1.758, 0.076, 0.078, 0.094, -0.02, 0.1), HR(1.788, 0.05, 0.05, 0.062, -0.022), HR(1.802, 0.006, 0.006, 0.006, -0.022)], 14, RG.hair, OPT.shortHair);
@@ -474,19 +470,38 @@ export async function build(ctx) {
     m.colorNode = Fn(() => {
       // weave / knit tone in body space (moves with the cloth), skin and hair kept smooth
       const p = vRest.mul(vec3(210, 260, 210));
-      const weave = sin(p.x.add(p.y)).mul(sin(p.z.sub(p.y))).mul(0.018);
+      const weave = sin(p.x.add(p.y)).mul(sin(p.z.sub(p.y))).mul(0.036);
       const cloth = vReg.greaterThan(0.5).and(vReg.lessThan(3.5));
       // denim: diagonal twill, slightly lighter on the thigh fronts and knees (wear)
-      const tw = sin(vRest.x.add(vRest.y).mul(900)).mul(0.05).add(0.97);
-      const wear = smoothstep(0.03, 0.09, vRest.z).mul(smoothstep(0.35, 0.6, vRest.y)).mul(0.12).add(1.0);
+      const tw = sin(vRest.x.add(vRest.y).mul(900)).mul(0.1).add(0.95);
+      const wear = smoothstep(0.03, 0.09, vRest.z).mul(smoothstep(0.35, 0.6, vRest.y)).mul(0.3).add(1.0);
       const denim = vReg.greaterThan(1.5).and(vReg.lessThan(2.5)).and(vFlags.y.greaterThan(0.5));
       // puffer: baffle sheen bands; coat: wool fleck
-      const baffle = sin(vRest.y.mul(114)).abs().mul(0.12).add(0.92);
+      const baffle = sin(vRest.y.mul(114)).abs().mul(0.24).add(0.84);
       const nylon = vReg.greaterThan(0.5).and(vReg.lessThan(1.5)).and(vFlags.x.greaterThan(0.5)).and(vFlags.x.lessThan(1.5));
-      const fleck = sin(p.x.mul(3.1)).mul(sin(p.y.mul(2.7))).mul(sin(p.z.mul(3.3))).mul(0.06).add(0.98);
+      const fleck = sin(p.x.mul(3.1)).mul(sin(p.y.mul(2.7))).mul(sin(p.z.mul(3.3))).mul(0.12).add(0.97);
       const wool = vReg.greaterThan(0.5).and(vReg.lessThan(1.5)).and(vFlags.x.greaterThan(1.5));
       const k = select(denim, tw.mul(wear), select(nylon, baffle, select(wool, fleck, select(cloth, weave.add(0.98), 1.0))));
-      return albedo.mul(k);
+      // garment edges and folds (rest space): collar, cuffs, hems, elbow / knee creases, ankle bunching
+      const fx = abs(vRest.x), fy = vRest.y, fz = vRest.z;
+      const isT = vReg.greaterThan(0.5).and(vReg.lessThan(1.5)), isB = vReg.greaterThan(1.5).and(vReg.lessThan(2.5));
+      const band = (a, b) => smoothstep(a - 0.006, a, fy).mul(smoothstep(b + 0.006, b, fy));
+      let g = float(1);
+      g = g.mul(select(isT, float(1).sub(smoothstep(1.43, 1.45, fy).mul(0.45)), 1.0));                                              // collar
+      g = g.mul(select(isT.and(fx.greaterThan(0.185)), float(1).sub(band(0.915, 0.965).mul(0.5)), 1.0));                          // cuffs
+      g = g.mul(select(isT.and(fx.lessThan(0.185)), float(1).sub(band(0.84, 0.89).mul(0.5)).mul(float(1).sub(band(0.47, 0.525).mul(0.5))), 1.0)); // jacket / coat hem
+      g = g.mul(select(isT.and(fx.greaterThan(0.185)), float(1).sub(band(1.12, 1.18).mul(smoothstep(0.0, -0.03, fz)).mul(0.3)), 1.0)); // elbow crease
+      g = g.mul(select(isB, float(1).sub(band(0.47, 0.53).mul(smoothstep(0.0, -0.03, fz)).mul(0.35)).mul(float(1).sub(band(0.07, 0.105).mul(0.45))), 1.0)); // knee crease, trouser hem
+      g = g.mul(select(isB.and(fy.lessThan(0.3)), sin(fy.mul(95).add(fx.mul(40))).mul(0.07).add(0.94), 1.0));                    // bunching at the ankle
+      g = g.mul(select(isT.and(fy.greaterThan(0.88)).and(fy.lessThan(1.1)), sin(fy.mul(60).add(fx.mul(14))).mul(0.06).add(0.95), 1.0)); // drape folds at the waist
+      // face, per fragment so it survives the coarse head: eyes, brows, nose shadow, mouth (read at 6–8 m)
+      const face = vReg.lessThan(0.5).and(fz.greaterThan(0.045)).and(fy.greaterThan(1.55)).and(fy.lessThan(1.73));
+      const eye = smoothstep(0.65, 1.0, vec2(fx.sub(0.031).div(0.021), fy.sub(1.671).div(0.013)).length()).mul(0.9).add(0.1);
+      const brow = float(1).sub(band(1.686, 1.699).mul(smoothstep(0.01, 0.016, fx)).mul(smoothstep(0.058, 0.05, fx)).mul(0.8));
+      const nose = float(1).sub(band(1.603, 1.616).mul(smoothstep(0.022, 0.012, fx)).mul(0.65)).mul(float(1).sub(band(1.616, 1.662).mul(smoothstep(0.01, 0.016, fx)).mul(smoothstep(0.028, 0.02, fx)).mul(0.35))).mul(float(1).sub(smoothstep(0.05, 0.075, fx).mul(0.22))); // + cheek planes turning away
+      const lip = smoothstep(0.6, 1.0, vec2(fx.div(0.026), fy.sub(1.588).div(0.007)).length());
+      const fc = mix(vec3(0.36, 0.2, 0.2), vec3(1), lip).mul(eye.mul(brow).mul(nose));
+      return albedo.mul(k).mul(g).mul(select(face, fc, vec3(1)));
     })();
     const topR = select(vFlags.x.greaterThan(1.5), 0.95, select(vFlags.x.greaterThan(0.5), 0.42, 0.84));      // wool coat, nylon puffer, fleece / cotton
     const botR = select(vFlags.y.greaterThan(0.5), 0.9, 0.8);                                                // denim, twill

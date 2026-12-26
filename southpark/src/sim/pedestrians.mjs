@@ -222,7 +222,7 @@ export function createPedestrians(layout, rng, opts = {}) {
     const bn = nodes.findIndex(n => n.busNode && n.z > busStop.z);
     for (const [lx, lz, pose, dh] of [[-1.45, -0.4, 'wait', 0.2], [0.35, -0.42, 'sit', 0], [0.5, 1.2, 'wait', 1.35], [2.95, 0.95, 'wait', 0.85], [-2.7, 0.75, 'strap', -0.55]]) {
       const [x, z] = local(busStop.x, busStop.z, busStop.heading, lx + rng.range(-0.1, 0.1), lz + rng.range(-0.08, 0.08));
-      spots.push({ x, z, y: H.sidewalk, heading: busStop.heading + dh + rng.range(-0.2, 0.2), pose, node: bn, occ: -1, kind: 'bus' });
+      spots.push({ x, z, y: H.sidewalk, heading: busStop.heading + dh + rng.range(-0.2, 0.2), pose: pose === 'strap' && rng.chance(0.5) ? 'stand' : pose, node: bn, occ: -1, kind: 'bus' });
       nodes[bn].spots.push(spots.length - 1);
     }
   }
@@ -278,7 +278,7 @@ export function createPedestrians(layout, rng, opts = {}) {
     p.sex = rng.chance(p.kind === 'courier' || p.kind === 'worker' ? 0.88 : 0.56) ? 'm' : 'f';
     p.h = Math.max(1.55, Math.min(1.95, (p.sex === 'm' ? 1.77 : 1.64) + gauss() * (p.sex === 'm' ? 0.07 : 0.06)));
     p.look = Math.floor(rng.next() * 16777216);
-    const sp = SPEED[p.kind]; SPD[i] = rng.range(sp[0], sp[1]) * (0.92 + 0.08 * p.h / 1.75);
+    const sp = SPEED[p.kind]; SPD[i] = rng.range(sp[0], sp[1]) * (0.92 + 0.08 * p.h / 1.75) * rng.range(0.9, 1.1);
     LAT[i] = rng.range(-1, 1); p.active = true; FADE[i] = 1; LEAVE[i] = 0;
   }
   const edgeFrom = (e, d) => d ? edges[e].b : edges[e].a;
@@ -290,7 +290,7 @@ export function createPedestrians(layout, rng, opts = {}) {
     E[i] = e; DIR[i] = d; HD[i] = Math.atan2(ux, uz); VX[i] = ux * SPD[i]; VZ[i] = uz * SPD[i];
     Y[i] = yAt(X[i], Z[i]); MODE[i] = M_WALK; PREV[i] = -1;
   }
-  const clampLat = (i, ed) => Math.max(-ed.w, Math.min(ed.w, LAT[i] * ed.w + (ed.w > 0.5 ? 0.3 : 0)));
+  const clampLat = (i, ed) => Math.max(-ed.w, Math.min(ed.w, LAT[i] * ed.w + (ed.w > 0.5 ? 0.3 : 0) + (i & 1 ? 0.25 : -0.25))); // own lane: same-way walkers don't stack
   function toSpot(i, k, instant) {
     const sp = spots[k]; sp.occ = i; SPOT[i] = k;
     if (instant) { X[i] = sp.x; Z[i] = sp.z; Y[i] = sp.y; HD[i] = sp.heading; VX[i] = VZ[i] = 0; MODE[i] = M_SPOT; TMR[i] = rng.range(20, 260); }
@@ -321,6 +321,8 @@ export function createPedestrians(layout, rng, opts = {}) {
       let x = rng.next() * tot, e = 0;
       for (; e < nE - 1; e++) { x -= w[e]; if (x <= 0) break; }
       newPerson(i); placeOnEdge(i, e, rng.chance(0.5) ? 1 : 0, rng.next() * edges[e].len);
+      const sp0 = layout.spawn; // the first frame: nobody walking within 16 m of the player
+      if (sp0 && Math.hypot(X[i] - sp0.x, Z[i] - sp0.z) < 16) i--;
     }
     // a night start begins thinned: drop walkers (not the seated / waiting) down to the time-of-day target
     const want = Math.round(N * crowdFraction(opts.minutes ?? 990));
@@ -562,7 +564,11 @@ export function createPedestrians(layout, rng, opts = {}) {
           }
         }
       }
-      { const dx = X[i] - pl.x, dz = Z[i] - pl.z, d = Math.hypot(dx, dz); if (d < 1.3 && d > 1e-6) { const f = (1 - d / 1.3) * 2.2; dvx += dx / d * f; dvz += dz / d * f; } }
+      { // the player: a 1.6 m personal circle, passers sidestep early instead of trailing in line
+        const dx = X[i] - pl.x, dz = Z[i] - pl.z, d = Math.hypot(dx, dz);
+        if (d < 1.6 && d > 1e-6) { const f = (1 - d / 1.6) * 2.6; dvx += dx / d * f; dvz += dz / d * f; }
+        if (d < 4 && d > 1e-6 && (VX[i] * -dx + VZ[i] * -dz) > 0.6 * d * spd) { const s = (i & 1 ? 1 : -1) * 0.5 * (1 - d / 4); dvx += -VZ[i] * s; dvz += VX[i] * s; }
+      }
       if (MODE[i] !== M_TOSPOT && MODE[i] !== M_TONODE) { avoid(i); dvx += _ax; dvz += _az; }
       if (HOLD[i] > 0) { // a car came too close on the crossing: step back toward the curb we came from
         HOLD[i] -= dt;
