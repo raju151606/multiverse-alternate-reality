@@ -618,7 +618,8 @@ export async function build(ctx) {
     let e0 = null, e1 = null;
     if (o.entry && o.entry !== 'none') {
       const ew = w > 5 ? 1.8 : 1.15;
-      if (o.entry === 'c') { e0 = a0 + (w - ew) / 2; } else if (o.entry === 'l') { e0 = a0 + 0.35; } else { e0 = a1 - 0.35 - ew; }
+      if (typeof o.entry === 'number') e0 = Math.max(a0 + 0.35, Math.min(a1 - 0.35 - ew, o.entry - ew / 2));
+      else if (o.entry === 'c') { e0 = a0 + (w - ew) / 2; } else if (o.entry === 'l') { e0 = a0 + 0.35; } else { e0 = a1 - 0.35 - ew; }
       e1 = e0 + ew;
     }
     const segs = e0 === null ? [[a0, a1]] : [[a0, e0], [e1, a1]].filter(s => s[1] - s[0] > 0.2);
@@ -1188,19 +1189,29 @@ export async function build(ctx) {
     return holes;
   }
 
+  // lot.entry (layout): the main door is centred on it, so pedestrians enter where the door is drawn.
+  // Returns its position along facade f, or null; ENTRY_LOG records where each door actually landed.
+  const ENTRY_LOG = [];
+  const entryA = (S, f) => S.lot.entry ? (S.lot.entry.x - f.ox) * f.tx + (S.lot.entry.z - f.oz) * f.tz : null;
+  const logEntry = (S, ea, dc) => { if (ea !== null) ENTRY_LOG.push({ lot: S.lot.id, arch: S.lot.arch, err: Math.abs(dc - ea) }); };
+
   // ---------- VICTORIAN ----------
   function victorian(S) {
     const { fr: f, W, y0, yb, roofY, det, r } = S, n = S.n;
     const sid = B('woodSiding'), tm = B('trim'), wc = S.wallC, tc = S.trimC;
     const ew = 1.6, bp = MAX_PROJ - 0.32;   // bay 0.58 m + its cornice (0.28 m, ends turned 45°) stays ≤ 0.87 m of the 0.9 m limit
-    const e0 = S.entryLeft ? 0.32 : W - 0.32 - ew, e1 = e0 + ew;
-    // bays: one (two on a double lot)
+    const ea = entryA(S, f);
+    const e0 = ea !== null ? Math.max(0.32, Math.min(W - 0.32 - ew, ea - ew / 2)) : S.entryLeft ? 0.32 : W - 0.32 - ew, e1 = e0 + ew;
+    logEntry(S, ea, (e0 + e1) / 2);
+    // bays: one per free run beside the entry wide enough for one (a double lot gets two), the wider run first
     const bays = [];
-    if (W > 9.5) { bays.push([0.35, 0.35 + 3.0]); bays.push([W - 3.35, W - 0.35]); }
-    else {
-      const free0 = S.entryLeft ? e1 + 0.35 : 0.3, free1 = S.entryLeft ? W - 0.3 : e0 - 0.35;
-      const bw = Math.min(3.0, free1 - free0);
-      if (bw > 2.0) { const c = (free0 + free1) / 2; bays.push([c - bw / 2, c + bw / 2]); }
+    {
+      const runs = [[0.3, e0 - 0.35], [e1 + 0.35, W - 0.3]].filter(([p, q]) => q - p > 2.0).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+      for (const [p, q] of runs.slice(0, W > 9.5 ? 2 : 1)) {
+        const bw = Math.min(3.0, q - p), c = W > 9.5 ? (q - p > 3.6 ? (p < e0 ? p + 0.05 + bw / 2 : q - 0.05 - bw / 2) : (p + q) / 2) : (p + q) / 2;
+        bays.push([c - bw / 2, c + bw / 2]);
+      }
+      bays.sort((a, b) => a[0] - b[0]);
     }
     const entryTop = yb + 2.75, dr = S.garage ? 3.5 : 1.9;
     cur.y0 = y0; cur.top = roofY - 0.45;
@@ -1441,10 +1452,18 @@ export async function build(ctx) {
     // ground floor bay types
     const types = new Array(nb).fill(S.groundStyle === 'store' ? 'store' : 'glaze');
     if (S.groundStyle === 'mixed') for (let i = 0; i < nb; i++) types[i] = i % 2 ? 'store' : 'glaze';
+    const ea = front ? entryA(S, f) : null;
     if (front) {
-      const ei = nb === 1 ? 0 : r.chance(0.5) ? 0 : nb - 1;
+      // the entry bay is the one holding lot.entry; the door slides within it onto lot.entry
+      const ei = ea !== null ? Math.max(0, Math.min(nb - 1, Math.floor(ea / bw))) : nb === 1 ? 0 : r.chance(0.5) ? 0 : nb - 1;
       types[ei] = 'entry';
-      if (S.loading && nb >= 2) { let li = ei === 0 ? nb - 1 : 0; if (nb >= 3 && r.chance(0.5)) li = Math.floor(nb / 2); types[li] = 'load'; }
+      // lot.entry near a pilaster: slide that pilaster (all storeys, so the grid stays aligned) to make room for the door
+      if (ea !== null) {
+        const [ia0, ia1] = inner(ei), half = (ia1 - ia0 > 3.2 ? 1.8 : 1.1) / 2 + 0.4;
+        if (ea - half < ia0 && ei > 0) { const d = ia0 - (ea - half); pil[ei] = [pil[ei][0] - d, pil[ei][1] - d]; }
+        if (ea + half > ia1 && ei < nb - 1) { const d = ea + half - ia1; pil[ei + 1] = [pil[ei + 1][0] + d, pil[ei + 1][1] + d]; }
+      }
+      if (S.loading && nb >= 2) { let li = ei < nb / 2 ? nb - 1 : 0; if (nb >= 3 && r.chance(0.5) && Math.floor(nb / 2) !== ei) li = Math.floor(nb / 2); types[li] = 'load'; }
       // a driveway in front of this lot: put the loading door on it
       const dw = driveways.find(d => d.lot === S.lot.id);
       if (dw) { const a = (dw.x - f.ox) * f.tx + (dw.z - f.oz) * f.tz; const bi = Math.max(0, Math.min(nb - 1, Math.floor(a / bw))); if (types[bi] !== 'entry') types[bi] = 'load'; }
@@ -1455,6 +1474,8 @@ export async function build(ctx) {
       const t = types[i];
       if (t === 'entry') {
         const dwid = iw > 3.2 ? 1.8 : 1.1, [cell, lit] = pickCell(r, glazeUse);
+        const m = Math.min(0.4, Math.max(0, (iw - dwid) / 2)), ac = ea !== null ? Math.max(ia0 + dwid / 2 + m, Math.min(ia1 - dwid / 2 - m, ea)) : (ia0 + ia1) / 2;
+        logEntry(S, ea, ac);
         holes.push(doorUnit({ f, a0: ac - dwid / 2, a1: ac + dwid / 2, y0, h: 2.5, r: 0.45, wall: wmk, wc, kind: r.chance(0.6) ? 'glass' : 'metal', doorC: S.doorC || rel('metalPaint', '#3a3a38'), transom: true, cell, lit, flat: S.flat, det, trimC: S.corniceC }));
         // stone surround + canopy sign
         if (det >= 1) {
@@ -1630,8 +1651,21 @@ export async function build(ctx) {
       holes.push(windowUnit({ f, a0: ac - ww / 2, a1: ac + ww / 2, y0: y0 + 1.7, y1: y0 + 3.2, r: 0.18, wall: wmk, wc, head: wmk.startsWith('brick') ? 'soldier' : 'lintel', sill: 'stone', frame: 'steel', cols: 4, rows: 2, cell, lit, flat: S.flat, det, steelC: rel('metalDark', '#2b2d30'), lintelC: ONE }));
       if (det >= 1) bars(f, ac - ww / 2, ac + ww / 2, y0 + 1.7, y0 + 3.2);
     });
+    // the unit nearest lot.entry has its recessed door centred on it
+    const ea = front ? entryA(S, f) : null;
+    // lot.entry near a unit edge: move the party pier between units so the door's unit holds it with its reveals
+    if (ea !== null) {
+      const i = units.findIndex(([u0, u1], k) => ea < u1 + (k < units.length - 1 ? 0.3 : 99));
+      if (i >= 0) {
+        const ew = units[i][1] - units[i][0] > 5 ? 1.8 : 1.15, n0 = ea - ew / 2 - 0.35, n1 = ea + ew / 2 + 0.35;
+        if (n0 < units[i][0] && i > 0 && n0 - 0.6 - units[i - 1][0] > 2.5) { units[i] = [n0, units[i][1]]; units[i - 1] = [units[i - 1][0], n0 - 0.6]; }
+        if (n1 > units[i][1] && i < units.length - 1 && units[i + 1][1] - n1 - 0.6 > 2.5) { units[i] = [units[i][0], n1]; units[i + 1] = [n1 + 0.6, units[i + 1][1]]; }
+      }
+    }
+    const mainU = ea === null ? -1 : units.reduce((bi, [u0, u1], i) => { const d = ea < u0 ? u0 - ea : ea > u1 ? ea - u1 : 0, [b0, b1] = units[bi]; return d < (ea < b0 ? b0 - ea : ea > b1 ? ea - b1 : 0) ? i : bi; }, 0);
     units.forEach(([u0, u1], i) => {
-      const iw = u1 - u0, entry = !front ? 'none' : iw > 4 ? rs.pick(['c', 'l', 'r']) : rs.pick(['l', 'r']);
+      let iw = u1 - u0, entry = !front ? 'none' : iw > 4 ? rs.pick(['c', 'l', 'r']) : rs.pick(['l', 'r']);
+      if (i === mainU) { entry = ea; const ew = iw > 5 ? 1.8 : 1.15; logEntry(S, ea, Math.max(u0 + 0.35, Math.min(u1 - 0.35 - ew, ea - ew / 2)) + ew / 2); }
       const neon = shopKey === 'deli' ? ['liquor', 'open'] : shopKey === 'cafe' || shopKey === 'cafe2' ? ['espresso', 'open'] : shopKey === 'market' ? ['open'] : rs.chance(0.3) ? ['open'] : null;
       holes.push(storefrontUnit({ f, a0: u0, a1: u1, y0, h: 3.5, wall: wmk, wc, trimC: tc, entry, flat: S.flat, det, neon: i === 0 || !front ? neon : (rs.chance(0.3) ? ['open'] : null), seedN: S.lot.seed + i }));
       // sign band
@@ -1724,9 +1758,15 @@ export async function build(ctx) {
     const doors = [];
     if (front) {
       const dw = driveways.find(d => d.lot === S.lot.id);
+      const ea = entryA(S, f);
       if (dw) doors.push((dw.x - f.ox) * f.tx + (dw.z - f.oz) * f.tz);
-      else doors.push(len * r.range(0.3, 0.6));
-      if (len > 15 && r.chance(0.6)) { const a2 = doors[0] < len / 2 ? doors[0] + doorW + r.range(1.2, 3) : doors[0] - doorW - r.range(1.2, 3); if (a2 - doorW / 2 > 0.8 && a2 + doorW / 2 < len - 0.8) doors.push(a2); }
+      else {
+        // keep the roll-up clear of the personnel door at lot.entry
+        let a = len * r.range(0.3, 0.6);
+        if (ea !== null && Math.abs(a - ea) < doorW / 2 + 1.4) { const lo = ea - doorW / 2 - 1.4, hi = ea + doorW / 2 + 1.4; a = lo - 0.6 > doorW / 2 && (ea > len / 2 || hi + doorW / 2 > len - 0.6) ? lo : hi; }
+        doors.push(a);
+      }
+      if (len > 15 && r.chance(0.6)) { const a2 = doors[0] < len / 2 ? doors[0] + doorW + r.range(1.2, 3) : doors[0] - doorW - r.range(1.2, 3); if (a2 - doorW / 2 > 0.8 && a2 + doorW / 2 < len - 0.8 && (ea === null || Math.abs(a2 - ea) > doorW / 2 + 1.4)) doors.push(a2); }
     }
     for (const ac of doors) {
       const a0 = Math.max(0.6, Math.min(len - 0.6 - doorW, ac - doorW / 2));
@@ -1738,7 +1778,11 @@ export async function build(ctx) {
     if (front) {
       const occ = holes.map(h => [h.a0 - 0.4, h.a1 + 0.4]);
       const fits = a => !occ.some(([p, q]) => a + 1.1 > p && a < q);
-      let pa = [0.8, len - 2.0, len / 2].find(a => fits(a) && a > 0.5 && a + 1.1 < len - 0.4);
+      const ea = entryA(S, f);
+      // at lot.entry; if a roll-up (on its driveway) is there, right beside it on the nearer side
+      const near = ea === null ? [] : [ea - 0.5, ...occ.flatMap(([p, q]) => [q, p - 1.1]).sort((a, b) => Math.abs(a + 0.5 - ea) - Math.abs(b + 0.5 - ea))];
+      let pa = [...near, 0.8, len - 2.0, len / 2].find(a => fits(a) && a > 0.5 && a + 1.1 < len - 0.4);
+      if (ea !== null) logEntry(S, ea, pa === undefined ? Infinity : pa + 0.5);
       if (pa !== undefined) {
         holes.push(doorUnit({ f, a0: pa, a1: pa + 1.0, y0, h: 2.2, r: 0.15, wall: wmk, wc, kind: 'metal', doorC: S.doorC, det }));
         const wa = pa + 1.6;
@@ -1898,6 +1942,7 @@ export async function build(ctx) {
   group.userData.windowGlow = glowK;                 // TSL uniform: emissive scale of lit windows (≈0.3 by day, 1 at night)
   let envSeen = tex.mat.windowLit.envMap;
   group.userData.chunks = [...new Set(group.children.map(c => c.name.split(':')[1]))];
+  group.userData.entries = ENTRY_LOG;
   group.userData.stats = (() => {
     let tris = 0, cast = 0, calls = 0;
     const per = {};

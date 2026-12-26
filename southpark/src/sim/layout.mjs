@@ -382,20 +382,29 @@ export const SIGNAL_CYCLE = [ // seconds; 'ns' = streets along Z (2nd, 3rd)
 
 export function createLayout(seed = 2000) {
   const lots = buildLots(seed);
+  const furniture = buildFurniture(seed + 2, lots);
+  const curbs = buildCurbs(seed + 3, lots, furniture);
   // main entrance of every built lot, on its front property line: buildings draws its main door here,
-  // pedestrians enter and leave here. Offset along the frontage from the lot's own seed (deterministic).
+  // pedestrians enter and leave here. Deterministic from the lot's own seed.
   for (const l of lots) {
     if (l.arch === 'parking') continue;
     const alongX = l.front === '+z' || l.front === '-z';
-    const a0 = alongX ? l.x0 : l.z0, a1 = alongX ? l.x1 : l.z1;
+    const a0 = alongX ? l.x0 : l.z0, a1 = alongX ? l.x1 : l.z1, len = a1 - a0;
     const u = ((l.seed >>> 8) % 1000) / 1000 - 0.5;               // −0.5..0.5
-    const a = (a0 + a1) / 2 + u * Math.max(0, (a1 - a0) - 5) * 0.5; // stay ≥ 2.5 m from the lot corners
+    let a;
+    if (l.arch === 'victorian') a = u < 0 ? a0 + 1.6 : a1 - 1.6;   // SF Victorians: side entry beside the bay
+    else a = (a0 + a1) / 2 + u * Math.max(0, len - 5) * 0.5;       // stay ≥ 2.5 m from the lot corners
+    if (l.arch === 'industrial') {                                  // keep the personnel door ≥ 3.5 m from the curb driveway
+      const d = curbs.driveways.find(dw => dw.lot === l.id);
+      if (d && Math.abs(d.along - a) < d.width / 2 + 3.5) {
+        const lo = d.along - d.width / 2 - 3.5, hi = d.along + d.width / 2 + 3.5;
+        a = (lo - a0 >= 2.5) && (lo - a0 >= a1 - hi) ? lo : Math.min(hi, a1 - 2.5);
+      }
+    }
     const fx = l.front === '+x' ? l.x1 : l.front === '-x' ? l.x0 : null;
     const fz = l.front === '+z' ? l.z1 : l.front === '-z' ? l.z0 : null;
     l.entry = alongX ? { x: a, z: fz } : { x: fx, z: a };
   }
-  const furniture = buildFurniture(seed + 2, lots);
-  const curbs = buildCurbs(seed + 3, lots, furniture);
   return {
     seed, H, STREET, SP, BLOCK, MARKINGS, streets, streetById, STREET_EXTENT,
     lots,
