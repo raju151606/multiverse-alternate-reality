@@ -59,6 +59,7 @@ export async function build(ctx) {
   // depth offset, wind, wetness); textures are shared with the library.
   // =====================================================================================
   const matCache = new Map();
+  const libOwned = new Set(); // library-cached materials handed out by tex.* factories (asphaltTracks): never disposed here
   const COPY = ['color', 'map', 'normalMap', 'normalScale', 'roughness', 'roughnessMap', 'metalness', 'metalnessMap', 'aoMap',
     'aoMapIntensity', 'emissive', 'emissiveMap', 'emissiveIntensity', 'side', 'transparent', 'opacity', 'alphaTest', 'alphaMap',
     'envMap', 'envMapIntensity', 'bumpMap', 'bumpScale', 'clearcoat', 'clearcoatRoughness', 'sheen', 'flatShading'];
@@ -87,6 +88,7 @@ export async function build(ctx) {
     if (matCache.has(key)) return matCache.get(key);
     if (name === 'roadSigns') return roadSignsMat();
     const src = v.tracks ? tex.asphaltTracks('asphalt', v.tracks) : name === 'paintVC' ? tex.mat.paintGreen : tex.mat[name];
+    if (v.tracks) libOwned.add(src); // cached in the library's trackCache: a rebuild gets this same object back
     let m = src;
     const needDecal = v.decal && !src.polygonOffset;
     if (v.ao || needDecal || v.wind) {
@@ -2099,7 +2101,8 @@ export async function build(ctx) {
   // =====================================================================================
   // 10. Grass: instanced blades, camera-following nested tiles, TSL wind (one draw call)
   // =====================================================================================
-  const grass = OFF.has('grass') ? null : buildGrass();
+  // low: no blades at all (sparse blades read as green spikes); the lawn texture carries the park
+  const grass = OFF.has('grass') || q === 0 ? null : buildGrass();
   function grassMask() {
     // R = blade coverage (lawn edge, path edges with blades spilling 5–8 cm over, trunks, playground,
     // bench feet), G = wear (trodden strips along paths, in front of benches, around trunks), B = clumps
@@ -2138,8 +2141,8 @@ export async function build(ctx) {
   function buildGrass() {
     // nested rings around the camera: [outer radius m, blades, width scale]; high 48k, medium 27k, low 14k blades.
     // Blades live only near the camera and fade (height and colour) into the lawn texture by FADE[1] m.
-    const LEVELS = [[[3, 5500, 1], [6, 5000, 1.4], [9, 3500, 1.9]], [[4, 10000, 0.95], [8, 9000, 1.3], [13, 8000, 2]], [[4, 18000, 0.85], [8, 15000, 1.2], [15, 15000, 1.8]]][q];
-    const FADE = [[5.5, 9], [8, 13], [9, 15]][q];
+    const LEVELS = [null /* low: no blades */, [[4, 10000, 0.95], [8, 9000, 1.3], [13, 8000, 2]], [[4, 18000, 0.85], [8, 15000, 1.2], [15, 15000, 1.8]]][q];
+    const FADE = [null, [8, 13], [9, 15]][q];
     const N = LEVELS.reduce((a, l) => a + l[1], 0);
     const g = new THREE.InstancedBufferGeometry();
     // one triangle per blade (base pair + tip): the wind bends it at the tip
@@ -2250,9 +2253,9 @@ export async function build(ctx) {
 
   return {
     group,
-    /** free everything this module created; shared library materials and textures (tex.mat) are left alone */
+    /** free everything this module created; library materials (tex.mat, cached tex.asphaltTracks) and textures are left alone */
     dispose() {
-      const shared = new Set(Object.values(tex.mat)), mats = new Set(), texs = new Set();
+      const shared = new Set([...Object.values(tex.mat), ...libOwned]), mats = new Set(), texs = new Set();
       group.traverse(o => {
         if (!o.isMesh) return;
         o.geometry?.dispose();

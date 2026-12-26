@@ -29,3 +29,5 @@ Each accepted layer change gets one line: date, layer, what changed, why, and th
 | 2026-12-26 | Budget | only poles, signal heads and trees cast; low tier merges paints and chunks | shadow share 55%; low barely cheaper | casters 20% high / 11% low; low 75 → 50 calls |
 | 2026-12-26 | Layout | driveways and painted curbs in layout.curbs; parking keeps them clear; MARKINGS shared | 50 parked cars over driveways and red/yellow curbs | conflicts 50 → 0 |
 | 2026-12-26 | Phase 1 | **textures PASS, roads PASS** (Judge A look round 3, Judge B engineering round 3) | — | high 87 calls / 236k, low 50 / 153k; first load ≈ 6.9 MB |
+| 2026-12-26 | 8 Grass | no grass blades on low; the lawn texture carries the park | sparse blades read as green spikes (dense-ring variant tried, still spiky) | low 50 → 49 calls, 153k → 139k tris |
+| 2026-12-26 | Code | roads.dispose() leaves library-cached track materials alone | rebuild would reuse a disposed material | — |
