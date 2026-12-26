@@ -655,6 +655,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   tile.water = tile.gutterWater = 1;
   atlas.puddle = { cells: [[0, 0, 1, 1]], note: '0–1 UV quad a few mm above asphalt; soft irregular edge via opacity' };
 
+  let storefrontTex = null; // shop-interior canvas behind storefrontGlass
   // ================================================================ BUILDINGS
   pbr('brickRed', 'red_brick_03', { target: '#8e4a36', tintK: 0.55, parallax: 0.012, soot: 0.35, macro: [0.12, 0.15, 0.35] });
   pbr('brickOxblood', 'brick_wall_10', { target: '#7a3b2e', tintK: 0.55, parallax: 0.012, soot: 0.3, macro: [0.12, 0.15, 0.35] });
@@ -833,6 +834,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     const sample = (local, level) => { const t = texture(st, local); return (level ? t.level(level) : t).rgb; };
     interiorMaterial('storefrontGlass', st, fract(g), sample, room, { dayDim: 0.4, emissive: 0.25 });
     tile.storefrontGlass = [4, 3];
+    storefrontTex = st; // exposed as tex.tex.storefront (created via makeCanvasTexture → tracked, freed by dispose())
   }
 
   // ---- awning canvas (white-based weave, 1 m tile) ----
@@ -1210,7 +1212,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
       return t[k];
     },
   });
-  const texs = { envMap, atlas, windowLit: winAtlas.t, groundDecals: mats.groundDecals.map, wallDecals: mats.wallDecals.map, ripple: rippleTex, sets };
+  const texs = { envMap, atlas, storefront: storefrontTex, windowLit: winAtlas.t, groundDecals: mats.groundDecals.map, wallDecals: mats.wallDecals.map, ripple: rippleTex, sets };
   stats.buildMs = Math.round(performance.now() - tBuild);
   stats.ms = Math.round(performance.now() - T0);
   stats.gpuMB = +(stats.gpuBytes / 1048576).toFixed(1);
