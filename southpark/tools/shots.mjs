@@ -1,5 +1,5 @@
 // Judges' tool: build, then capture the standard viewpoints + perf stats.
-// Usage: node tools/shots.mjs [cam ...] [--t=17:05] [--out=shots] [--w=1280 --h=720] [--q=low] [--gpu=webgpu]
+// Usage: node tools/shots.mjs [cam ...] [--t=17:05] [--out=shots] [--w=1280 --h=720] [--q=low] [--off=ssr,bloom] [--gpu=webgpu]
 // Headless WebGPU (SwiftShader) renders but screenshots blank, so shots default to the WebGL2 fallback backend.
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -23,7 +23,7 @@ page.on('console', m => { if (['error', 'warning'].includes(m.type())) logs.push
 page.on('pageerror', e => logs.push('[pageerror] ' + e.message));
 const results = {};
 for (const cam of cams) {
-  const q = new URLSearchParams({ shot: '1', pause: '1', ...(cam !== 'player' ? { cam } : {}), ...(opt.t ? { t: opt.t } : {}), ...(opt.q ? { q: opt.q } : {}), ...(opt.gpu === 'webgpu' ? {} : { gl: '1' }) });
+  const q = new URLSearchParams({ shot: '1', pause: '1', ...(cam !== 'player' ? { cam } : {}), ...(opt.t ? { t: opt.t } : {}), ...(opt.q ? { q: opt.q } : {}), ...(opt.off ? { off: opt.off } : {}), ...(opt.gpu === 'webgpu' ? {} : { gl: '1' }) });
   const t0 = Date.now();
   await page.goto(baseUrl + '?' + q);
   await page.waitForFunction(() => window.__ready, null, { timeout: 120000 });
