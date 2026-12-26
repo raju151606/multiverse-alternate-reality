@@ -14,6 +14,7 @@ export const names = {
   startupA:    { real: null, alt: 'Pixelvault.com', kind: 'startup' },
   startupB:    { real: null, alt: 'Fogline Networks', kind: 'startup' },
   startupC:    { real: null, alt: 'Loftware Labs', kind: 'startup' },
+  cabCompany:  { real: 'Yellow Cab', alt: 'Bay Cab', kind: 'taxi', verified: false }, // SF's Yellow Cab Cooperative ran in 2000; check against the history research
   // Newspaper boxes (roads builder reads these for mastheads). All four papers were sold in SF in 2000; dates not yet checked against the history research.
   paperA:      { real: 'San Francisco Chronicle', alt: 'Bay City Chronicle', kind: 'newspaper', verified: false },
   paperB:      { real: 'San Francisco Examiner', alt: 'Golden Gate Examiner', kind: 'newspaper', verified: false },
