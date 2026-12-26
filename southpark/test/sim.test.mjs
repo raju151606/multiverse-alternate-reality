@@ -41,3 +41,140 @@ test('sim code never imports three.js or touches the DOM', () => {
     assert.ok(!/\b(window|document|performance\.now|Date\.now|Math\.random)\b/.test(src), f + ' uses DOM/wall clock/unseeded random');
   }
 });
+
+// ======================================================================================================
+// traffic (CARS builder): cars stop at red; no two cars overlap; cars stay on lanes; yield to the player;
+// deterministic; parked cars fill the curbs without overlapping; step cost.
+// ======================================================================================================
+import { createTraffic, KINDS } from '../src/sim/traffic.mjs';
+import { createLayout } from '../src/sim/layout.mjs';
+import { makeRng } from '../src/sim/rng.mjs';
+import { signalPhase } from '../src/sim/world.mjs';
+
+const carCorners = (c) => {
+  const k = KINDS[c.kind], fx = Math.sin(c.heading), fz = Math.cos(c.heading), rx = fz, rz = -fx;
+  return [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([a, b]) => [c.x + fx * k.L / 2 * a + rx * k.W / 2 * b, c.z + fz * k.L / 2 * a + rz * k.W / 2 * b]);
+};
+const separated = (A, B) => {
+  for (const P of [A, B]) for (let i = 0; i < 4; i++) {
+    const p = P[i], q = P[(i + 1) % 4], nx = q[1] - p[1], nz = p[0] - q[0];
+    let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (const v of A) { const d = v[0] * nx + v[1] * nz; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+    for (const v of B) { const d = v[0] * nx + v[1] * nz; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+    if (a1 < b0 || b1 < a0) return true;
+  }
+  return false;
+};
+/** A headless stand-in for world.mjs: only the state fields traffic reads. phaseFn(t, signal) → phase. */
+function fakeWorld(layout, phaseFn, player = { x: 1e4, z: 1e4 }) {
+  const state = { t: 0, time: { minutes: 990 }, player, peds: [], signals: layout.signals.map(s => ({ id: s.id, x: s.x, z: s.z, phase: 'all-red' })) };
+  return { layout, state, tick(dt) { state.t += dt; state.signals.forEach((s, i) => { s.phase = phaseFn(state.t, layout.signals[i]); }); } };
+}
+const runTraffic = (seed, secs, phaseFn, player) => {
+  const layout = createLayout(2000), tr = createTraffic(layout, makeRng(seed)), w = fakeWorld(layout, phaseFn, player);
+  const frames = [];
+  for (let i = 0; i < secs * 60; i++) { w.tick(FIXED_DT); tr.step(FIXED_DT, w); if (i % 15 === 0) frames.push(tr.cars.map(c => ({ ...c }))); }
+  return { layout, tr, frames };
+};
+
+test('traffic: cars stop at red (ns held red) and queue at the stop bars', () => {
+  const { layout, frames } = runTraffic(11, 90, () => 'ew-green');
+  const bar = layout.STREET.halfWidth + 4.85; // painted bar (roads.mjs): 4.4–4.85 m behind the box edge
+  let violations = 0, queued = 0;
+  for (let f = 1; f < frames.length; f++) for (const c of frames[f]) {
+    const p = frames[f - 1][c.id];
+    if (Math.hypot(p.x - c.x, p.z - c.z) > 5) continue; // respawned
+    const fz = Math.cos(c.heading);
+    if (Math.abs(fz) < 0.95) continue;                   // only cars driving along Z (2nd / 3rd)
+    for (const s of layout.signals) {
+      if (Math.abs(c.x - s.x) > layout.STREET.halfWidth) continue;
+      const hl = KINDS[c.kind].L / 2, b = s.z - Math.sign(fz) * bar;
+      const fr = c.z + fz * hl - b, pfr = p.z + Math.cos(p.heading) * hl - b;
+      if (pfr * Math.sign(fz) < -0.3 && fr * Math.sign(fz) > 0.3) violations++;
+      if (f === frames.length - 1 && c.speed < 0.1 && Math.abs(fr) < 30) queued++;
+    }
+  }
+  assert.equal(violations, 0, 'cars crossed a red stop bar');
+  assert.ok(queued >= 4, `cars queue at red (${queued})`);
+});
+
+test('traffic: no two cars overlap, moving or parked (real world, 120 s)', async () => {
+  const w = await createWorld({ seed: 2000 });
+  const pc = w.state.parked.map(carCorners);
+  for (let i = 0; i < pc.length; i++) for (let j = i + 1; j < pc.length; j++) {
+    const a = w.state.parked[i], b = w.state.parked[j];
+    if (Math.hypot(a.x - b.x, a.z - b.z) < 7) assert.ok(separated(pc[i], pc[j]), `parked ${i}/${j} overlap`);
+  }
+  for (let i = 0; i < 120 * 60; i++) {
+    w.step(FIXED_DT, {});
+    if (i % 20) continue;
+    const cs = w.state.cars, cc = cs.map(carCorners);
+    for (let a = 0; a < cs.length; a++) {
+      for (let b = a + 1; b < cs.length; b++) if (Math.hypot(cs[a].x - cs[b].x, cs[a].z - cs[b].z) < 7) assert.ok(separated(cc[a], cc[b]), `cars ${a}/${b} overlap at t=${i / 60}`);
+      for (let p = 0; p < pc.length; p++) { const q = w.state.parked[p]; if (Math.hypot(cs[a].x - q.x, cs[a].z - q.z) < 6) assert.ok(separated(cc[a], pc[p]), `car ${a} hits parked ${p}`); }
+    }
+  }
+});
+
+test('traffic: cars stay on lanes (road surface, smooth headings, one-way respected)', () => {
+  const { layout, frames } = runTraffic(5, 120, (t, s) => signalPhase(t, s.offset).phase);
+  const { SP } = layout;
+  for (let f = 0; f < frames.length; f++) for (const c of frames[f]) {
+    const inStubMouth = Math.abs(c.z) < SP.stub.roadHalf; // surfaceAt calls the stub crossing of the outer sidewalk 'sidewalk'
+    assert.ok(layout.surfaceAt(c.x, c.z) === 'road' || inStubMouth, `car ${c.id} off road at ${c.x.toFixed(1)},${c.z.toFixed(1)}`);
+    for (const s of layout.streets) if (s.oneWay) {
+      const lat = s.axis === 'z' ? c.x - s.at : c.z - s.at, dirAlong = s.axis === 'z' ? Math.cos(c.heading) : Math.sin(c.heading);
+      if (Math.abs(lat) < layout.STREET.halfWidth && Math.abs(dirAlong) > 0.9) assert.ok(Math.sign(dirAlong) === s.flow, `car ${c.id} against one-way ${s.id}`);
+    }
+    if (f > 0) {
+      const p = frames[f - 1][c.id];
+      if (Math.hypot(p.x - c.x, p.z - c.z) < 5) { const dh = Math.abs(Math.atan2(Math.sin(c.heading - p.heading), Math.cos(c.heading - p.heading))); assert.ok(dh < 0.6, `car ${c.id} heading jump ${dh}`); }
+    }
+  }
+});
+
+test('traffic: cars brake for the player standing in a lane, never pass through', () => {
+  const layout = createLayout(2000);
+  const lane = layout.lanes.find(l => l.street === 'second' && l.dir === 1 && l.curbSide); // southbound curb lane
+  const player = { x: lane.p0.x, z: 40 };
+  const { frames } = runTraffic(3, 120, () => 'ns-green', player);
+  let waiting = 0;
+  for (const fr of frames) for (const c of fr) {
+    const k = KINDS[c.kind], fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+    const dx = player.x - c.x, dz = player.z - c.z, along = dx * fx + dz * fz, lat = dx * fz - dz * fx;
+    assert.ok(!(Math.abs(along) < k.L / 2 + 0.3 && Math.abs(lat) < k.W / 2 + 0.3), `car ${c.id} drove into the player`);
+  }
+  for (const c of frames[frames.length - 1]) if (Math.abs(c.x - player.x) < 1 && c.z < player.z && player.z - c.z < 8 && c.speed < 0.2) waiting++;
+  assert.ok(waiting >= 1, 'a car waits behind the player');
+});
+
+test('traffic: deterministic for the same seed and inputs', () => {
+  const ph = (t, s) => signalPhase(t, s.offset).phase;
+  const a = runTraffic(42, 40, ph), b = runTraffic(42, 40, ph);
+  assert.deepEqual(a.frames, b.frames);
+  assert.deepEqual(a.tr.parked, b.tr.parked);
+  const c = runTraffic(43, 5, ph);
+  assert.notDeepEqual(a.frames[10], c.frames[10]);
+});
+
+test('traffic: parked cars fill the curbs with a period mix; state shape', async () => {
+  const w = await createWorld({ seed: 2000 });
+  const { parked, cars } = w.state;
+  assert.ok(parked.length >= 0.45 * w.layout.parking.length, `parked ${parked.length}/${w.layout.parking.length}`);
+  const kinds = new Set(parked.map(p => p.kind));
+  for (const k of ['sedan', 'compact', 'pickup', 'van', 'boxy']) assert.ok(kinds.has(k), 'parked kind ' + k);
+  assert.ok(cars.length >= 24 && cars.length <= 36, 'pool size');
+  for (const c of cars) for (const f of ['id', 'x', 'z', 'heading', 'speed', 'kind', 'color', 'braking', 'signalLeft', 'signalRight', 'lights']) assert.ok(f in c, 'car field ' + f);
+  assert.ok(cars.some(c => c.kind === 'cab'), 'a yellow cab drives');
+});
+
+test('traffic: step cost for the pool stays under budget', () => {
+  const layout = createLayout(2000), tr = createTraffic(layout, makeRng(9)), w = fakeWorld(layout, (t, s) => signalPhase(t, s.offset).phase);
+  w.state.peds = Array.from({ length: 120 }, (_, i) => ({ x: (i % 12) * 20 - 120, z: Math.floor(i / 12) * 18 - 90 }));
+  for (let i = 0; i < 600; i++) { w.tick(FIXED_DT); tr.step(FIXED_DT, w); }
+  const t0 = performance.now(), N = 1800;
+  for (let i = 0; i < N; i++) { w.tick(FIXED_DT); tr.step(FIXED_DT, w); }
+  const ms = (performance.now() - t0) / N;
+  console.log(`# traffic step: ${ms.toFixed(3)} ms for ${tr.cars.length} cars + 120 peds`);
+  assert.ok(ms < 1.0, `traffic step ${ms} ms`);
+});

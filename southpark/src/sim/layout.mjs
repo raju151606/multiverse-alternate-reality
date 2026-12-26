@@ -301,12 +301,19 @@ function buildLanes() {
 }
 
 // ---------- parking slots ----------
+// Road-marking positions shared by roads (paint) and traffic (where cars stop).
+export const MARKINGS = {
+  signalBarFromBox: 4.85, // signal stop bar: this far behind the junction box edge (curb line)
+  stubBarInset: 1.65,     // stub stop bar: this far inside the block property line
+};
+
 function buildParking() {
   const slots = [];
   const PL = STREET.halfWidth - STREET.parking / 2; // 7.8
   for (const s of streets) for (const side of [-1, 1]) {
     for (let a = -STREET_EXTENT + 10; a < STREET_EXTENT - 10; a += 6.4) {
-      if ([-125, 125, -84, 84].some(c => Math.abs(a - c) < STREET.propertyOffset + 4)) continue;
+      // skip only where a cross street meets this one (not every crossing coordinate on every street)
+      if (streets.some(c => c.axis !== s.axis && Math.abs(a - c.at) < STREET.propertyOffset + 4)) continue;
       if (s.axis === 'z' && Math.abs(a) < SP.stub.walkHalf + 3 && side === Math.sign(-s.at)) continue;
       // heading: parked with traffic flow on that side (right-hand)
       let heading;
@@ -340,7 +347,7 @@ export const SIGNAL_CYCLE = [ // seconds; 'ns' = streets along Z (2nd, 3rd)
 export function createLayout(seed = 2000) {
   const lots = buildLots(seed);
   return {
-    seed, H, STREET, SP, BLOCK, streets, streetById, STREET_EXTENT,
+    seed, H, STREET, SP, BLOCK, MARKINGS, streets, streetById, STREET_EXTENT,
     lots,
     park: buildPark(seed + 1),
     furniture: buildFurniture(seed + 2, lots),
