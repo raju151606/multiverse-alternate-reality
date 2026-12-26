@@ -1207,6 +1207,8 @@ export async function build(ctx) {
     const bays = [];
     {
       const runs = [[0.3, e0 - 0.35], [e1 + 0.35, W - 0.3]].filter(([p, q]) => q - p > 2.0).sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]));
+      // a double lot with a side entry has one long run: it takes both bays, one at each end
+      if (W > 9.5 && runs.length && runs[0][1] - runs[0][0] >= 6.8 && (runs.length < 2 || runs[1][1] - runs[1][0] < 2.6)) { const [p, q] = runs[0]; bays.push([p + 0.05, p + 3.05], [q - 3.05, q - 0.05]); runs.length = 0; }
       for (const [p, q] of runs.slice(0, W > 9.5 ? 2 : 1)) {
         const bw = Math.min(3.0, q - p), c = W > 9.5 ? (q - p > 3.6 ? (p < e0 ? p + 0.05 + bw / 2 : q - 0.05 - bw / 2) : (p + q) / 2) : (p + q) / 2;
         bays.push([c - bw / 2, c + bw / 2]);
