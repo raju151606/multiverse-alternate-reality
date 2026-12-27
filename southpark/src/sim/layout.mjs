@@ -203,7 +203,7 @@ function buildFurniture(seed, lots) {
   const rng = makeRng(seed);
   const f = [];
   const PO = STREET.propertyOffset, HW = STREET.halfWidth;
-  const curbIn = HW + 0.6;        // furniture line on outer-street sidewalks
+  const curbIn = HW + 1.15;       // furniture line on outer-street sidewalks (≥ 0.8 m clear of parked cars: play-test wedge)
   const nearIntersection = (a, at) => Math.abs(Math.abs(a) - Math.abs(at)) < PO + 6;
   for (const s of streets) {
     const cross = s.axis === 'z' ? [-84, 84] : [-125, 125];
@@ -247,11 +247,11 @@ function buildFurniture(seed, lots) {
     return pts;
   };
   for (const p of ring(SP.innerCurb - 0.5, 22, 5)) f.push({ kind: 'parklamp', x: p.x, z: p.z, heading: p.heading });
-  for (const p of ring(SP.outerCurb + 0.6, 34, 12)) {
+  for (const p of ring(SP.outerCurb + 1.15, 34, 12)) {
     if (Math.abs(p.z) < SP.stub.walkHalf + 2 && Math.abs(p.x) > SP.straightHalf) continue;
     f.push({ kind: 'streetlight', x: p.x, z: p.z, heading: p.heading - Math.PI / 2 });
   }
-  for (const p of ring(SP.outerCurb + 0.9, 17, 3)) {
+  for (const p of ring(SP.outerCurb + 1.15, 17, 3)) {
     if (Math.abs(p.z) < SP.stub.walkHalf + 2 && Math.abs(p.x) > SP.straightHalf) continue;
     if (rng.chance(0.4)) f.push({ kind: 'streettree', x: p.x, z: p.z, heading: 0, seed: Math.floor(rng.next() * 1e9) });
   }
