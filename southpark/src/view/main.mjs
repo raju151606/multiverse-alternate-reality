@@ -170,7 +170,7 @@ addEventListener('resize', resize); resize();
 let acc = 0, last = performance.now(), frames = 0, fpsT = 0, fps = 0;
 const stats = window.__stats = { calls: 0, triangles: 0, fps: 0, textures: 0, geometries: 0, frames: 0 };
 function frame(now = performance.now()) {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; // rAF time can predate `last` on the first frame
   readInput();
   if (!paused) {
     acc += dt;
