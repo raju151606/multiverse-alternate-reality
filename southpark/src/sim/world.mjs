@@ -1,6 +1,6 @@
 // The world simulation. Deterministic, headless, no three.js / DOM. See RULEBOOK.md §5.
 import { makeRng } from './rng.mjs';
-import { createLayout, SIGNAL_CYCLE } from './layout.mjs';
+import { createLayout, SIGNAL_CYCLE, STREET } from './layout.mjs';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { createColliders } from './collide.mjs';
 import { createTraffic, KINDS } from './traffic.mjs';
@@ -34,6 +34,7 @@ export async function createWorld(opts = {}) {
   const ground = phys.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   phys.createCollider(RAPIER.ColliderDesc.cuboid(600, 0.5, 600).setTranslation(0, -0.5, 0), ground);
   // curbs/sidewalks are handled as smooth height in groundHeight(); the controller uses autostep for them.
+  const BOUND = { x: 125 + STREET.propertyOffset, z: 84 + STREET.propertyOffset }; // far property lines of the outer streets
   const grid = createColliders(); // cheap 2D mirror for sim-internal queries (traffic, peds)
   const colliders = {
     get count() { return grid.count; },
@@ -62,8 +63,11 @@ export async function createWorld(opts = {}) {
   };
   for (const l of layout.lots) if (l.arch !== 'parking') colliders.addBox(l.x0, l.z0, l.x1, l.z1, 'lot:' + l.id);
   const R = { streetlight: 0.2, parklamp: 0.15, hydrant: 0.25, streettree: 0.35, trashcan: 0.35, mailbox: 0.35, payphone: 0.4, newsbox: 0.3, busstop: 0.6, stopsign: 0.08, meter: 0.08 };
-  for (const f of layout.furniture) if (R[f.kind]) colliders.addCircle(f.x, f.z, R[f.kind], f.kind);
-  for (const t of layout.park.trees) colliders.addCircle(t.x, t.z, 0.45, 'tree');
+  // poles and trees stand 7 m tall so the camera ray meets them too (the camera rides at ~3 m)
+  for (const f of layout.furniture) if (R[f.kind]) colliders.addCircle(f.x, f.z, R[f.kind], f.kind, 7);
+  for (const t of layout.park.trees) colliders.addCircle(t.x, t.z, 0.45, 'tree', 7);
+  // park benches: 1.8 m × 0.6 m seat, knee high (the player could walk through them)
+  for (const b of layout.park.benches) colliders.addOrientedBox(b.x, b.z, 0.3, 0.9, (b.heading ?? 0) + Math.PI / 2, 0.9, 'bench');
 
   const traffic = createTraffic(layout, rng.fork('traffic'));
   traffic.colliders?.(colliders);
@@ -134,12 +138,21 @@ export async function createWorld(opts = {}) {
     controller.computeColliderMovement(pCol, { x: vx * dt, y: dy, z: vz * dt });
     const m = controller.computedMovement();
     const t = pBody.translation();
-    const nx = t.x + m.x, nz = t.z + m.z;
+    // play area: the block and its four outer streets, out to the far property lines (beyond is context only)
+    const nx = Math.max(-BOUND.x, Math.min(BOUND.x, t.x + m.x)), nz = Math.max(-BOUND.z, Math.min(BOUND.z, t.z + m.z));
     const ny = Math.max(gy, t.y - 0.9 + m.y);
     pBody.setNextKinematicTranslation({ x: nx, y: ny + 0.9, z: nz });
     p.x = nx; p.z = nz; p.y = ny;
     p.moving = p.speed > 0.15; p.running = running && p.moving;
   }
+
+  /** Put the player somewhere (quality reload keeps the player's place). */
+  world.placePlayer = function (x, z, heading) {
+    const p = state.player;
+    p.x = Math.max(-BOUND.x, Math.min(BOUND.x, x)); p.z = Math.max(-BOUND.z, Math.min(BOUND.z, z));
+    p.y = layout.groundHeight(p.x, p.z); if (heading !== undefined) p.heading = heading;
+    pBody.setTranslation({ x: p.x, y: p.y + 0.9, z: p.z }, true); pBody.setNextKinematicTranslation({ x: p.x, y: p.y + 0.9, z: p.z });
+  };
 
   world.step = function step(dt, input = {}) {
     state.t += dt;

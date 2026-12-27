@@ -13,12 +13,18 @@ html,body{margin:0;height:100%;background:#1a1612;overflow:hidden;font-family:"H
 body.ready #loading{opacity:0;pointer-events:none}
 body.ready.shot #loading{display:none}
 body.nohud #hud{display:none}
+#hud-help{position:absolute;left:22px;bottom:20px;font-size:13px;line-height:1.7;letter-spacing:.03em;color:#fffd;text-shadow:0 1px 3px #000a;transition:opacity 1.5s}
+#hud-help b{display:inline-block;min-width:1.6em;padding:0 .35em;margin-right:.35em;border:1px solid #fff6;border-radius:3px;font-weight:600;text-align:center}
+#hud-help.faded{opacity:0}
+#hud-toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);font-size:14px;letter-spacing:.08em;color:#fff;text-shadow:0 1px 3px #000a;transition:opacity .6s;opacity:0}
+#hud-toast.on{opacity:1}
+body.shot #hud-help,body.shot #hud-toast{display:none}
 /* FINISHING_STYLES */
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="South Park, San Francisco. WASD to walk, drag to look."></canvas>
-<div id="hud"><div id="hud-clock"></div><!-- FINISHING_HUD --></div>
+<div id="hud"><div id="hud-clock"></div><div id="hud-toast"></div><div id="hud-help"><div><b>W A S D</b>walk &nbsp; <b>Shift</b>run &nbsp; <b>drag</b>look &nbsp; <b>wheel</b>zoom</div><div><b>T</b>fast time &nbsp; <b>Q</b>quality &nbsp; <b>H</b>hide HUD &nbsp; <b>F1</b>help</div></div><!-- FINISHING_HUD --></div>
 <div id="loading">SOUTH PARK · SAN FRANCISCO · 2000</div>
 <script>/* GAME_CODE */</script>
 </body>
