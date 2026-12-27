@@ -94,10 +94,10 @@ addEventListener('blur', () => keys.clear());
 
 const help = document.getElementById('hud-help'), toastEl = document.getElementById('hud-toast');
 let toastT = 0;
-function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 1800); }
+function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), 2600); }
 if (resume) help.classList.add('faded'); // controls hint: fades 12 s after the first frame, once the player has moved
 let helpT = 0, helpMoved = false;
-if (resume) setTimeout(() => toast('QUALITY: ' + quality.toUpperCase()), 300);
+let resumeToast = !!resume; // shown once the first frames are up, so it isn't lost during the reload
 const cam = { yaw: resume?.yaw ?? world.state.player.heading + Math.PI, pitch: 0.28, dist: 5.2, x: 0, y: 0, z: 0, init: false };
 let dragging = false, lastX = 0, lastY = 0;
 canvas.addEventListener('pointerdown', e => {
@@ -186,13 +186,14 @@ function updateCamera(dt) {
   for (const side of [0, 0.35, -0.35]) {
     const ox = cam.x + Math.cos(cam.yaw) * side, oz = cam.z - Math.sin(cam.yaw) * side;
     const h1 = world.raycast(ox, cam.y, oz, dx, dy, dz, cam.dist + 0.3), h2 = rayBoxes(ox, cam.y, oz, dx, dy, dz, cam.dist + 0.3);
-    for (const hit of [h1, h2]) if (hit !== null) dist = Math.min(dist, Math.max(0.8, hit - 0.3));
+    for (const hit of [h1, h2]) if (hit !== null) dist = Math.min(dist, Math.max(1.2, hit - 0.3));
   }
   camDist += (dist - camDist) * Math.min(1, dt * (dist < camDist ? 20 : 3));
   dist = camDist;
+  const lift = Math.max(0, (cam.dist - dist) / cam.dist) * 0.45; // up to +0.45 m when the wall pulls the camera in
   camera.position.set(
     cam.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist,
-    Math.max(world.layout.groundHeight(cam.x, cam.z) + 0.4, cam.y + Math.sin(cam.pitch) * dist),
+    Math.max(world.layout.groundHeight(cam.x, cam.z) + 0.4, cam.y + lift + Math.sin(cam.pitch) * dist),
     cam.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dist);
   camera.lookAt(cam.x, cam.y + 0.1, cam.z);
   if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }
@@ -226,7 +227,7 @@ function frame(now = performance.now()) {
   frames++; fpsT += dt; if (fpsT > 1) { fps = frames / fpsT; frames = 0; fpsT = 0; }
   Object.assign(stats, { calls: renderer.info.render.drawCalls, triangles: renderer.info.render.triangles, fps: Math.round(fps), textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, backend: window.__backend });
   stats.frames++; const P_ = world.state.player; stats.player = { x: +P_.x.toFixed(2), z: +P_.z.toFixed(2), h: +P_.heading.toFixed(2) };
-  if (stats.frames === 8) { window.__ready = true; document.body.classList.add('ready'); helpT = performance.now(); }
+  if (stats.frames === 8) { window.__ready = true; document.body.classList.add('ready'); helpT = performance.now(); if (resumeToast) { resumeToast = false; toast('QUALITY: ' + quality.toUpperCase()); } }
   if (helpT && !help.classList.contains('faded')) { helpMoved ||= P_.moving; if (helpMoved && performance.now() - helpT > 12000) { help.classList.add('faded'); helpT = 0; } }
 }
 renderer.setAnimationLoop(frame);
