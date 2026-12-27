@@ -1362,9 +1362,30 @@ export async function build(ctx) {
       for (let i = 0; i < na; i++) for (let j = 0; j < nr; j++) lawnB.quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1]);
     }
     // worn, dry patches: under trees, at path ends and in front of benches
-    const dry = B('lawnDry', GD(1));
-    for (const t of trees) if (rng.chance(0.7)) blob(dry, t.x + rng.range(-1, 1), t.z + rng.range(-1, 1), t.height * 0.22, H.lawn + 0.001, 12, 0.45, 0.8, 0.95);
-    for (const b of L.park.benches) blob(dry, b.x, b.z + Math.sign(-b.z) * -0.2, 1.1, H.lawn + 0.001, 10, 0.4, 0.95, 1);
+    // soft-edged like the puddles: noise-shaped outline, opaque core, alpha falling to 0 over the outer ~45 %
+    // (colour x = AO, y = alpha; the shader adds world noise to the fade so the rim is ragged, not a polygon)
+    const dryB = new Bucket('lawnDrySoft', {});
+    const softDry = (cx, cz, r, aoC, aoE) => {
+      const ang = rng.range(0, 6.3), ring = noisyRing(cx, cz, r * rng.range(1, 1.3), r * rng.range(0.75, 1), 20, 0.35, ang, cx * 0.53 + cz * 0.37);
+      const y = H.lawn + 0.001, v = (x, z, ao, a) => dryB.vert(x, y, z, 0, 1, 0, x, z, [ao, a, 0]);
+      const c = v(cx, cz, aoC, 1);
+      const mid = ring.map(([x, z]) => v(cx + (x - cx) * 0.55, cz + (z - cz) * 0.55, (aoC + aoE) / 2, 1));
+      const rim = ring.map(([x, z]) => v(x, z, aoE, 0));
+      for (let i = 0; i < ring.length; i++) { const j = (i + 1) % ring.length; dryB.tri(c, mid[i], mid[j]); dryB.quad(mid[i], rim[i], rim[j], mid[j]); }
+    };
+    for (const t of trees) if (rng.chance(0.7)) softDry(t.x + rng.range(-1, 1), t.z + rng.range(-1, 1), t.height * 0.26, 0.8, 0.95);
+    for (const b of L.park.benches) softDry(b.x, b.z + Math.sign(-b.z) * -0.2, 1.3, 0.85, 0.97);
+    if (dryB.I.length) {
+      const dm = toNode(tex.mat.lawnDry); dm.name = 'lawnDrySoft';
+      const vc = attribute('color', 'vec3');
+      if (dm.colorNode) dm.colorNode = dm.colorNode.mul(vc.x);
+      dm.transparent = true; dm.depthWrite = false;
+      dm.polygonOffset = true; dm.polygonOffsetFactor = -1; dm.polygonOffsetUnits = -1;
+      const pw = TSL.positionWorld;
+      const n = TSL.mx_noise_float(pw.mul(vec3(1.3, 0, 1.3))).mul(0.6).add(TSL.mx_noise_float(pw.mul(vec3(4.1, 0, 4.1))).mul(0.4));
+      dm.opacityNode = smoothstep(0.02, 0.6, vc.y.add(n.mul(0.35)));
+      addWaterMesh(dryB, dm, 'lawnDrySoft');
+    }
     // decomposed-granite paths with irregular, trodden edges (pathEdge is shared with the grass mask)
     const pathB = B('path', GD(2));
     for (const p of L.park.paths) {
