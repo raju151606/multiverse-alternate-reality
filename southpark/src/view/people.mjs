@@ -16,7 +16,7 @@
 //   shadow box. The sun's shadow camera gets layer 1 enabled at runtime (see enableShadowLayer: request to
 //   finishing to own this), so the proxy is drawn in the shadow pass only. Fallback: near + mid meshes cast.
 import { Fn, float, int, ivec2, vec3, vec4, attribute, instancedBufferAttribute, textureLoad, positionGeometry, normalGeometry,
-  normalLocal, varying, mix, floor, fract, mod, select, cos, sin, pow, exp2, smoothstep, dot, normalize, abs, vec2, screenCoordinate, uv } from 'three/tsl';
+  normalLocal, positionView, varying, mix, floor, fract, mod, select, cos, sin, pow, exp2, smoothstep, dot, normalize, abs, vec2, screenCoordinate, uv } from 'three/tsl';
 
 const SHADOW_LAYER = 1;
 // ---------------------------------------------------------------- skeleton (rest pose, metres, facing +Z, left = +X)
@@ -91,8 +91,8 @@ function poseIdle(th, kind) {
     P[3] = { x: 8, z: 9 }; P[4] = { x: -28 }; P[6] = { x: 8, z: -9 }; P[7] = { x: -28 }; P[5] = { x: 10, z: -15 }; P[8] = { x: 10, z: 15 };
     P[2] = { y: 18 * Math.sin(th * 0.5), x: -1 };
   } else { // talking: right forearm gestures now and then
-    const g = Math.max(0, Math.sin(th * 2)) ** 2;
-    P[3] = { x: -3, z: 4 }; P[4] = { x: -15 }; P[5] = { x: -8 }; P[6] = { x: -10 - 18 * g, z: -6 }; P[7] = { x: -25 - 55 * g, y: -20 * g }; P[8] = { x: -5 };
+    const g = Math.max(0, Math.sin(th)) ** 4; // once a cycle, kept below the chest (read as a wave when higher)
+    P[3] = { x: -3, z: 4 }; P[4] = { x: -15 }; P[5] = { x: -8 }; P[6] = { x: -10 - 8 * g, z: -6 }; P[7] = { x: -25 - 30 * g, y: -10 * g }; P[8] = { x: -5 };
   }
   return { P, sway: 0.012 * w, lift: 0 };
 }
@@ -496,8 +496,9 @@ export async function build(ctx) {
       g = g.mul(select(isT.and(fy.greaterThan(0.88)).and(fy.lessThan(1.1)), sin(fy.mul(60).add(fx.mul(14))).mul(0.06).add(0.95), 1.0)); // drape folds at the waist
       // face, per fragment so it survives the coarse head: eyes, brows, nose shadow, mouth (read at 6–8 m)
       const face = vReg.lessThan(0.5).and(fz.greaterThan(0.045)).and(fy.greaterThan(1.55)).and(fy.lessThan(1.73));
-      const eye = smoothstep(0.65, 1.0, vec2(fx.sub(0.031).div(0.021), fy.sub(1.671).div(0.013)).length()).mul(0.9).add(0.1);
-      const brow = float(1).sub(band(1.686, 1.699).mul(smoothstep(0.01, 0.016, fx)).mul(smoothstep(0.058, 0.05, fx)).mul(0.8));
+      const near = smoothstep(7.5, 4.5, positionView.z.negate()); // eye / brow marks fade out past ~6 m (they merged into a band)
+      const eye = mix(float(1), smoothstep(0.65, 1.0, vec2(fx.sub(0.031).div(0.021), fy.sub(1.671).div(0.013)).length()).mul(0.9).add(0.1), near);
+      const brow = float(1).sub(band(1.686, 1.699).mul(smoothstep(0.01, 0.016, fx)).mul(smoothstep(0.058, 0.05, fx)).mul(near.mul(0.65).add(0.15)));
       const nose = float(1).sub(band(1.603, 1.616).mul(smoothstep(0.022, 0.012, fx)).mul(0.65)).mul(float(1).sub(band(1.616, 1.662).mul(smoothstep(0.01, 0.016, fx)).mul(smoothstep(0.028, 0.02, fx)).mul(0.35))).mul(float(1).sub(smoothstep(0.05, 0.075, fx).mul(0.22))); // + cheek planes turning away
       const lip = smoothstep(0.6, 1.0, vec2(fx.div(0.026), fy.sub(1.588).div(0.007)).length());
       const fc = mix(vec3(0.36, 0.2, 0.2), vec3(1), lip).mul(eye.mul(brow).mul(nose));

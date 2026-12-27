@@ -35,6 +35,8 @@ export function crowdFraction(m) {
   return 0.08;
 }
 
+const hyp = (a, b) => Math.sqrt(a * a + b * b); // Math.hypot is several times slower in the step loop
+
 export function createPedestrians(layout, rng, opts = {}) {
   const { STREET, SP, BLOCK, streets, park, furniture, lots, H } = layout;
   const HW = STREET.halfWidth, WALK = HW + 2.0, CURB = HW + 0.45, S = SP.straightHalf;
@@ -49,7 +51,7 @@ export function createPedestrians(layout, rng, opts = {}) {
   };
   const edge = (a, b, type = T_WALK, w = 0.7, extra = {}) => {
     if (a === b) return -1;
-    const A = nodes[a], B = nodes[b], len = Math.hypot(B.x - A.x, B.z - A.z);
+    const A = nodes[a], B = nodes[b], len = hyp(B.x - A.x, B.z - A.z);
     const e = { a, b, type, w, len, ux: (B.x - A.x) / len, uz: (B.z - A.z) / len, sig: -1, need: 0, ...extra };
     edges.push(e); A.adj.push(edges.length - 1); B.adj.push(edges.length - 1); return edges.length - 1;
   };
@@ -165,7 +167,7 @@ export function createPedestrians(layout, rng, opts = {}) {
   for (const d of doors) if (d.street === 'southpark') outerExtra.push({ t: stS(RO, d.x, d.z), door: d });
   // unmarked loop crossings at the caps, away from every parking slot
   const spSlots = layout.parking.filter(p => p.street === 'southpark');
-  const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
+  const segDist = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz))); return hyp(px - ax - dx * t, pz - az - dz * t); };
   const capCross = [];
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     for (let deg = 14; deg <= 70; deg += 1) {
@@ -214,7 +216,7 @@ export function createPedestrians(layout, rng, opts = {}) {
   for (const b of park.benches) for (const lx of [-0.5, 0.45]) {
     const [x, z] = local(b.x, b.z, b.heading, lx, -0.06);
     let best = -1, bd = 1e9;
-    nodes.forEach((n, i) => { if (Math.abs(n.z - spine.z0) < 0.1) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd) { bd = d; best = i; } } });
+    nodes.forEach((n, i) => { if (Math.abs(n.z - spine.z0) < 0.1) { const d = hyp(n.x - x, n.z - z); if (d < bd) { bd = d; best = i; } } });
     const sp = { x, z, y: H.lawn, heading: b.heading, pose: 'sit', node: best, occ: -1, kind: 'bench' };
     spots.push(sp); if (bd < 3.5) nodes[best].spots.push(spots.length - 1);
   }
@@ -252,7 +254,7 @@ export function createPedestrians(layout, rng, opts = {}) {
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) obCells[i * OG + j].push(id);
   };
   const circle = (x, z, r, tag) => addOb({ t: 0, x, z, r, tag }, x - r, z - r, x + r, z + r);
-  const obb = (x, z, hw, hl, h, tag) => { const r = Math.hypot(hw, hl); addOb({ t: 2, x, z, hw, hl, s: Math.sin(h), c: Math.cos(h), tag }, x - r, z - r, x + r, z + r); };
+  const obb = (x, z, hw, hl, h, tag) => { const r = hyp(hw, hl); addOb({ t: 2, x, z, hw, hl, s: Math.sin(h), c: Math.cos(h), tag }, x - r, z - r, x + r, z + r); };
   for (const l of lots) if (l.arch !== 'parking') addOb({ t: 1, x0: l.x0, z0: l.z0, x1: l.x1, z1: l.z1, tag: 'lot' }, l.x0, l.z0, l.x1, l.z1);
   for (const f of furniture) if (OB_R[f.kind]) circle(f.x, f.z, OB_R[f.kind], f.kind);
   if (busStop) obb(busStop.x, busStop.z, 0.8, 1.95, busStop.heading + Math.PI / 2, 'busstop');
@@ -322,7 +324,7 @@ export function createPedestrians(layout, rng, opts = {}) {
       for (; e < nE - 1; e++) { x -= w[e]; if (x <= 0) break; }
       newPerson(i); placeOnEdge(i, e, rng.chance(0.5) ? 1 : 0, rng.next() * edges[e].len);
       const sp0 = layout.spawn; // the first frame: nobody walking within 16 m of the player
-      if (sp0 && Math.hypot(X[i] - sp0.x, Z[i] - sp0.z) < 16) i--;
+      if (sp0 && hyp(X[i] - sp0.x, Z[i] - sp0.z) < 16) i--;
     }
     // a night start begins thinned: drop walkers (not the seated / waiting) down to the time-of-day target
     const want = Math.round(N * crowdFraction(opts.minutes ?? 990));
@@ -341,12 +343,12 @@ export function createPedestrians(layout, rng, opts = {}) {
     for (let k = 0; k < list.length; k++) {
       const o = ob[list[k]];
       if (o.t === 0) {
-        const dx = px - o.x, dz = pz - o.z, d = Math.hypot(dx, dz), m = o.r + R;
+        const dx = px - o.x, dz = pz - o.z, d = hyp(dx, dz), m = o.r + R;
         if (d < m && d > 1e-6) { px = o.x + dx / d * m; pz = o.z + dz / d * m; }
       } else if (o.t === 1) {
         if (!boxes && o.tag !== 'lot') continue;
         const qx = Math.max(o.x0, Math.min(px, o.x1)), qz = Math.max(o.z0, Math.min(pz, o.z1));
-        const dx = px - qx, dz = pz - qz, d = Math.hypot(dx, dz);
+        const dx = px - qx, dz = pz - qz, d = hyp(dx, dz);
         if (d < R) {
           if (d < 1e-6) { // inside: leave by the nearest face
             const a = px - o.x0, b = o.x1 - px, c = pz - o.z0, e2 = o.z1 - pz, m = Math.min(a, b, c, e2);
@@ -358,7 +360,7 @@ export function createPedestrians(layout, rng, opts = {}) {
         const dx = px - o.x, dz = pz - o.z;
         const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c; // into the box frame (x across, z along)
         const qx = Math.max(-o.hw, Math.min(lx, o.hw)), qz = Math.max(-o.hl, Math.min(lz, o.hl));
-        let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez), nlx = lx, nlz = lz;
+        let ex = lx - qx, ez = lz - qz, d = hyp(ex, ez), nlx = lx, nlz = lz;
         if (d < R) {
           if (d < 1e-6) { const a = o.hw - Math.abs(lx), b = o.hl - Math.abs(lz); if (a < b) nlx = Math.sign(lx || 1) * (o.hw + R); else nlz = Math.sign(lz || 1) * (o.hl + R); }
           else { nlx = qx + ex / d * R; nlz = qz + ez / d * R; }
@@ -377,15 +379,15 @@ export function createPedestrians(layout, rng, opts = {}) {
     for (let k = 0; k < list.length; k++) {
       const o = ob[list[k]];
       let dx, dz, d;
-      if (o.t === 0) { dx = x - o.x; dz = z - o.z; d = Math.hypot(dx, dz) - o.r; }
+      if (o.t === 0) { dx = x - o.x; dz = z - o.z; d = hyp(dx, dz) - o.r; }
       else if (o.t === 2) {
         const rx = x - o.x, rz = z - o.z, lx = rx * o.c - rz * o.s, lz = rx * o.s + rz * o.c;
         const qx = lx - Math.max(-o.hw, Math.min(lx, o.hw)), qz = lz - Math.max(-o.hl, Math.min(lz, o.hl));
-        d = Math.hypot(qx, qz); if (d < 1e-6) continue;
+        d = hyp(qx, qz); if (d < 1e-6) continue;
         dx = qx * o.c + qz * o.s; dz = -qx * o.s + qz * o.c;
       } else continue;
       const m = d - R;
-      if (m < 0.7) { const l = Math.hypot(dx, dz) || 1, f = (1 - Math.max(0, m) / 0.7) * 1.3; _ax += dx / l * f; _az += dz / l * f; }
+      if (m < 0.7) { const l = hyp(dx, dz) || 1, f = (1 - Math.max(0, m) / 0.7) * 1.3; _ax += dx / l * f; _az += dz / l * f; }
     }
   }
   let _ax = 0, _az = 0;
@@ -398,7 +400,7 @@ export function createPedestrians(layout, rng, opts = {}) {
     const p = peds[i];
     if (MODE[i] === M_OFF) { p.active = false; p.x = FAR + i; p.z = FAR; p.y = -50; p.speed = 0; p.pose = 'stand'; return; }
     p.fade = FADE[i]; p.active = true; p.x = X[i]; p.z = Z[i]; p.y = Y[i]; p.heading = HD[i];
-    const sp = Math.hypot(VX[i], VZ[i]); p.speed = sp;
+    const sp = hyp(VX[i], VZ[i]); p.speed = sp;
     const m = MODE[i];
     p.pose = m === M_SPOT ? spots[SPOT[i]].pose : m === M_WAIT ? 'wait' : sp > PED.runSpeed ? 'run' : sp > 0.25 ? 'walk' : 'stand';
   }
@@ -417,7 +419,7 @@ export function createPedestrians(layout, rng, opts = {}) {
       const list = useDoor ? doorNodes : portalNodes;
       const n = list[Math.floor(rng.next() * list.length)];
       const nd = nodes[n];
-      const dpl = Math.hypot(nd.x - pl.x, nd.z - pl.z);
+      const dpl = hyp(nd.x - pl.x, nd.z - pl.z);
       if (useDoor ? dpl < 9 : dpl < 50) continue;
       const e = nd.adj[0], d = edges[e].a === n ? 0 : 1;
       placeOnEdge(i, e, d, 0.05); pushOut(i, true);
@@ -488,7 +490,7 @@ export function createPedestrians(layout, rng, opts = {}) {
     // thin out faster than doors and line ends alone would: walkers far from the player leave quietly
     if (activeCount > target + 2) {
       thinK = (thinK + 1) % N;
-      if (MODE[thinK] === M_WALK && !LEAVE[thinK] && Math.hypot(X[thinK] - pl.x, Z[thinK] - pl.z) > 50 && edges[E[thinK]].type === T_WALK) { LEAVE[thinK] = 1; activeCount--; }
+      if (MODE[thinK] === M_WALK && !LEAVE[thinK] && hyp(X[thinK] - pl.x, Z[thinK] - pl.z) > 50 && edges[E[thinK]].type === T_WALK) { LEAVE[thinK] = 1; activeCount--; }
     }
     overTarget = activeCount > target;
     // neighbour grid
@@ -513,7 +515,7 @@ export function createPedestrians(layout, rng, opts = {}) {
       let faceX = 0, faceZ = 0;
       if (m === M_TOSPOT || m === M_TONODE) {
         const tx = m === M_TOSPOT ? spots[SPOT[i]].x : nodes[TGTN[i]].x, tz = m === M_TOSPOT ? spots[SPOT[i]].z : nodes[TGTN[i]].z;
-        const dx = tx - X[i], dz = tz - Z[i], d = Math.hypot(dx, dz);
+        const dx = tx - X[i], dz = tz - Z[i], d = hyp(dx, dz);
         if (d < 0.25) {
           if (m === M_TOSPOT) { toSpot(i, SPOT[i], true); syncOut(i); continue; }
           chooseNext(i, TGTN[i], -1, world); if (MODE[i] === M_TONODE) MODE[i] = M_WALK; if (MODE[i] === M_TOSPOT) { syncOut(i); continue; }
@@ -527,7 +529,7 @@ export function createPedestrians(layout, rng, opts = {}) {
         if (MODE[i] === M_WAIT) {
           if (mayCross(i, e, world)) MODE[i] = M_WALK;
           else {
-            const wx = n0.x + rx * lat - ux * 0.25, wz = n0.z + rz * lat - uz * 0.25, dx = wx - X[i], dz = wz - Z[i], dd = Math.hypot(dx, dz);
+            const wx = n0.x + rx * lat - ux * 0.25, wz = n0.z + rz * lat - uz * 0.25, dx = wx - X[i], dz = wz - Z[i], dd = hyp(dx, dz);
             if (dd > 0.05) { const v = Math.min(0.8, dd * 2); dvx = dx / dd * v; dvz = dz / dd * v; }
             faceX = ux; faceZ = uz;
           }
@@ -542,7 +544,7 @@ export function createPedestrians(layout, rng, opts = {}) {
           } else {
             const a = Math.min(ed.len, Math.max(0, s) + 1.4);
             const cx = n0.x + ux * a + rx * lat, cz = n0.z + uz * a + rz * lat;
-            const dx = cx - X[i], dz = cz - Z[i], dd = Math.hypot(dx, dz) || 1;
+            const dx = cx - X[i], dz = cz - Z[i], dd = hyp(dx, dz) || 1;
             dvx = dx / dd * spd; dvz = dz / dd * spd;
           }
         }
@@ -565,7 +567,7 @@ export function createPedestrians(layout, rng, opts = {}) {
         }
       }
       { // the player: a 1.6 m personal circle, passers sidestep early instead of trailing in line
-        const dx = X[i] - pl.x, dz = Z[i] - pl.z, d = Math.hypot(dx, dz);
+        const dx = X[i] - pl.x, dz = Z[i] - pl.z, d = hyp(dx, dz);
         if (d < 1.6 && d > 1e-6) { const f = (1 - d / 1.6) * 2.6; dvx += dx / d * f; dvz += dz / d * f; }
         if (d < 4 && d > 1e-6 && (VX[i] * -dx + VZ[i] * -dz) > 0.6 * d * spd) { const s = (i & 1 ? 1 : -1) * 0.5 * (1 - d / 4); dvx += -VZ[i] * s; dvz += VX[i] * s; }
       }
@@ -576,7 +578,7 @@ export function createPedestrians(layout, rng, opts = {}) {
       }
       const k = Math.min(1, dt * 4);
       VX[i] += (dvx - VX[i]) * k; VZ[i] += (dvz - VZ[i]) * k;
-      let sp = Math.hypot(VX[i], VZ[i]);
+      let sp = hyp(VX[i], VZ[i]);
       if (sp > spd * 1.25) { VX[i] *= spd * 1.25 / sp; VZ[i] *= spd * 1.25 / sp; sp = spd * 1.25; }
       let nx = X[i] + VX[i] * dt, nz = Z[i] + VZ[i] * dt;
       // never step into a car
