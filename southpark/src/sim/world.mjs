@@ -66,6 +66,14 @@ export async function createWorld(opts = {}) {
   // poles and trees stand 7 m tall so the camera ray meets them too (the camera rides at ~3 m)
   for (const f of layout.furniture) if (R[f.kind]) colliders.addCircle(f.x, f.z, R[f.kind], f.kind, 7);
   for (const t of layout.park.trees) colliders.addCircle(t.x, t.z, 0.45, 'tree', 7);
+  // Victorian stoops stand 0.58 m out past the property line, 1.56 m wide, centred on lot.entry (buildings draws them there)
+  for (const l of layout.lots) if (l.arch === 'victorian' && l.entry) {
+    const out = 0.58, hw = 0.78, e = l.entry;
+    if (l.front === '+z') colliders.addBox(e.x - hw, e.z, e.x + hw, e.z + out, 'stoop', 1.5);
+    else if (l.front === '-z') colliders.addBox(e.x - hw, e.z - out, e.x + hw, e.z, 'stoop', 1.5);
+    else if (l.front === '+x') colliders.addBox(e.x, e.z - hw, e.x + out, e.z + hw, 'stoop', 1.5);
+    else colliders.addBox(e.x - out, e.z - hw, e.x, e.z + hw, 'stoop', 1.5);
+  }
   // park benches: 1.8 m × 0.6 m seat, knee high (the player could walk through them)
   for (const b of layout.park.benches) colliders.addOrientedBox(b.x, b.z, 0.3, 0.9, (b.heading ?? 0) + Math.PI / 2, 0.9, 'bench');
 

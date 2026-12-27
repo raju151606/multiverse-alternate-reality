@@ -23,7 +23,7 @@
 //  * ghost      the sign atlas at reduced opacity: old painted wall signs faded into the brick
 import * as TSL from 'three/tsl';
 
-const { attribute, uniform, float, vec3, texture, uv, smoothstep, mix, dot, materialEmissive, mx_noise_float, positionWorld, normalView, positionViewDirection, normalWorld, cameraPosition, vec2, fract, select, min } = TSL;
+const { attribute, uniform, float, vec3, texture, uv, smoothstep, mix, dot, materialEmissive, mx_noise_float, positionWorld, normalView, positionViewDirection, normalWorld, cameraPosition, vec2, fract, select, min, floor, step, sin, max } = TSL;
 
 // ---------- detail sizes (RULEBOOK §3 / §6), not map data ----------
 const VIC_STOREY = 3.3, VIC_BASE = 1.2, VIC_GARAGE_BASE = 2.6;
@@ -158,7 +158,7 @@ export async function build(ctx) {
   // roofGravel and roofTar share one texture (only the tint differs); skylight and sawtooth glass take the window shader
   const FOLD_HIGH = Q === 2 ? { roofGravel: 'roofTar', windowFlat: 'window' } : { trimS: 'trim', roofGravel: 'roofTar', windowFlat: 'window' };
   // window steel (frames, mullions, glazing bars) is painted smooth: the rusty metalDark texture read as noise on glass
-  const foldOf = (mk, ch) => { if (mk === 'steel') mk = 'trimS'; return (Q === 0 || ch[0] === 'c' ? FOLD_CTX[mk] : FOLD_HIGH[mk]) || mk; };
+  const foldOf = (mk, ch) => { if (mk === 'steel') mk = 'trimS'; if (mk === 'storefront' && ch[0] !== 'c') return mk; return (Q === 0 || ch[0] === 'c' ? FOLD_CTX[mk] : FOLD_HIGH[mk]) || mk; };
   const GLASS_FLAT = Q === 0;  // low: block windows and shop glass use the flat atlas too
   const MATS = {
     brickRed: vcMat('brickRed'), brickOxblood: vcMat('brickOxblood'), brickPainted: vcMat('brickPainted'),
@@ -172,7 +172,16 @@ export async function build(ctx) {
       // Shop interior: a box room raycast behind the glass (back wall = the library's shop image with muted goods,
       // side walls, a ceiling with fluorescent strips, a floor), under a grimy pane whose reflection never quite vanishes.
       const shopTex = tex.tex?.storefront || findTexture(tex.mat.storefrontGlass.emissiveNode) || findTexture(tex.mat.storefrontGlass.colorNode);
-      if (shopTex) {
+      if (shopTex && Q === 0) {
+        // low: the shop image straight on the pane (sharp shelf rows, no parallax), muted, under the same grime
+        const sc = texture(shopTex, fract(uv().div(vec2(SHOP_ROOM[0], SHOP_ROOM[1])))).rgb;
+        const room = mix(sc, vec3(dot(sc, vec3(0.3, 0.59, 0.11))), 0.5).mul(0.78);
+        const fres = float(1).sub(dot(cameraPosition.sub(positionWorld).normalize(), normalWorld).clamp(0, 1)).pow(4);
+        const hours = shopOn.mul(mix(float(0.02), float(0.3), nightK)).add(shopOn.oneMinus().mul(nightK).mul(0.07));
+        m.colorNode = room.mul(0.42).mul(float(1).sub(fres.mul(0.7)));
+        m.emissiveNode = room.mul(materialEmissive).mul(mix(vec3(1), vec3(1, 0.9, 0.74), shopOn)).mul(hours)
+          .add(vec3(0.46, 0.46, 0.44).mul(fres.mul(0.45).add(0.06)).mul(float(1.25).sub(glowK).clamp(0.25, 1)));
+      } else if (shopTex) {
         const RW = SHOP_ROOM[0], RH = SHOP_ROOM[1], RD = SHOP_ROOM[2];
         const Vw = cameraPosition.sub(positionWorld).normalize(), N = normalWorld;
         const dx = dot(Vw, vec3(N.z, 0, N.x.negate())).negate(), dy = Vw.y.negate(), dz = dot(Vw, N).max(0.06);   // ray into the room
@@ -227,11 +236,25 @@ export async function build(ctx) {
   // =====================================================================================
   // Buckets
   // =====================================================================================
+  // ---- protrusion tracking: AABBs of whatever a lot draws past its property line (camera colliders) ----
+  let curLot = null, curPart = null;
+  const PROT = new Map();
+  function protrude(x, y, z) {
+    const l = curLot, dx = x < l.x0 ? l.x0 - x : x > l.x1 ? x - l.x1 : 0, dz = z < l.z0 ? l.z0 - z : z > l.z1 ? z - l.z1 : 0;
+    const stoop = curPart === 'stoop';
+    if (dx <= (stoop ? 0.02 : 0.3) && dz <= (stoop ? 0.02 : 0.3)) return;
+    const side = dx > dz ? (x < l.x0 ? '-x' : '+x') : (z < l.z0 ? '-z' : '+z');
+    const key = l.id + '|' + side + '|' + (curPart || 'b' + Math.floor((y - L.H.lot) / 4));
+    let b = PROT.get(key);
+    if (!b) PROT.set(key, b = { lot: l, side, part: curPart || 'part', x0: x, x1: x, y0: y, y1: y, z0: z, z1: z });
+    if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y; if (z < b.z0) b.z0 = z; if (z > b.z1) b.z1 = z;
+  }
   class Bk {
     constructor(mk, chunk, lit) { this.mk = mk; this.chunk = chunk; this.P = []; this.N = []; this.U = []; this.C = []; this.I = []; this.L = lit ? [] : null; this.wall = WALLISH.has(mk); }
     v(x, y, z, nx, ny, nz, u, w, r, g, b, lit) {
       const i = this.P.length / 3;
       this.P.push(x, y, z); this.N.push(nx, ny, nz); this.U.push(u, w); this.C.push(r, g, b);
+      if (curLot) protrude(x, y, z);
       if (this.L) this.L.push(lit);
       return i;
     }
@@ -618,7 +641,7 @@ export async function build(ctx) {
   function storefrontUnit(o) {
     const { f, a0, a1, y0, h } = o, det = o.det ?? 2, rs = 0.24, tc = o.trimC || ONE;
     const wb = B(o.wall), wc = o.wc, tm = B('trimS');
-    const glassB = o.flat || GLASS_FLAT ? null : B('storefront');
+    const glassB = o.flat ? null : B('storefront');   // low block shops too (a flat shop image there); context shops use the atlas
     // opening reveals (the pier returns) in cast stone, not painted boards
     const st = B('concrete');
     q4(st, f, [[a0, y0, 0], [a0, y0, -rs], [a0, y0 + h, -rs], [a0, y0 + h, 0]], [1, 0, 0], uvS(f), ONE, [0.9, 0.6, 0.6, 0.9]);
@@ -643,7 +666,7 @@ export async function build(ctx) {
     const hN = Math.abs(Math.sin((o.seedN || 0) * 91.17) * 43758.5453) % 1;
     const late = o.neon && (o.neon.includes('liquor') || o.neon.includes('espresso'));
     const shopL = 3 + (late ? (hN < 0.5 ? 1.5 : 0.8 + 0.19 * hN) : 0.05 + 0.85 * hN);
-    const flatCell = o.flat || GLASS_FLAT ? [kindsW.warm[(o.seedN || 0) % kindsW.warm.length], shopL] : null;
+    const flatCell = o.flat ? [kindsW.warm[(o.seedN || 0) % kindsW.warm.length], shopL] : null;
     for (const [s0, s1] of segs) {
       // bulkhead with panel moulding
       box(tm, f, s0, s1, y0, y0 + bh, -rs, -rs + 0.1, tc, FF | FT);
@@ -1117,8 +1140,10 @@ export async function build(ctx) {
     let mode = 'none';
     if (o.clerestory && expH > 2.4) mode = 'clere';
     else if (o.floors && o.floors.length && expH > 2.6) {
-      if (s.role === 'back' || !brick) mode = 'court';
-      else mode = r.next() < (isOpen ? 0.4 : 0.3) ? 'court' : 'blank';
+      // a wall standing fully in the open (no neighbour, seen across a lot or the park) always gets windows;
+      // only party walls rising above a lower neighbour may stay blank (ghost sign, bricked-up openings)
+      if (s.role === 'back' || !brick || isOpen) mode = 'court';
+      else mode = r.next() < 0.3 ? 'court' : 'blank';
     } else if (expH > 3) mode = 'blank';
     s.mode = mode;
     // regular columns, kept clear of the front and back corners
@@ -1282,6 +1307,7 @@ export async function build(ctx) {
       // stair: steps rise from the sidewalk to the landing, inside the recess (≤ 0.6 m beyond the facade)
       const rise = yb - y0, ns = Math.max(5, Math.round(rise / 0.19)), dFront = 0.55, dLand = -(dr - 1.0);
       const tread = (dFront - dLand) / ns, stC = mulC(S.plinthC, 1.05);
+      curPart = 'stoop';
       const stairMk = 'concrete';
       for (let k = 0; k < ns; k++) {
         const yT = y0 + (k + 1) * rise / (ns + 0), dA = dFront - (k + 1) * tread, dB = dFront - k * tread;
@@ -1303,6 +1329,7 @@ export async function build(ctx) {
           }
         }
       }
+      curPart = null;
       // porch casings and hood
       box(tm, f, e0 - 0.18, e0, yb - 0.08, entryTop + 0.02, 0, 0.05, tc, FF | FL | FR);
       box(tm, f, e1, e1 + 0.18, yb - 0.08, entryTop + 0.02, 0, 0.05, tc, FF | FL | FR);
@@ -1919,11 +1946,24 @@ export async function build(ctx) {
   // Build all lots
   // =====================================================================================
   for (const S of specs.values()) {
-    chunk = chunkFor(S.lot);
+    chunk = chunkFor(S.lot); curLot = S.lot; curPart = null;
     if (S.arch === 'victorian') victorian(S);
     else if (S.arch === 'loft') loft(S);
     else if (S.arch === 'commercial') commercial(S);
     else industrial(S);
+  }
+  curLot = null;
+  // camera boxes: each protrusion grown back to its property line so it joins the lot box; stoops (the stair on the
+  // sidewalk, from the facade line out) for player colliders
+  const camBoxes = [], stoops = [];
+  for (const b of PROT.values()) {
+    const l = b.lot;
+    if (b.side === '+x') b.x0 = l.x1; else if (b.side === '-x') b.x1 = l.x0; else if (b.side === '+z') b.z0 = l.z1; else b.z1 = l.z0;
+    const r2 = v => Math.round(v * 100) / 100;
+    if (b.y1 - b.y0 < 0.06) { b.y0 -= 0.03; b.y1 += 0.03; }   // flat plates (sills, canopy tops) get some thickness
+    const box = { x0: r2(b.x0), x1: r2(b.x1), y0: r2(Math.max(0, b.y0)), y1: r2(b.y1), z0: r2(b.z0), z1: r2(b.z1) };
+    camBoxes.push(box);
+    if (b.part === 'stoop') stoops.push({ x0: box.x0, x1: box.x1, z0: box.z0, z1: box.z1, top: box.y1, lot: l.id });
   }
 
   // =====================================================================================
@@ -1953,6 +1993,128 @@ export async function build(ctx) {
     if (bk.mk === 'window' || bk.mk === 'windowFlat' || bk.mk === 'storefront') windowMaterials.add(m);
     if (bk.mk === 'signs') signMaterials.add(m);
   }
+
+  // =====================================================================================
+  // Far city: the street grid continued (the roads module draws a second ring of streets at 3× the near ones; a
+  // third, undrawn ring at 5× bounds the fill) with SoMa warehouse and loft blocks as plain boxes. A street wall of
+  // parcels follows every property line, skipping what the context lots already occupy; lower backfill covers the
+  // block interiors. One window-grid material (TSL, from metre UVs), no shadows; 4 chunks on high, 2 on low.
+  // =====================================================================================
+  if (!OFF.has('buildings-far')) {
+    const fr = ctx.rng('buildings-far');
+    const PO = L.STREET.propertyOffset ?? 12.6;
+    const ring = axis => [...new Set(L.streets.filter(s => s.axis === axis).flatMap(s => [s.at, 3 * s.at, 5 * s.at]))].sort((a, b) => a - b);
+    const XL = ring('z'), ZL = ring('x');                      // street centre lines at fixed x / fixed z
+    const nearX = L.streets.filter(s => s.axis === 'z').map(s => s.at), nearZ = L.streets.filter(s => s.axis === 'x').map(s => s.at);
+    const bx0 = Math.min(...nearX), bx1 = Math.max(...nearX), bz0 = Math.min(...nearZ), bz1 = Math.max(...nearZ);
+    const ctxRects = L.lots.filter(l => l.context).map(l => [l.x0 - 0.3, l.x1 + 0.3, l.z0 - 0.3, l.z1 + 0.3]);
+    const hitsCtx = (x0, x1, z0, z1) => ctxRects.some(([a0, a1, c0, c1]) => x0 < a1 && x1 > a0 && z0 < c1 && z1 > c0);
+    const PAL = ['#8e4a36', '#7a3b2e', '#9c5a42', '#a8644a', '#d6cbb2', '#c9b994', '#bfb4a0', '#a39d92', '#b8b2a6', '#c4a27a', '#ddd5c4', '#8f8a80', '#6f6a62'];
+    const palC = PAL.map(h => linC(h));
+    const chunkOfFar = (x, z) => Q === 0 ? (z > 0 ? 'S' : 'N') : (x > 0 ? 'E' : 'W') + (z > 0 ? 'S' : 'N');
+    const fb = {};
+    const bucketF = k => fb[k] || (fb[k] = { P: [], N: [], U: [], C: [], F: [], I: [] });
+    // one box: 4 walls (UV = metres along the wall from its left corner, metres up) + roof
+    function farBox(x0, x1, z0, z1, yb, yt, c, seed) {
+      const b = bucketF(chunkOfFar((x0 + x1) / 2, (z0 + z1) / 2)), h = yt - yb;
+      const push = (x, y, z, nx, ny, nz, u, v) => { b.P.push(x, y, z); b.N.push(nx, ny, nz); b.U.push(u, v); b.C.push(c[0], c[1], c[2]); b.F.push(seed, h); return b.P.length / 3 - 1; };
+      const wall = (ax, az, bx, bz, nx, nz) => {
+        const w = Math.hypot(bx - ax, bz - az);
+        const i0 = push(ax, yb, az, nx, 0, nz, 0, 0), i1 = push(bx, yb, bz, nx, 0, nz, w, 0), i2 = push(bx, yt, bz, nx, 0, nz, w, h), i3 = push(ax, yt, az, nx, 0, nz, 0, h);
+        b.I.push(i0, i1, i2, i0, i2, i3);
+      };
+      wall(x0, z1, x1, z1, 0, 1); wall(x1, z0, x0, z0, 0, -1); wall(x1, z1, x1, z0, 1, 0); wall(x0, z0, x0, z1, -1, 0);
+      const r0 = push(x0, yt, z0, 0, 1, 0, -1, -1), r1 = push(x0, yt, z1, 0, 1, 0, -1, -1), r2 = push(x1, yt, z1, 0, 1, 0, -1, -1), r3 = push(x1, yt, z0, 0, 1, 0, -1, -1);
+      b.I.push(r0, r1, r2, r0, r2, r3);
+    }
+    const GROUND = -0.3, STOREY = 3.6;
+    const storeysEdge = () => { const t = fr.next(); return t < 0.05 ? 1 : t < 0.28 ? 2 : t < 0.58 ? 3 : t < 0.78 ? 4 : t < 0.9 ? 5 : t < 0.95 ? 6 : 7 + Math.floor(fr.next() * 6); };
+    const storeysBack = () => { const t = fr.next(); return t < 0.3 ? 1 : t < 0.7 ? 2 : t < 0.9 ? 3 : 4; };
+    function parcel(x0, x1, z0, z1, n) {
+      const top = L.H.lot + 4.4 + (n - 1) * STOREY + 0.8, c = palC[Math.floor(fr.next() * palC.length)].map(v => v * (0.9 + 0.2 * fr.next()));
+      const seed = fr.next();
+      farBox(x0, x1, z0, z1, GROUND, top, c, seed);
+      // rooftop: a stair/elevator penthouse or a setback storey on some
+      const w = x1 - x0, d = z1 - z0;
+      if (n >= 3 && fr.chance(0.3) && w > 8 && d > 8) {
+        const pw = Math.min(6, w * 0.3), pd = Math.min(5, d * 0.3), px = x0 + (w - pw) * fr.next(), pz = z0 + (d - pd) * fr.next();
+        farBox(px, px + pw, pz, pz + pd, top - 0.8, top + 2.6, c.map(v => v * 0.85), seed);
+      } else if (n >= 5 && fr.chance(0.25)) farBox(x0 + 2, x1 - 2, z0 + 2, z1 - 2, top - 0.8, top + STOREY, c, seed);
+    }
+    // split [a0, a1] into parcel widths of 8–30 m (the last absorbs the remainder)
+    const splitRun = (a0, a1) => { const out = []; let a = a0; while (a1 - a > 0.01) { let w = 8 + 22 * fr.next() * fr.next(); if (a1 - (a + w) < 8) w = a1 - a; out.push([a, a + w]); a += w; } return out; };
+    // free stretches of a strip after removing context lots (and the central block)
+    const freeRuns = (alongX, a0, a1, c0, c1) => {
+      const occ = ctxRects.filter(([x0, x1, z0, z1]) => alongX ? (z0 < c1 && z1 > c0) : (x0 < c1 && x1 > c0)).map(([x0, x1, z0, z1]) => alongX ? [x0, x1] : [z0, z1]).sort((p, q) => p[0] - q[0]);
+      const out = []; let a = a0;
+      for (const [p, q] of occ) { if (q <= a) continue; if (p > a) out.push([a, Math.min(p, a1)]); a = Math.max(a, q); if (a >= a1) break; }
+      if (a < a1) out.push([a, a1]);
+      return out.filter(([p, q]) => q - p > 4);
+    };
+    const DE = 20;   // street-wall depth (the context lots' depth, so the rows line up)
+    for (let i = 0; i < XL.length - 1; i++) for (let j = 0; j < ZL.length - 1; j++) {
+      const cx0 = XL[i], cx1 = XL[i + 1], cz0 = ZL[j], cz1 = ZL[j + 1];
+      if (cx0 >= bx0 && cx1 <= bx1 && cz0 >= bz0 && cz1 <= bz1) continue;     // the play block
+      const X0 = cx0 + PO, X1 = cx1 - PO, Z0 = cz0 + PO, Z1 = cz1 - PO;
+      if (X1 - X0 < 2 * DE + 4 || Z1 - Z0 < 2 * DE + 4) continue;
+      // street walls: the two rows along x take the corners, the two along z fit between them
+      for (const [za, zb] of [[Z0, Z0 + DE], [Z1 - DE, Z1]]) for (const [p, q] of freeRuns(true, X0, X1, za, zb)) for (const [a, b] of splitRun(p, q)) {
+        const dd = Math.min(DE, 14 + 10 * fr.next()), z0 = za === Z0 ? Z0 : Z1 - dd;
+        parcel(a, b, z0, z0 + dd, storeysEdge());
+        if (dd < DE - 1) parcel(a, b, za === Z0 ? Z0 + dd : Z1 - DE, za === Z0 ? Z0 + DE : Z1 - dd, storeysBack());
+      }
+      for (const [xa, xb] of [[X0, X0 + DE], [X1 - DE, X1]]) for (const [p, q] of freeRuns(false, Z0 + DE, Z1 - DE, xa, xb)) for (const [a, b] of splitRun(p, q)) {
+        const dd = Math.min(DE, 14 + 10 * fr.next()), x0 = xa === X0 ? X0 : X1 - dd;
+        parcel(x0, x0 + dd, a, b, storeysEdge());
+      }
+      // backfill: a coarse grid of low warehouses over the interior (an alley down the middle)
+      const ix0 = X0 + DE + 1, ix1 = X1 - DE - 1, iz0 = Z0 + DE + 1, iz1 = Z1 - DE - 1;
+      const nI = Math.max(1, Math.round((ix1 - ix0) / 36)), nJ = Math.max(1, Math.round((iz1 - iz0) / 36));
+      for (let a = 0; a < nI; a++) for (let b = 0; b < nJ; b++) {
+        const x0 = ix0 + (ix1 - ix0) * a / nI, x1 = ix0 + (ix1 - ix0) * (a + 1) / nI, z0 = iz0 + (iz1 - iz0) * b / nJ, z1 = iz0 + (iz1 - iz0) * (b + 1) / nJ;
+        if (hitsCtx(x0, x1, z0, z1) || fr.chance(0.12)) continue;   // a yard or a parking lot now and then
+        parcel(x0 + 1, x1 - 1, z0 + 1, z1 - 1, storeysBack());
+      }
+    }
+    // material: window grid from metre UVs (u along the wall, v up), staged like the near windows
+    const farMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.92, metalness: 0 });
+    farMat.name = 'farCity';
+    {
+      const U = uv(), fbA = attribute('fb', 'vec2'), seed = fbA.x, bh = fbA.y, base = attribute('color', 'vec3');
+      const roof = U.x.lessThan(-0.5);
+      const colW = mix(float(2.9), float(4.2), fract(seed.mul(7.31))), wr = mix(float(0.42), float(0.7), fract(seed.mul(3.17)));
+      const cu = U.x.div(colW), fu = fract(cu), v = U.y.sub(0.45);
+      const upper = v.greaterThan(4.4).and(v.lessThan(bh.sub(1.4)));
+      const cv = v.sub(4.4).div(STOREY), fv = fract(cv);
+      const inWin = step(wr.mul(-0.5).add(0.5), fu).mul(step(fu, wr.mul(0.5).add(0.5))).mul(step(0.28, fv)).mul(step(fv, 0.8));
+      const shop = step(0.08, fu).mul(step(fu, 0.92)).mul(step(0.5, v)).mul(step(v, 3.4)).mul(step(0.55, fract(seed.mul(13.7))));
+      const winM = select(upper, inWin, select(v.lessThan(4.4), shop, float(0))).mul(select(roof, float(0), float(1)));
+      const h = fract(sin(dot(vec3(floor(cu), floor(cv), seed.mul(97)), vec3(12.9898, 78.233, 37.719))).mul(43758.5453));
+      const glass = mix(vec3(0.07, 0.08, 0.1), vec3(0.3, 0.36, 0.44), h.mul(h).mul(0.8));
+      const parapet = step(bh.sub(0.95), v).mul(0.18);
+      const wallC = base.mul(float(1).add(parapet)).mul(mix(float(0.92), float(1.04), fract(cv.mul(0.5).floor().mul(0.37))));
+      farMat.colorNode = select(roof, base.mul(0.45).add(vec3(0.05)), mix(wallC, glass, winM));
+      const lit = step(h, windowLevel.mul(0.7)), cool = step(0.72, fract(h.mul(13.1)));
+      const lampC = mix(vec3(1, 0.74, 0.42), vec3(0.72, 0.82, 1), cool);
+      farMat.emissiveNode = lampC.mul(winM).mul(lit).mul(nightK).mul(0.1);
+    }
+    OWNED.add(farMat);
+    for (const [k, b] of Object.entries(fb)) {
+      if (!b.I.length) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(b.N, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(b.U, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
+      g.setAttribute('fb', new THREE.Float32BufferAttribute(b.F, 2));
+      g.setIndex(b.P.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.I, 1) : new THREE.Uint16BufferAttribute(b.I, 1));
+      g.computeBoundingSphere(); g.computeBoundingBox();
+      const mesh = new THREE.Mesh(g, farMat);
+      mesh.name = 'far:' + k; mesh.castShadow = false; mesh.receiveShadow = false;
+      mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+      group.add(mesh);
+    }
+  }
   group.userData.windowMaterials = [...windowMaterials];
   group.userData.signMaterials = [...signMaterials];
   group.userData.windowLevel = windowLevel;          // TSL uniform: windows with lit rank ≤ level glow
@@ -1962,6 +2124,8 @@ export async function build(ctx) {
   let envSeen = tex.mat.windowLit.envMap;
   group.userData.chunks = [...new Set(group.children.map(c => c.name.split(':')[1]))];
   group.userData.entries = ENTRY_LOG;
+  group.userData.camBoxes = camBoxes;    // world AABBs {x0,x1,y0,y1,z0,z1} of everything drawn > 0.3 m past a property line
+  group.userData.stoops = stoops;        // {x0,x1,z0,z1,top,lot}: Victorian stoop stairs on the sidewalk, facade line outward
   group.userData.stats = (() => {
     let tris = 0, cast = 0, calls = 0;
     const per = {};
