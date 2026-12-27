@@ -60,6 +60,15 @@ export async function build(ctx) {
   // glass: what is behind the pane fades out toward grazing angles, where the reflection takes over (Schlick-like)
   const behind = float(1).sub(float(1).sub(dot(normalView, positionViewDirection).abs().clamp(0, 1)).pow(3).mul(0.88));
   const litOn = smoothstep(attribute('lit', 'float').sub(0.03), attribute('lit', 'float'), windowLevel);
+  // shops: lit = 3 + closing rank (0..1; 1.5 = open all night). shopLevel climbs 0→1 through the evening and shops
+  // whose rank it passes close; it falls back to 0 through the morning. Open shops glow warm after dark, closed
+  // ones keep a night light; by day the interior shows by daylight only.
+  const shopLevel = uniform(0);
+  const litA = attribute('lit', 'float'), isShop = litA.greaterThan(2.5);
+  const shopOn = smoothstep(shopLevel, shopLevel.add(0.03), select(isShop, litA.sub(3), float(0.5)));
+  const nightK = glowK.sub(0.3).div(0.7).clamp(0, 1);
+  const shopK = shopOn.mul(mix(float(0.06), float(1), nightK)).add(shopOn.oneMinus().mul(nightK).mul(0.12));
+  const stageK = select(isShop, shopK, litOn.mul(glowK));   // emissive scale for atlas panes (windows or flat shop glass)
   /** first texture found in a node graph (to reuse a library image without a new texture) */
   function findTexture(node, seen = new Set(), depth = 0) {
     if (!node || typeof node !== 'object' || seen.has(node) || depth > 40) return null;
@@ -75,7 +84,7 @@ export async function build(ctx) {
   const winMat = (() => {
     const src = tex.mat.windowLit, m = src.clone();
     m.name = 'windowLitStaged'; m.vertexColors = true;
-    if (src.emissiveNode) m.emissiveNode = src.emissiveNode.mul(litOn).mul(glowK).mul(behind);
+    if (src.emissiveNode) m.emissiveNode = src.emissiveNode.mul(stageK).mul(behind);
     if (src.colorNode) m.colorNode = src.colorNode.mul(0.85).mul(behind);   // darker room by day so the sky reflection reads
     m.envMapIntensity = 1.25;
     return m;
@@ -87,7 +96,7 @@ export async function build(ctx) {
     if (atlasTex) {
       const c = texture(atlasTex, uv()).rgb;
       m.colorNode = c.mul(0.36).mul(behind);
-      m.emissiveNode = c.mul(materialEmissive).mul(litOn).mul(glowK).mul(behind);
+      m.emissiveNode = c.mul(materialEmissive).mul(stageK).mul(behind);
       m.envMapIntensity = 1.25;
     }
     return m;
@@ -158,7 +167,7 @@ export async function build(ctx) {
     metalDark: vcMat('metalDark'), window: winMat, windowFlat: winFlat, storefront: (() => {
       // shops keep their lights on in business hours: the interior reads through the glass by day, reflections on top
       const m = vcMat('storefrontGlass');
-      m.emissiveIntensity = Math.max(0.5, (tex.mat.storefrontGlass.emissiveIntensity || 0.25) * 2);
+      m.emissiveIntensity = 1;   // scaled per shop by its hours below
       m.envMapIntensity = 1.3;
       // Shop interior: a box room raycast behind the glass (back wall = the library's shop image with muted goods,
       // side walls, a ceiling with fluorescent strips, a floor), under a grimy pane whose reflection never quite vanishes.
@@ -189,8 +198,10 @@ export async function build(ctx) {
         const fres = float(1).sub(dz.clamp(0, 1)).pow(4);
         const refl = vec3(0.46, 0.46, 0.44).mul(fres.mul(0.45).add(0.06)).mul(float(1.25).sub(glowK).clamp(0.25, 1));   // street and facades opposite
         const seen = float(1).sub(fres.mul(0.7));
-        m.colorNode = room.mul(0.3).mul(seen).add(vec3(0.42, 0.4, 0.36).mul(grime.mul(0.12)));
-        m.emissiveNode = room.mul(materialEmissive).mul(seen).mul(float(1).sub(grime.mul(0.18))).add(refl);
+        m.colorNode = room.mul(0.42).mul(seen).add(vec3(0.42, 0.4, 0.36).mul(grime.mul(0.12)));
+        const hours = shopOn.mul(mix(float(0.02), float(0.3), nightK)).add(shopOn.oneMinus().mul(nightK).mul(0.07));
+        const warm = mix(vec3(1), vec3(1, 0.9, 0.74), shopOn);
+        m.emissiveNode = room.mul(materialEmissive).mul(warm).mul(hours).mul(seen).mul(float(1).sub(grime.mul(0.18))).add(refl);
       } else {
         if (m.colorNode) m.colorNode = m.colorNode.mul(0.7).mul(behind);
         if (m.emissiveNode) m.emissiveNode = m.emissiveNode.mul(behind);
@@ -250,7 +261,7 @@ export async function build(ctx) {
     if (view) return view;
     const tk = foldOf(mk, chunk), ch = GLOBAL_MK.has(tk) ? 'all' : chunk, key = tk + '|' + ch;
     let b = buckets.get(key);
-    if (!b) { b = new Bk(tk, ch, tk === 'window' || tk === 'windowFlat'); buckets.set(key, b); }
+    if (!b) { b = new Bk(tk, ch, tk === 'window' || tk === 'windowFlat' || tk === 'storefront'); buckets.set(key, b); }
     const k = tk !== mk && BASE[mk] && BASE[tk] ? (() => { const a = linC(BASE[mk]), c = linC(BASE[tk]); return [a[0] / c[0], a[1] / c[1], a[2] / c[2]]; })() : ONE;
     // small joinery and window steel: stretch the plank texture so a mullion reads as one painted board, not clapboard
     view = new BkView(b, k, WALLISH.has(mk), mk === 'trimS' || mk === 'steel' ? 0.08 : 1);
@@ -417,7 +428,7 @@ export async function build(ctx) {
     let tint = ONE;
     if (flat || GLASS_FLAT) {
       const h = Math.abs(Math.sin(f.X(a0, 0) * 12.9898 + y0 * 78.233 + f.Z(a0, 0) * 37.719) * 43758.5453) % 1;
-      if (h < 0.45) { cell = kindsW.dark[Math.floor(h * 997) % kindsW.dark.length]; lit = 2; tint = [0.78, 0.88, 1.08].map(v => v * (1.25 + h)); }
+      if (h < 0.45 && lit < 2.5) { cell = kindsW.dark[Math.floor(h * 997) % kindsW.dark.length]; lit = 2; tint = [0.78, 0.88, 1.08].map(v => v * (1.25 + h)); }
       else tint = [0.82, 0.84, 0.9];
     }
     const cl = AW.cells[cell];
@@ -549,8 +560,9 @@ export async function build(ctx) {
       const mid = (a0 + a1) / 2, dbl = a1 - a0 > 1.4;
       const leaves = dbl ? [[a0, mid], [mid, a1]] : [[a0, a1]];
       for (const [l0, l1] of leaves) {
-        if (o.flat || GLASS_FLAT) glassQuad(f, l0 + 0.08, l1 - 0.08, y0 + 0.25, y0 + h - 0.1, -r + 0.01, kindsW.warm[0], 0.2, true, null);
-        else rect(B('storefront'), f, l0 + 0.08, l1 - 0.08, y0 + 0.25, y0 + h - 0.1, -r + 0.01, ONE);
+        const sL = o.shopL ?? 3.5;   // a shop door follows its shop's hours
+        if (o.flat || GLASS_FLAT) glassQuad(f, l0 + 0.08, l1 - 0.08, y0 + 0.25, y0 + h - 0.1, -r + 0.01, kindsW.warm[0], sL, true, null);
+        else q4(B('storefront'), f, [[l0 + 0.08, y0 + 0.25, -r + 0.01], [l1 - 0.08, y0 + 0.25, -r + 0.01], [l1 - 0.08, y0 + h - 0.1, -r + 0.01], [l0 + 0.08, y0 + h - 0.1, -r + 0.01]], [0, 0, 1], uvF(f), ONE, 1, sL);
         box(m, f, l0, l0 + 0.08, y0, y0 + h, -r, -r + 0.05, ONE, FF | FR);
         box(m, f, l1 - 0.08, l1, y0, y0 + h, -r, -r + 0.05, ONE, FF | FL);
         box(m, f, l0, l1, y0, y0 + 0.25, -r, -r + 0.05, ONE, FF | FT);
@@ -624,10 +636,14 @@ export async function build(ctx) {
     }
     const segs = e0 === null ? [[a0, a1]] : [[a0, e0], [e1, a1]].filter(s => s[1] - s[0] > 0.2);
     const glassAt = (gb, fa, ga0, ga1, gy0, gy1, d, cellish) => {
-      if (gb) q4(gb, fa, [[ga0, gy0, d], [ga1, gy0, d], [ga1, gy1, d], [ga0, gy1, d]], [0, 0, 1], p => [fa.u0 + p[0], p[1] - y0], ONE, [1, 1, 0.8, 0.8]);
+      if (gb) q4(gb, fa, [[ga0, gy0, d], [ga1, gy0, d], [ga1, gy1, d], [ga0, gy1, d]], [0, 0, 1], p => [fa.u0 + p[0], p[1] - y0], ONE, [1, 1, 0.8, 0.8], shopL);
       else glassQuad(fa, ga0, ga1, gy0, gy1, d, cellish[0], cellish[1], true, null);
     };
-    const flatCell = o.flat || GLASS_FLAT ? [kindsW.warm[(o.seedN || 0) % kindsW.warm.length], 0.2] : null;
+    // closing rank: delis, liquor stores and cafés stay open late (a few all night), the rest close 17:00–22:00
+    const hN = Math.abs(Math.sin((o.seedN || 0) * 91.17) * 43758.5453) % 1;
+    const late = o.neon && (o.neon.includes('liquor') || o.neon.includes('espresso'));
+    const shopL = 3 + (late ? (hN < 0.5 ? 1.5 : 0.8 + 0.19 * hN) : 0.05 + 0.85 * hN);
+    const flatCell = o.flat || GLASS_FLAT ? [kindsW.warm[(o.seedN || 0) % kindsW.warm.length], shopL] : null;
     for (const [s0, s1] of segs) {
       // bulkhead with panel moulding
       box(tm, f, s0, s1, y0, y0 + bh, -rs, -rs + 0.1, tc, FF | FT);
@@ -659,7 +675,7 @@ export async function build(ctx) {
           glassAt(glassB, sf, -len, 0, y0 + bh, tb, -0.02, flatCell);
         }
       }
-      doorUnit({ f: f.rot(0, -rd, 0), a0: e0, a1: e1, y0, h: tb - y0, r: 0.05, wall: 'trimS', wc: tc, kind: 'glass', det, flat: o.flat });
+      doorUnit({ f: f.rot(0, -rd, 0), a0: e0, a1: e1, y0, h: tb - y0, r: 0.05, wall: 'trimS', wc: tc, kind: 'glass', det, flat: o.flat, shopL });
     }
     // neon in the window, just inside the glass
     if (o.neon && det >= 1) {
@@ -1941,6 +1957,7 @@ export async function build(ctx) {
   group.userData.signMaterials = [...signMaterials];
   group.userData.windowLevel = windowLevel;          // TSL uniform: windows with lit rank ≤ level glow
   group.userData.autoWindows = true;                 // finishing sets false to drive windowLevel / windowGlow itself
+  group.userData.shopLevel = shopLevel;              // TSL uniform: shops with closing rank below it are closed
   group.userData.windowGlow = glowK;                 // TSL uniform: emissive scale of lit windows (≈0.3 by day, 1 at night)
   let envSeen = tex.mat.windowLit.envMap;
   group.userData.chunks = [...new Set(group.children.map(c => c.name.split(':')[1]))];
@@ -1974,10 +1991,18 @@ export async function build(ctx) {
     if (h < 22) return 0.96;
     return lerp(0.96, 0.32, (h - 22) / 2);
   };
+  const shopAt = m => {
+    const h = ((m / 60) % 24 + 24) % 24;
+    if (h < 6) return 1;
+    if (h < 9) return lerp(1, 0, (h - 6) / 3);
+    if (h < 17) return 0;
+    if (h < 22) return lerp(0, 1, (h - 17) / 5);
+    return 1;
+  };
   return {
     group,
     update(state) {
-      if (group.userData.autoWindows && state?.time) { windowLevel.value = levelAt(state.time.minutes); glowK.value = glowAt(state.time.minutes); }
+      if (group.userData.autoWindows && state?.time) { windowLevel.value = levelAt(state.time.minutes); glowK.value = glowAt(state.time.minutes); shopLevel.value = shopAt(state.time.minutes); }
       // follow the library's environment map if finishing swaps it (setEnvMap updates only library materials)
       const env = tex.mat.windowLit.envMap;
       if (env !== envSeen) { envSeen = env; for (const m of [winMat, winFlat, MATS.storefront]) { m.envMap = env; m.needsUpdate = true; } }
