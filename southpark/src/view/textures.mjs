@@ -259,8 +259,12 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
       rough = rough.mul(mix(float(1), float(0.72), w));
       if (o.lowSpots) {
         const heavy = o.lowSpots === 'heavy';
-        const ls = smoothstep(heavy ? 0.3 : 0.48, heavy ? 0.55 : 0.68, mx_noise_float(positionWorld.mul(vec3(0.11, 0, 0.11))).add(mx_noise_float(positionWorld.mul(0.6)).mul(0.18)))
-          .mul(uniforms.wetness.mul(heavy ? 3 : 2.2).clamp(0, 1));
+        // wetter → standing water both deeper and wider: strength is linear in wetness (full at 1.0) and the
+        // threshold drops with it, so nothing saturates before the street is soaked
+        const wv = uniforms.wetness.clamp(0, 1);
+        const t0 = float(heavy ? 0.42 : 0.6).sub(wv.mul(0.25));
+        const ls = smoothstep(t0, t0.add(0.22), mx_noise_float(positionWorld.mul(vec3(0.11, 0, 0.11))).add(mx_noise_float(positionWorld.mul(0.6)).mul(0.18)))
+          .mul(wv.mul(heavy ? 1.0 : 0.85).add(heavy ? 0.15 : 0.1).min(1).mul(smoothstep(0, 0.15, wv)));
         col = col.mul(mix(float(1), float(0.6), ls));
         rough = mix(rough, float(0.06), ls);
         nScale = mix(nScale, float(0.12), ls);
@@ -331,6 +335,11 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   }
 
   // ================================================================ GROUND
+  // Overlays (markings, decals, puddles) are alpha-blended in colour, but the metal/rough MRT that SSR reads has no
+  // blending: whatever an overlay fragment writes replaces the ground's value. So overlays discard near-empty texels
+  // (alphaTest) and pull their roughness toward a typical ground value as coverage falls.
+  const OVERLAY_GROUND_ROUGH = 0.85;
+  const overlayRough = (rough, alpha) => mix(float(OVERLAY_GROUND_ROUGH), rough, alpha.clamp(0, 1));
   // sidewalk life overlay (gum, drink stains, drips, hairline cracks), world-space, 4.7 m tile so it never lines up with slabs
   const detailTex = (() => {
     const N = C(1024), P = 4.7, px = N / P; // px per metre
@@ -426,8 +435,8 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     m.name = name;
     const t = texture(mapT, uv().mul(0.5));
     m.colorNode = t.rgb.mul(materialColor).mul(macro(0.12, 0.2));
-    m.opacityNode = t.a;
-    m.roughnessNode = mix(float(0.75), float(0.4), uniforms.wetness);
+    m.opacityNode = t.a; m.alphaTest = 0.04;
+    m.roughnessNode = overlayRough(mix(float(0.75), float(0.4), uniforms.wetness), t.a);
     tile[name] = 2;
     return (mats[name] = m);
   }
@@ -573,7 +582,8 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     });
     const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.8, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
     m.name = 'groundDecals'; m.map = G.t;
-    m.roughnessNode = select(uv().y.greaterThan(0.75), float(0.25), float(0.85)); // top row = oil cells: glossy
+    m.alphaTest = 0.04;
+    m.roughnessNode = overlayRough(select(uv().y.greaterThan(0.75), float(0.25), float(0.85)), texture(G.t, uv()).a); // top row = oil cells: glossy
     mats.groundDecals = m;
     atlas.groundDecals = { cols: 4, rows: 4, cells: G.cells, kinds: { oil: [0, 1, 2, 3], crack: [4, 5, 6], tyre: [7, 8], gum: [9, 10], stain: [11, 12], leaves: [13], stencil: [14], patch: [15] }, note: 'quads lying 2–5 mm above the ground, 0–1 UV inside a cell; transparent, depthWrite off' };
 
@@ -612,7 +622,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
       }
     });
     const mw = new THREE.MeshStandardNodeMaterial({ roughness: 0.9, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    mw.name = 'wallDecals'; mw.map = W.t;
+    mw.name = 'wallDecals'; mw.map = W.t; mw.alphaTest = 0.04;
     mats.wallDecals = mw;
     atlas.wallDecals = { cols: 4, rows: 4, cells: W.cells, kinds: { soot: [0, 1, 2, 3], waterStain: [4, 5, 6], rust: [7, 8, 9], salt: [10, 11], splash: [12, 13], fadedPaint: [14], tag: [15] }, note: 'facade quads 1–3 cm proud of the wall; soot/water/rust hang from the cell top, splash sits on the cell bottom' };
   }
@@ -634,7 +644,6 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     const n2 = texture(rippleTex, base.mul(1.7).sub(off.mul(0.6)).add(vec2(0.37, 0.71)));
     if (!LOW) m.normalNode = normalMap(mix(n1, n2, 0.5), vec2(u.ripple));
     m.colorNode = materialColor;
-    m.roughnessNode = float(0.03);
     // Fresnel-weighted coverage: looking straight down you see the wet ground through the film; at grazing angles it mirrors
     const fres = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 4);
     let shape = float(1);
@@ -646,6 +655,8 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     }
     // straight down: mostly see-through (damp ground ~15 % darker); grazing: the film becomes a sky mirror
     m.opacityNode = shape.mul(mix(float(puddle ? 0.6 : 0.7), float(0.97), fres));
+    m.alphaTest = 0.03;                          // outside the puddle shape: write nothing (no mirror on the lawn)
+    m.roughnessNode = overlayRough(float(0.03), shape);
     m.userData.uniforms = u;
     return m;
   }
@@ -1012,7 +1023,8 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
     const c = texture(colT, uv()).rgb.mul(materialColor);
     m.colorNode = c.mul(diffuse);
     m.opacityNode = texture(aT, uv()).r;
-    m.alphaTestNode = ign.mul(0.5).add(0.25);
+    if (LOW) m.alphaTest = 0.5;                // low tier has FXAA, not TRAA: a plain cut-out, no dither noise
+    else m.alphaTestNode = ign.mul(0.5).add(0.25); // medium/high: dithered coverage, resolved by TRAA
     m.envMapIntensity = 0.45; // thin cards: cap the blue sky share
     const warmFill = c.mul(vec3(0.55, 0.42, 0.3)).mul(fill); // grey-brown floor so shade sides never go navy
     m.emissiveNode = warmFill;
