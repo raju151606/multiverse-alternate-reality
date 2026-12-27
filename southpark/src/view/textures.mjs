@@ -32,7 +32,7 @@ import {
   Fn, uv, vec2, vec3, vec4, float, texture, uniform, materialColor, materialEmissive, normalMap, bumpMap,
   mx_noise_float, positionWorld, normalWorld, parallaxDirection, triplanarTexture, mix, smoothstep, clamp, select,
   floor, fract, min, max, time, diffuseColor, length, abs, sin, dot, step, cameraPosition, screenCoordinate,
-  normalView, positionViewDirection, pow, normalize,
+  normalView, positionViewDirection, pow, normalize, fwidth,
 } from 'three/tsl';
 import { makeRng } from '../sim/rng.mjs';
 import { nameOf } from '../sim/names.mjs';
@@ -1015,14 +1015,19 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
   uniforms.translucency = uniform(0.9);
   const ign = fract(float(52.9829189).mul(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715)))));
   function cardMaterial(name, drawFn, seed, { rough = 0.8, translucent = 1, bg = '#556b30', fill = 0.22, diffuse = 1 } = {}) {
-    const N = C(512);
+    const N = 512; // full size on every tier: at 256 a leaf is ~9 px and the cut-out mips blur into squares
     const colT = makeCanvasTexture(N, N, (ctx) => { ctx.fillStyle = bg; ctx.fillRect(0, 0, N, N); drawFn(ctx, N, rngFor(seed), false); }, { repeat: false });
     const aT = makeCanvasTexture(N, N, (ctx) => { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, N, N); drawFn(ctx, N, rngFor(seed), true); }, { repeat: false, srgb: false });
     const m = new THREE.MeshStandardNodeMaterial({ roughness: rough, side: THREE.DoubleSide, transparent: false });
     m.name = name;
     const c = texture(colT, uv()).rgb.mul(materialColor);
     m.colorNode = c.mul(diffuse);
-    m.opacityNode = texture(aT, uv()).r;
+    if (LOW) {
+      // low (FXAA, no TRAA): a hard cut-out that keeps the leaf outline at every distance. Sample one mip sharper and
+      // rebuild an edge from the screen-space alpha gradient, so a blurred mip still cuts on the leaf silhouette.
+      const a = texture(aT, uv()).bias(-1).r;
+      m.opacityNode = clamp(a.sub(0.5).div(max(fwidth(a), 1e-4)).add(0.5), 0, 1);
+    } else m.opacityNode = texture(aT, uv()).r;
     if (LOW) m.alphaTest = 0.5;                // low tier has FXAA, not TRAA: a plain cut-out, no dither noise
     else m.alphaTestNode = ign.mul(0.5).add(0.25); // medium/high: dithered coverage, resolved by TRAA
     m.envMapIntensity = 0.45; // thin cards: cap the blue sky share
