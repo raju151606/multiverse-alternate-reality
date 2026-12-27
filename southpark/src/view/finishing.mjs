@@ -542,7 +542,7 @@ export async function build(ctx) {
       for (let i = 0; i < NL; i++) lampLights[i].position.copy(lampHeads[bestI[i]]);
       finStats.lights = lampLights.map(l => [Math.round(l.position.x), Math.round(l.position.y), Math.round(l.position.z)]);
     }
-    nightFill.intensity = 0.27 * sstep(-3, -10, el);
+    nightFill.intensity = (LOW ? 0.32 : 0.27) * sstep(-3, -10, el);
     for (const l of lampLights) l.intensity = 85 * lampOn; // candela: lights car paint at ~10 m (judge A r4). Always visible: toggling recompiles every lit material (dusk hitch, lights missing for the first frames)
     poolK.value = 0.1 * lampOn;
     if (poolMesh) poolMesh.visible = lampOn > 0.001;
