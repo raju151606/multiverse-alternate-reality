@@ -1,4 +1,12 @@
-# Multiverse — Amaltas Lane
+# Multiverse
+
+## South Park, San Francisco, January 2000 (3D, in progress)
+
+One city block of SoMa, playable in the browser with WebGPU/three.js: traffic, pedestrians, the real sun, and dusk turning into night. See [southpark/README.md](southpark/README.md) to build and run it. The shared rulebook for every Multiverse scene is [RULEBOOK.md](RULEBOOK.md).
+
+---
+
+## Amaltas Lane (2D prototype)
 
 A top-down life simulation prototype set in a fictional Delhi neighbourhood during January 1–7, 2007. You inhabit one person while neighbours walk their routes, go to work, and make offers on their own schedules.
 
