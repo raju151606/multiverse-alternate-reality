@@ -873,6 +873,20 @@ func debug() -> Array:
 			"hl": c.hl, "s": c.s, "v": c.v, "gateOk": c.gateOk, "gateEdge": c.gateEdge, "stopT": c.stopT, "committed": c.committed})
 	return out
 
+## Break the reference cycles (edges ↔ edges via outs, edges ↔ cars, cars → route / blk) so the RefCounted graph is
+## freed with the world. sim/world.gd calls this on NOTIFICATION_PREDELETE. The object is unusable afterwards.
+func dispose() -> void:
+	for c in sim:
+		c.edge = null; c.route = []
+		for b in c.blk: b.o = null
+		c.blk = []
+	if not net.is_empty():
+		for e in net.edges: e.outs = []; e.cars = []; e.path = null
+		for J in net.junctions: J.incoming = []; J.outgoing = []; J.internal = []
+	net = {}
+	sim = []; laneEdges = []; spEdges = []; outerEdges = []; spawnAvoid = []
+	cars = []; parked = []
+
 func colliders(add) -> void:
 	for p in parked:
 		var k: Dictionary = KINDS[p.kind]

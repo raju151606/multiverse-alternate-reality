@@ -214,6 +214,8 @@ func _setBody(b: RID, pos: Vector3, heading: float = 0.0) -> void:
 
 func _notification(what: int) -> void:
 	if what != NOTIFICATION_PREDELETE: return
+	for sim_part in [traffic, pedsSim]:   # break the sims' internal reference cycles (RefCounted graphs)
+		if sim_part != null and sim_part.has_method("dispose"): sim_part.dispose()
 	var PS := PhysicsServer3D
 	for b in [_pBody, _ground, _static] + Array(_carBodies):
 		if b.is_valid(): PS.free_rid(b)

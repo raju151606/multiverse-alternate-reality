@@ -25,6 +25,7 @@ func register(T) -> void:
 	T.add("traffic: stub stop signs — every car stops for stopWait before its bar, none runs it", test_stops)
 	T.add("traffic: pedestrians standing in lanes are never hit (after t > 1 s)", test_peds)
 	T.add("traffic: step cost for the pool", test_cost)
+	T.add("traffic: no leak - object count stays flat over 6 world create/free cycles (traffic.dispose on PREDELETE)", test_leak)
 
 # ---------------------------------------------------------------- helpers
 static func signalPhase(t: float, offset: float) -> String:
@@ -288,3 +289,14 @@ func test_cost(T) -> void:
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0 / N
 	print("      # traffic step: %.3f ms for %d cars + 120 peds" % [ms, tr.cars.size()])
 	T.ok(ms < 2.5, "traffic step %.3f ms (GDScript budget 2.5 ms; JS 1 ms)" % ms)
+
+func test_leak(T) -> void:
+	var counts: Array = []
+	for i in 7:
+		var w = T.makeWorld({"seed": 2000})
+		for k in 30: w.step(DT, {})
+		w = null   # last reference: World frees here (PREDELETE → traffic.dispose)
+		counts.append(int(Performance.get_monitor(Performance.OBJECT_COUNT)))
+	print("      # object count after each world freed: %s" % [counts])
+	# the first cycle may load scripts / caches; after it the count must not climb
+	T.ok(counts[6] - counts[1] <= 20, "object count climbs over reloads: %s" % [counts])
