@@ -208,6 +208,7 @@ func _fold(mk: String, ch: String) -> String:
 	return m.get(mk, mk)
 
 var cur_top := 0.0
+var uv_y0 := 0.0          # storefront glass: V from the shop floor (JS p[1] - y0)
 var cur_y0 := 0.0
 func _grime(y: float) -> float:
 	var k := 1.0
@@ -234,7 +235,7 @@ func q4(vw: View, f: Fr, pts: Array, n: Vector3, uvm: int, c: Color, ao: Variant
 	var ids := []
 	for k in 4:
 		var pp: Vector3 = pts[k]
-		var uv := Vector2(f.u0 + pp.x, pp.y) if uvm == 0 else (Vector2(pp.z, pp.y) if uvm == 1 else Vector2(f.u0 + pp.x, pp.z))
+		var uv := Vector2(f.u0 + pp.x, pp.y - uv_y0) if uvm == 0 else (Vector2(pp.z, pp.y) if uvm == 1 else Vector2(f.u0 + pp.x, pp.z))
 		ids.append(V(vw, f, pp.x, pp.y, pp.z, n.x, n.y, n.z, uv.x, uv.y, c, (ao if typeof(ao) == TYPE_FLOAT or typeof(ao) == TYPE_INT else ao[k]), lit))
 	vw.bk.q(ids[0], ids[1], ids[2], ids[3])
 
@@ -375,6 +376,8 @@ render_mode cull_back;
 uniform sampler2D shop_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool has_tex = false;
 uniform bool flat_room = false;
+uniform float day_emit = 0.12;     // open shop by day (JS 0.02)
+uniform float night_light = 0.07;  // closed shop at night (JS 0.07)
 uniform vec3 room_size = vec3(4.0, 3.6, 3.2);
 uniform float glow_k = 1.0;
 uniform float shop_level = 0.0;
@@ -422,7 +425,9 @@ void fragment() {
 	float rank = UV2.x > 2.5 ? UV2.x - 3.0 : 0.5;
 	float on = smoothstep(shop_level, shop_level + 0.03, rank);
 	float night = clamp((glow_k - 0.3) / 0.7, 0.0, 1.0);
-	float hours = on * mix(0.02, 0.3, night) + (1.0 - on) * night * 0.07;
+	// JS: on × mix(0.02, 0.3, night). Open shops keep their tubes on by day too: 0.12 instead of 0.02, so the
+	// interior reads; Compatibility lights a shaded facade far more weakly than Forward+, so it gets more (uniforms)
+	float hours = on * mix(day_emit, 0.3, night) + (1.0 - on) * night * night_light;
 	vec3 warm = mix(vec3(1.0), vec3(1.0, 0.9, 0.74), on);
 	vec3 wp = v_world;
 	float grime = (vnoise(wp * vec3(2.2, 0.9, 2.2)) * 0.5 + 0.5) * (vnoise(wp * vec3(9.0, 3.0, 9.0)) * 0.25 + 0.75);
@@ -431,7 +436,7 @@ void fragment() {
 	float seen = flat_room ? 1.0 : 1.0 - fres * 0.7;
 	ALBEDO = room * 0.42 * (flat_room ? 1.0 - fres * 0.7 : seen) + (flat_room ? vec3(0.0) : vec3(0.42, 0.40, 0.36) * grime * 0.12);
 	EMISSION = room * warm * hours * seen * (flat_room ? 1.0 : 1.0 - grime * 0.18) + refl;
-	ROUGHNESS = 0.12; METALLIC = 0.0; SPECULAR = 0.5;
+	ROUGHNESS = 0.12; METALLIC = 0.0; SPECULAR = 0.3;   // the street reflection is the refl term above
 }
 """
 const SIGN_SHADER := """
@@ -565,6 +570,8 @@ func _make_materials() -> void:
 	shop_mat = ShaderMaterial.new(); shop_mat.shader = Shader.new(); shop_mat.shader.code = SHOP_SHADER
 	shop_mat.set_shader_parameter("room_size", SHOP_ROOM)
 	shop_mat.set_shader_parameter("flat_room", Q == 0)
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		shop_mat.set_shader_parameter("day_emit", 0.6); shop_mat.set_shader_parameter("night_light", 0.35)
 	var st = null
 	if ResourceLoader.exists("res://assets/textures/gen/high/storefront.png"): st = load("res://assets/textures/gen/high/storefront.png")
 	elif tex != null and tex.get("tex") != null and tex.tex.has("storefront"): st = tex.tex.storefront
@@ -1019,7 +1026,8 @@ func door_unit(o: Dictionary) -> Dictionary:
 		var leaves := [[a0, (a0 + a1) / 2], [(a0 + a1) / 2, a1]] if a1 - a0 > 1.4 else [[a0, a1]]
 		for lv in leaves:
 			if flat or Q == 0: glass(f, lv[0] + 0.08, lv[1] - 0.08, y0 + 0.25, y0 + dh - 0.1, dz + 0.01, sL, kcell("blinds", 1), "windowFlat")
-			else: q4(B("storefront"), f, [Vector3(lv[0] + 0.08, y0 + 0.25, dz + 0.01), Vector3(lv[1] - 0.08, y0 + 0.25, dz + 0.01), Vector3(lv[1] - 0.08, y0 + dh - 0.1, dz + 0.01), Vector3(lv[0] + 0.08, y0 + dh - 0.1, dz + 0.01)], Vector3(0, 0, 1), 0, ONE, 1.0, sL)
+			else:
+				uv_y0 = y0; q4(B("storefront"), f, [Vector3(lv[0] + 0.08, y0 + 0.25, dz + 0.01), Vector3(lv[1] - 0.08, y0 + 0.25, dz + 0.01), Vector3(lv[1] - 0.08, y0 + dh - 0.1, dz + 0.01), Vector3(lv[0] + 0.08, y0 + dh - 0.1, dz + 0.01)], Vector3(0, 0, 1), 0, ONE, 1.0, sL); uv_y0 = 0.0
 			var m := B("metalDark")
 			box(m, f, lv[0], lv[0] + 0.08, y0, y0 + dh, dz - 0.03, dz + 0.03, ONE, FF | FR)
 			box(m, f, lv[1] - 0.08, lv[1], y0, y0 + dh, dz - 0.03, dz + 0.03, ONE, FF | FL)
@@ -1075,7 +1083,8 @@ func storefront_unit(o: Dictionary) -> Dictionary:
 	var use_shop := not flat
 	for sg in segs:
 		box(stn, f, sg[0], sg[1], y0, y0 + bh, -rs, -rs + 0.08, ONE, FF | FT)
-		if use_shop: q4(B("storefront"), f, [Vector3(sg[0], y0 + bh, -rs + 0.02), Vector3(sg[1], y0 + bh, -rs + 0.02), Vector3(sg[1], tb, -rs + 0.02), Vector3(sg[0], tb, -rs + 0.02)], Vector3(0, 0, 1), 0, ONE, 1.0, shopL)
+		if use_shop:
+			uv_y0 = y0; q4(B("storefront"), f, [Vector3(sg[0], y0 + bh, -rs + 0.02), Vector3(sg[1], y0 + bh, -rs + 0.02), Vector3(sg[1], tb, -rs + 0.02), Vector3(sg[0], tb, -rs + 0.02)], Vector3(0, 0, 1), 0, ONE, 1.0, shopL); uv_y0 = 0.0
 		else: glass(f, sg[0], sg[1], y0 + bh, tb, -rs + 0.02, shopL, kcell("blinds", 2), "windowFlat")
 		var nm := maxi(0, int(round((sg[1] - sg[0]) / 1.6)) - 1)
 		if det >= 1:
@@ -1084,7 +1093,8 @@ func storefront_unit(o: Dictionary) -> Dictionary:
 				box(tm, f, x - 0.035, x + 0.035, y0 + bh, tb, -rs, -rs + 0.06, tc, FF | FL | FR)
 		box(tm, f, sg[0], sg[1], y0 + bh, y0 + bh + 0.06, -rs, -rs + 0.08, tc, FF | FT)
 	box(tm, f, a0, a1, tb, tb + 0.12, -rs, -rs + 0.07, tc, FF | FT | FD)
-	if use_shop: q4(B("storefront"), f, [Vector3(a0, tb + 0.12, -rs + 0.02), Vector3(a1, tb + 0.12, -rs + 0.02), Vector3(a1, y0 + h, -rs + 0.02), Vector3(a0, y0 + h, -rs + 0.02)], Vector3(0, 0, 1), 0, ONE, 1.0, shopL)
+	if use_shop:
+		uv_y0 = y0; q4(B("storefront"), f, [Vector3(a0, tb + 0.12, -rs + 0.02), Vector3(a1, tb + 0.12, -rs + 0.02), Vector3(a1, y0 + h, -rs + 0.02), Vector3(a0, y0 + h, -rs + 0.02)], Vector3(0, 0, 1), 0, ONE, 1.0, shopL); uv_y0 = 0.0
 	else: glass(f, a0, a1, tb + 0.12, y0 + h, -rs + 0.02, shopL, kcell("blinds", 3), "windowFlat")
 	if e0 != null:
 		var rd := 1.1

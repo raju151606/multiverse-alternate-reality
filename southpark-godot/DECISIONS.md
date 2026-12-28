@@ -36,3 +36,4 @@
 | 2026-12-28 | finishing | Soft sun shadows off; at 16:30 (sun 6.9°) the park and sp_street sit in building shadow, as in three.js | Judge A item 1 checked: same as the three.js reference | — |
 | 2026-12-28 | finishing | Quality manager only lowers the render scale (0.9/0.8/0.7) | toggling effects compiled new pipelines (+420 MB on Compatibility) | less headroom on slow GPUs |
 | 2026-12-28 | cars view | Compatibility: car shaders decode/encode sRGB; paint folds the missing clear coat into a Fresnel reflectance term | dark paint was black on Compatibility at night (luma 2 vs 19) | approximation, Compatibility only |
+| 2026-12-28 | buildings | Shop interiors: open-by-day emission 0.12 (JS 0.02); Compatibility 0.6 day / 0.35 closed night light; glass specular 0.3; glass UV height from shop floor as JS | Compatibility lights shaded facades far more weakly, so shop glass went black | look departs from JS |
