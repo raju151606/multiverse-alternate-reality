@@ -16,3 +16,7 @@
 | 2026-12-28 | buildings | Sign atlas drawn once in a SubViewport, baked to a compressed texture with mipmaps; one merged ArrayMesh per material × chunk; far ring = boxes + window-grid shader | same atlas on every tier; 91 calls high, 30 low | 1.4 MB atlas, ~13 MB buffers high |
 | 2026-12-28 | buildings | Not ported yet: wall decals (soot, rust, stains), gables, true arches | time; revisit after judging | look |
 | 2026-12-28 | coordinator | main.gd: --off=<part> skips building a whole part | measure memory per part | — |
+| 2026-12-28 | textures | 72 materials with the JS names; procedural canvases baked to PNG by running textures.mjs's own drawing code in headless Chromium; everything VRAM-compressed with mipmaps | same pixels as the web build, compressed (JS kept them uncompressed) | 29.8 MB texture memory high, 19.3 low; 26 MB on disk |
+| 2026-12-28 | textures | Recipe features are uniform switches: one shader per template, 11 total (was 31) | each compiled shader costs ~15 MB on the software driver | a few unused branches per pixel |
+| 2026-12-28 | textures | Compatibility: tint shaders convert sRGB↔linear themselves | the web renderer hands shaders sRGB values | a few ops per pixel, web only |
+| 2026-12-28 | textures | Puddle/water mirrors its own dim tone | Godot has no SSR on transparent surfaces | not view-accurate |
