@@ -8,3 +8,5 @@
 | 2026-12-28 | finishing | Light energy = three.js intensity ÷ π | matches three's Lambert scale | — |
 | 2026-12-28 | finishing | Compatibility ambient = 35% sky + 65% a colour from the same sky keys | night was black there with sky ambient alone | — |
 | 2026-12-28 | finishing | No god rays or grain | not built into Godot; a custom post pass costs draws and memory | look |
+| 2026-12-28 | people (sim) | pedestrians.gd line-by-line port; per-step data in packed arrays; sorts get an index tie-break | GDScript speed (1.5 ms/step for 150 peds vs 0.18 ms in JS); JS sort is stable, sort_custom isn't | — |
+| 2026-12-28 | people (view) | Bone animation baked into a 45×216 float texture read in a spatial shader; 3 body LODs + SHADOWS_ONLY proxy + contact blobs; per-instance data in MultiMesh transform columns | same design as three.js; full float32 in both renderers | ~0.35 MB video memory, ~8 draws high |
