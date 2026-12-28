@@ -46,6 +46,11 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	if OS.has_feature("web"):  # web export: the same flags come from the page URL (?q=low&cam=park...)
+		var qs = JavaScriptBridge.eval("location.search", true)
+		for pair in String(qs if qs != null else "").trim_prefix("?").split("&", false):
+			var kv: PackedStringArray = pair.split("=", true, 1)
+			args[kv[0].uri_decode()] = kv[1].uri_decode() if kv.size() > 1 else "1"
 	quality = args.get("q", _saved_quality())
 	fixed_cam = args.get("cam", "")
 	paused = args.has("pause")
@@ -213,6 +218,7 @@ func _process(delta: float) -> void:
 	if not shot.is_empty(): _shot_step(dt)
 	if frames == 8:
 		print("READY")
+		if OS.has_feature("web"): JavaScriptBridge.eval("window.__godotReady = true", true)
 		if args.has("autoplay"): autoplay_t = 0.0
 		if args.has("memlog"): memlog_secs = float(args.memlog)
 	if autoplay_t >= 0.0: autoplay_t += dt
