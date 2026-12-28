@@ -389,9 +389,11 @@ func _vegetation() -> void:
 	# cards: colour in RGB, coverage in A. Medium/high on Forward+: dithered cut resolved by TAA. Low, and the
 	# Compatibility renderer (no TAA): hard cut-out on an edge rebuilt from the alpha gradient.
 	var hard := LOW or compat
-	for c in [["foliage", "card_plane.png", 0.8, 1.0, 0.22, 1.0], ["foliageFicus", "card_ficus.png", 0.5, 0.6, 0.22, 1.0], ["foliageBare", "card_bare.png", 0.9, 0.0, 0.5, 0.65]]:
+	for c in [["foliage", "card_plane.png", 0.8, 1.0, 0.22, 1.0], ["foliageFicus", "card_ficus.png", 0.5, 0.6, 0.22, 1.0], ["foliageBare", "card_bare.png", 0.9, 0.0, 0.4, 0.55]]:
 		var t := _gen_tex(c[1]); tex[c[0]] = t
-		_put(c[0], _sm(c[0], "CARD", ["LOWTIER"] if hard else [], {"card_tex": t, "rough": c[2], "translucent": c[3], "fill": c[4], "diffuse": c[5]}))
+		var fp := {"card_tex": t, "rough": c[2], "translucent": c[3], "fill": c[4], "diffuse": c[5]}
+		if c[0] == "foliageBare": fp["fill_tint"] = Vector3(0.42, 0.40, 0.37)   # January twigs: grey-brown under the warm low sun (JS: warm fill 0.55/0.42/0.30)
+		_put(c[0], _sm(c[0], "CARD", ["LOWTIER"] if hard else [], fp))
 		atlas[c[0]] = {"cells": [[0, 0, 1, 1]], "note": "one card per quad, 0–1 UV (V up), double-sided. Bend normals with tex.bendFoliageNormals(mesh, centre) for rounded crowns."}
 	# bark: London plane scan for normal / roughness / detail, plus a soft world-space mottle
 	for b in [["bark", ["#77705c", "#9b977c", "#bdb592"], 1.0, 0.7, 1.0], ["barkFicus", ["#7c7a74", "#8c8a83", "#96938b"], 0.5, 0.35, 0.9]]:

@@ -10,8 +10,9 @@ global uniform vec3 sp_sun_dir;
 global uniform vec3 sp_sun_color;
 global uniform float sp_translucency;
 #define LUMA vec3(0.2126, 0.7152, 0.0722)
-// The Compatibility renderer (web) hands shaders sRGB-encoded texels and takes ALBEDO as sRGB. The photo-tint maths
-// (ratios to the set's linear mean colour, contrast stretch) is linear, so those shaders decode in and encode out.
+// The Compatibility renderer (web) hands shaders sRGB-encoded texels and source_color uniforms and takes ALBEDO /
+// EMISSION as sRGB. Every library shader works in linear (as on Forward+): decode in with sp_lin, encode out with
+// sp_out; COLOR (vertex / instance colour) is treated as linear on both renderers, like the JS build.
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 vec3 sp_lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
 vec3 sp_out(vec3 c) { c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
@@ -360,7 +361,7 @@ varying vec3 v_world;
 void vertex() { v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 vec3 cell_sample(vec2 cell, vec2 local, float lod) {
 	vec2 a = (cell + local) / cells;
-	return textureLod(atlas_tex, vec2(a.x, 1.0 - a.y), lod).rgb;
+	return sp_lin(textureLod(atlas_tex, vec2(a.x, 1.0 - a.y), lod).rgb);
 }
 void fragment() {
 	vec2 g = UV * uv_scale * cells;
@@ -384,9 +385,9 @@ void fragment() {
 	vec3 avg = cell_sample(cell, vec2(0.5), 5.0);
 	float wall_k = tX < tY ? 0.62 : (r.y > 0.0 ? 0.85 : 0.42);
 	vec3 side = avg * wall_k * mix(0.95, 0.6, depth);
-	vec3 col = (tZ < tW ? back : side) * tint * COLOR.rgb;
-	ALBEDO = col * day_dim;
-	EMISSION = col * emissive_intensity;
+	vec3 col = (tZ < tW ? back : side) * sp_lin(tint) * COLOR.rgb;
+	ALBEDO = sp_out(col * day_dim);
+	EMISSION = sp_out(col * emissive_intensity);
 	ROUGHNESS = 0.05 + smoothstep(0.4, 0.9, sp_noise(v_world * 1.9) * 0.5 + 0.5) * 0.1;
 	METALLIC = 0.0; SPECULAR = 0.5;
 }
@@ -418,11 +419,11 @@ void vertex() {
 void fragment() {
 	vec2 u = UV * uv_mul;
 	vec4 t = texture(map_tex, vec2(u.x, tiled ? -u.y : 1.0 - u.y));
-	vec3 c = t.rgb * color * COLOR.rgb;
+	vec3 c = sp_lin(t.rgb) * sp_lin(color) * COLOR.rgb;
 	if (use_macro) {
 	c *= sp_macro(v_world, vec3(0.12, 0.2, 1.0));
 	}
-	ALBEDO = c;
+	ALBEDO = sp_out(c);
 	ALPHA = t.a * COLOR.a;
 	ALPHA_SCISSOR_THRESHOLD = 0.04;
 	if (oil_row) {
@@ -476,7 +477,7 @@ void fragment() {
 	shape = pow(1.0 - smoothstep(0.2, 1.0, d), 1.5);
 	a0 = 0.6;
 	}
-	ALBEDO = color * COLOR.rgb;
+	ALBEDO = sp_out(sp_lin(color) * COLOR.rgb);
 	// Godot has no SSR on transparent surfaces, so the engine's reflection would mirror only the open sky (a pale
 	// sheet at grazing angles). Its sky reflection is turned down (rough, low F0) and the film adds its own dim mirror
 	// tone instead: what a street puddle mostly reflects is facades, cars and haze, not bright sky.
@@ -485,7 +486,7 @@ void fragment() {
 	ROUGHNESS = 0.55;
 	METALLIC = 0.0;
 	SPECULAR = 0.15;
-	EMISSION = mirror_color * fres * reflect_k / 0.65;
+	EMISSION = sp_out(mirror_color * fres * reflect_k / 0.65);
 }
 """
 
@@ -502,6 +503,7 @@ uniform float rough = 0.8;
 uniform float translucent = 1.0;
 uniform float fill = 0.22;
 uniform float diffuse = 1.0;
+uniform vec3 fill_tint = vec3(0.55, 0.42, 0.3);   // leaves: warm floor; bare twigs: neutral grey-brown (no autumn glow)
 varying vec3 v_world;
 void vertex() { v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
@@ -515,13 +517,13 @@ void fragment() {
 	float ign = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
 	if (a < ign * 0.5 + 0.25) discard;
 #endif
-	vec3 c = texture(card_tex, u).rgb * COLOR.rgb;
-	ALBEDO = c * diffuse;
+	vec3 c = sp_lin(texture(card_tex, u).rgb) * COLOR.rgb;
+	ALBEDO = sp_out(c * diffuse);
 	ROUGHNESS = rough;
-	vec3 warm = c * vec3(0.55, 0.42, 0.3) * fill;     // grey-brown floor: shade sides never go navy
+	vec3 warm = c * fill_tint * fill;     // grey-brown floor: shade sides never go navy
 	vec3 V = normalize(CAMERA_POSITION_WORLD - v_world);
 	float back = pow(max(dot(-V, normalize(sp_sun_dir)), 0.0), 3.0);
-	EMISSION = c * sp_sun_color * back * sp_translucency * translucent + warm;
+	EMISSION = sp_out(c * sp_sun_color * back * sp_translucency * translucent + warm);
 }
 """
 
@@ -560,12 +562,12 @@ void fragment() {
 	vec2 u = UV * uv_mul;
 	vec2 s = vec2(u.x, tiled ? -u.y : 1.0 - u.y);
 	vec4 t = texture(map_tex, s);
-	vec3 c = t.rgb * color * COLOR.rgb;
+	vec3 c = sp_lin(t.rgb) * sp_lin(color) * COLOR.rgb;
 	if (macro_p.x > 0.0) c *= sp_macro(v_world, macro_p);
 	if (streak_amt > 0.0) {
 	c *= 1.0 - sp_streaks(v_world, 1.2) * streak_amt;
 	}
-	ALBEDO = c;
+	ALBEDO = sp_out(c);
 	ROUGHNESS = rough;
 	METALLIC = metal;
 #ifdef ALPHACUT
@@ -576,7 +578,7 @@ void fragment() {
 	if (use_normal) NORMAL = sp_nmap(sp_tbn(normalize(NORMAL), VERTEX, u), texture(normal_tex, s).rg, normal_scale);
 #endif
 	if (use_emission) {
-	EMISSION = texture(emission_tex, s).rgb * emissive_intensity;
+	EMISSION = sp_out(sp_lin(texture(emission_tex, s).rgb) * emissive_intensity);
 	}
 }
 """
@@ -598,7 +600,7 @@ varying vec3 v_world;
 void vertex() { v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec3 wp = v_world;
-	vec3 c = color * COLOR.rgb;
+	vec3 c = sp_lin(color) * COLOR.rgb;
 	float r = 0.0; float g = 0.0; float ro = rough;
 	if (rust > 0.0) {
 		r = smoothstep(0.62, 0.8, sp_noise(wp * 6.0) * 0.5 + 0.5 + sp_noise(wp * 23.0) * 0.15) * rust;
@@ -606,10 +608,10 @@ void fragment() {
 		ro = mix(rough + g * 0.3, 0.95, r);
 	}
 	if (smudge > 0.0) ro += smoothstep(0.3, 0.9, sp_noise(wp * 1.7) * 0.5 + 0.5) * smudge;
-	ALBEDO = mix(c * (1.0 - g), vec3(0.32, 0.16, 0.08), r);
+	ALBEDO = sp_out(mix(c * (1.0 - g), vec3(0.32, 0.16, 0.08), r));
 	ROUGHNESS = ro;
 	METALLIC = mix(metal, 0.0, r);
 	SPECULAR = specular;
-	EMISSION = c * emissive_intensity;
+	EMISSION = sp_out(c * emissive_intensity);
 }
 """
