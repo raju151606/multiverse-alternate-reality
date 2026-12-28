@@ -40,3 +40,4 @@
 | 2026-12-28 | finishing | Compatibility ambient includes the warm horizon and fades at −11° | dusk was too dark by 17:20 on the web build (Judge C) | — |
 | 2026-12-28 | memory tool | Headline = 'ours' minus the same renderer's empty-scene 'ours'; three.js ours = JS heap + renderer.info textures + geometry; Godot web ours = wasm heap + video counter; GL pipelines shown n/a (GL reports 0) | like for like (Judge B r2) | — |
 | 2026-12-28 | memory tool | The WebGL backend has a constant ~4 MB of buffer overhead (web empty scene 10.2 MB vs desktop 6.1 MB); per-part buffers are identical on web and desktop | read web vs desktop buffer figures correctly | — |
+| 2026-12-28 | finishing | Depth fog thins with camera height (8→120 m): start +250 m, end 1100 m, max 0.75 | aerial washed to cream; matches three.js height keying (cap 0.72) | — |

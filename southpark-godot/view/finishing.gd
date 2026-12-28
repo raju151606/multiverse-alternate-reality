@@ -431,8 +431,12 @@ func update(state: Dictionary, dt: float, camera: Camera3D) -> void:
 	if env.fog_enabled:
 		var alt := sstep(8.0, 120.0, camera.global_position.y)
 		var dusk := sstep(6.0, -2.0, el)
-		env.fog_depth_begin = lerpf(20.0, 12.0, dusk) + 120.0 * alt
-		env.fog_depth_curve = lerpf(1.15, 1.0, dusk) * lerpf(1.0, 1.25, night) * lerpf(1.0, 1.6, alt)
+		# high cameras see through thinner air (three.js: density × 0.4 above 120 m, cap 0.72): the fog starts later, ends past
+		# the far ring and never goes opaque, so the ring fades instead of washing out. Street level (alt 0) is unchanged.
+		env.fog_depth_begin = lerpf(20.0, 12.0, dusk) + 250.0 * alt
+		env.fog_depth_end = FAR_EXTENT + 500.0 * alt
+		env.fog_density = lerpf(1.0, 0.75, alt)
+		env.fog_depth_curve = lerpf(1.15, 1.0, dusk) * lerpf(1.0, 1.25, night) * lerpf(1.0, 2.0, alt)
 		env.fog_sun_scatter = 0.25 * sstep(-3.0, 2.0, el)
 		if frame % 8 == 1:  # fog colour = horizon (cool half and sun half mixed) + city glow
 			var fc: Vector3 = (ka[3] as Vector3).lerp(kb[3], kt) * 0.75 + (ka[2] as Vector3).lerp(kb[2], kt) * 0.25 + Vector3(0.03, 0.02, 0.01) * lamp_on
