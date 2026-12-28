@@ -28,3 +28,6 @@
 | 2026-12-28 | export | Web ships desktop texture formats only; export/.gdignore so exports are never imported | index.pck was 69 MB with S3TC + ETC2 | phones on web get uncompressed fallback |
 | 2026-12-28 | roads | Grass: one mesh, one triangle per blade, wrapped around the camera in the shader (48k high, 27k medium, none on low), hidden off the lawn, no shadows; blades calibrated darker for Godot's sun | same method as roads.mjs, one draw | +~5 MB buffers on high |
 | 2026-12-28 | roads | Ageing, litter and leaf dressing ported; litter, crosswalk bars and wires share existing draws | stay inside 48/74 calls | — |
+| 2026-12-28 | buildings | Vertex colours stored ÷4 and read ×4 by every buildings material (library shaders cloned with COLOR×4) | Godot keeps COLOR at 8 bits, so tints up to 3.4 were clamped (flat walls, black roofs) | a few extra pipelines |
+| 2026-12-28 | buildings | Windows use the library windowLit atlas with the JS staging; roofs and far ring ported in full; far ring dissolves 430–560 m | exact JS look; no slab above the fog | +14k tris high |
+| 2026-12-28 | buildings | Sign atlas baked by view/bake_sign_atlas.gd to a committed PNG, VRAM-compressed with mipmaps | exports can't compress at run time (Judge B) | 1.4 MB (was ~11 MB uncompressed in exports) |

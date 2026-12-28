@@ -116,6 +116,9 @@ var sign_bytes := 0
 var stat_verts := 0
 var stat_idx := 0
 var auto_windows := true
+var win_flat: ShaderMaterial
+var win_cells: Array = []
+var win_kinds := {"dark": [0]}
 var ONE := Color(1, 1, 1)
 
 # ======================================================================== small types
@@ -131,7 +134,7 @@ class Bk:
 	var owner_node
 	func _init(m: String, c: String, o) -> void: mk = m; chunk = c; owner_node = o
 	func v(p: Vector3, n: Vector3, uv: Vector2, c: Color, lit: float) -> int:
-		P.push_back(p); N.push_back(n); U.push_back(uv); U2.push_back(Vector2(lit, 0)); C.push_back(c)
+		P.push_back(p); N.push_back(n); U.push_back(uv); U2.push_back(Vector2(lit, 0)); C.push_back(Color(c.r * 0.25, c.g * 0.25, c.b * 0.25, 1.0))
 		if owner_node.cur_lot != null: owner_node._protrude(p)
 		return P.size() - 1
 	## quad a b c d, wound so its front faces the stored normal (Godot: clockwise seen from the front)
@@ -200,7 +203,6 @@ func B(mk: String) -> View:
 
 func _fold(mk: String, ch: String) -> String:
 	if mk == "steel": mk = "trimS"
-	if mk == "windowFlat": mk = "window"
 	if mk == "storefront" and ch[0] != "c": return mk
 	var m: Dictionary = fold_ctx if (Q == 0 or ch[0] == "c") else fold_high
 	return m.get(mk, mk)
@@ -302,33 +304,69 @@ func _protrude(p: Vector3) -> void:
 	b.lo = b.lo.min(p); b.hi = b.hi.max(p)
 
 # ======================================================================== materials
+## Windows: the library's windowLit card atlas (8 × 4 cells: warm, blinds, crt, dark) with its interior mapping
+## (a 1.3 × 2.3 × 3.5 m room behind each pane), staged exactly as JS: lit = rank per pane, glows when
+## window_level passes it (× glow_k by day); shop panes (rank ≥ 3) follow shop hours. flat_pane = the windowFlat
+## twin (context, low): the card sampled flat. COLOR (stored ÷4) tints the pane.
 const WIN_SHADER := """
 shader_type spatial;
 render_mode cull_back;
+uniform sampler2D atlas_tex : source_color, filter_linear_mipmap, repeat_disable;
+uniform vec2 cells = vec2(8.0, 4.0);
+uniform vec3 room = vec3(1.3, 2.3, 3.5);
+uniform bool flat_pane = false;
 uniform float window_level = 0.3;
 uniform float glow_k = 1.0;
 uniform float shop_level = 0.0;
-float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+uniform float emissive_k = 0.5;
+uniform float day_dim = 0.45;
+vec3 cell_sample(vec2 cell, vec2 local, float lod) {
+	vec2 a = (cell + local) / cells;
+	return textureLod(atlas_tex, vec2(a.x, 1.0 - a.y), lod).rgb;
+}
 void fragment() {
-	vec2 uv = UV; float rank = UV2.x; float kind = UV2.y;
-	// interior by kind: plain room, blinds, curtains, office (bright ceiling), dark
-	vec3 room = mix(vec3(0.56, 0.50, 0.42), vec3(0.42, 0.44, 0.46), fract(kind * 7.3));
-	room *= mix(0.55, 1.0, smoothstep(0.0, 0.35, uv.y)) * mix(1.0, 0.8, smoothstep(0.8, 1.0, uv.y));
-	float blob = smoothstep(0.32, 0.0, length((uv - vec2(fract(kind * 13.1) * 0.6 + 0.2, 0.25)) * vec2(1.0, 1.8)));
-	room = mix(room, room * vec3(0.55, 0.42, 0.32), blob * 0.8);
-	if (kind > 0.35 && kind < 0.55) room *= 0.75 + 0.25 * step(0.5, fract(uv.y * 26.0));
-	if (kind > 0.8) { float fold = 0.8 + 0.2 * sin(uv.x * 40.0); room = mix(room, vec3(0.62, 0.52, 0.40) * fold, step(abs(uv.x - 0.5), 0.5) * (1.0 - step(abs(uv.x - 0.5), 0.28))); }
-	bool shop = rank > 2.5;
+	float lit = UV2.x;
+	vec2 g = UV * cells;
+	vec2 cell = floor(g);
+	vec2 p = fract(g);
+	float lod = log2(max(length(fwidth(g)) * float(textureSize(atlas_tex, 0).x) / cells.x, 1.0));
+	vec3 col;
+	vec3 Nv = normalize(NORMAL);
+	vec3 V = normalize(VIEW);
+	if (flat_pane) {
+		col = cell_sample(cell, clamp(p, 0.004, 0.996), lod) * 0.36 / day_dim;
+	} else {
+		vec3 upv = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+		vec3 T = normalize(cross(upv, Nv));
+		vec3 Bt = cross(Nv, T);
+		vec3 vt = vec3(dot(V, T), dot(V, Bt), dot(V, Nv));
+		vec3 r = -vt / room;
+		float rz = min(r.z, -0.0001);
+		float tX = (r.x > 0.0 ? 1.0 - p.x : p.x) / max(abs(r.x), 0.0001);
+		float tY = (r.y > 0.0 ? 1.0 - p.y : p.y) / max(abs(r.y), 0.0001);
+		float tZ = 1.0 / -rz;
+		float tW = min(tX, tY);
+		float t = min(tW, tZ);
+		vec2 hit = p + r.xy * t;
+		float depth = clamp(-r.z * t, 0.0, 1.0);
+		vec3 back = cell_sample(cell, clamp(hit, 0.004, 0.996), lod);
+		vec3 avg = cell_sample(cell, vec2(0.5), 5.0);
+		float wall_k = tX < tY ? 0.62 : (r.y > 0.0 ? 0.85 : 0.42);
+		vec3 side = avg * wall_k * mix(0.95, 0.6, depth);
+		col = (tZ < tW ? back : side) * 0.85;
+	}
+	col *= COLOR.rgb * 4.0;
+	bool shop = lit > 2.5;
 	float night = clamp((glow_k - 0.3) / 0.7, 0.0, 1.0);
-	float k;
-	if (shop) { float on = smoothstep(shop_level, shop_level + 0.03, rank - 3.0); k = on * mix(0.06, 1.0, night) + (1.0 - on) * night * 0.12; }
-	else { k = smoothstep(rank - 0.03, rank, window_level) * glow_k; if (rank > 1.5) room *= 0.25; }
-	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	float behind = 1.0 - fres * 0.88;
-	vec3 lamp = mix(vec3(1.0, 0.82, 0.58), vec3(0.85, 0.92, 1.0), step(0.75, fract(kind * 31.7)));
-	ALBEDO = room * 0.28 * behind;
-	EMISSION = room * lamp * k * behind * 0.7;
-	ROUGHNESS = 0.08 + 0.12 * h21(vec2(kind, rank)); METALLIC = 0.0; SPECULAR = 0.32;
+	float on = smoothstep(shop_level, shop_level + 0.03, shop ? lit - 3.0 : 0.5);
+	float shopK = on * mix(0.06, 1.0, night) + (1.0 - on) * night * 0.12;
+	float litOn = smoothstep(lit - 0.03, lit, window_level);
+	float stageK = shop ? shopK : litOn * glow_k;
+	float behind = 1.0 - pow(1.0 - clamp(abs(dot(Nv, V)), 0.0, 1.0), 3.0) * 0.88;
+	ALBEDO = col * day_dim * behind;
+	EMISSION = col * emissive_k * stageK * behind;
+	ROUGHNESS = 0.06;
+	METALLIC = 0.0; SPECULAR = 0.5;
 }
 """
 const SHOP_SHADER := """
@@ -341,8 +379,17 @@ uniform vec3 room_size = vec3(4.0, 3.6, 3.2);
 uniform float glow_k = 1.0;
 uniform float shop_level = 0.0;
 float h21(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+varying vec3 v_world;
+void vertex() { v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+float h31(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float vnoise(vec3 p) {
+	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	float a = mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y);
+	float b = mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y);
+	return mix(a, b, f.z) * 2.0 - 1.0;
+}
 vec3 goods(vec2 p) {
-	if (has_tex) return texture(shop_tex, p).rgb;
+	if (has_tex) return texture(shop_tex, vec2(p.x, 1.0 - p.y)).rgb;   // the JS image is V up
 	float rows = 5.0, r = floor(p.y * rows), fy = fract(p.y * rows), cx = p.x * 16.0 + r * 3.1, col = floor(cx);
 	vec3 c = vec3(h21(vec2(col, r)), h21(vec2(col + 7.0, r)), h21(vec2(col, r + 3.0)));
 	float item = step(0.16, fy) * step(fy, 0.78 - 0.3 * h21(vec2(col, r + 9.0))) * step(0.1, fract(cx));
@@ -377,12 +424,14 @@ void fragment() {
 	float night = clamp((glow_k - 0.3) / 0.7, 0.0, 1.0);
 	float hours = on * mix(0.02, 0.3, night) + (1.0 - on) * night * 0.07;
 	vec3 warm = mix(vec3(1.0), vec3(1.0, 0.9, 0.74), on);
-	float grime = h21(floor(UV * 3.0)) * 0.5 + 0.5;
+	vec3 wp = v_world;
+	float grime = (vnoise(wp * vec3(2.2, 0.9, 2.2)) * 0.5 + 0.5) * (vnoise(wp * vec3(9.0, 3.0, 9.0)) * 0.25 + 0.75);
 	float fres = pow(1.0 - clamp(dz, 0.0, 1.0), 4.0);
-	float seen = 1.0 - fres * 0.7;
-	ALBEDO = room * 0.42 * seen + vec3(0.42, 0.40, 0.36) * grime * 0.12;
-	EMISSION = room * warm * hours * seen * 3.0 * (1.0 - grime * 0.18);
-	ROUGHNESS = 0.12; METALLIC = 0.0; SPECULAR = 0.6;
+	vec3 refl = vec3(0.46, 0.46, 0.44) * (fres * 0.45 + 0.06) * clamp(1.25 - glow_k, 0.25, 1.0);
+	float seen = flat_room ? 1.0 : 1.0 - fres * 0.7;
+	ALBEDO = room * 0.42 * (flat_room ? 1.0 - fres * 0.7 : seen) + (flat_room ? vec3(0.0) : vec3(0.42, 0.40, 0.36) * grime * 0.12);
+	EMISSION = room * warm * hours * seen * (flat_room ? 1.0 : 1.0 - grime * 0.18) + refl;
+	ROUGHNESS = 0.12; METALLIC = 0.0; SPECULAR = 0.5;
 }
 """
 const SIGN_SHADER := """
@@ -391,7 +440,7 @@ uniform sampler2D atlas : source_color, filter_linear_mipmap;
 uniform float night = 0.0;
 void fragment() {
 	vec3 t = texture(atlas, UV).rgb;
-	ALBEDO = t * COLOR.rgb; ROUGHNESS = 0.85;
+	ALBEDO = t * COLOR.rgb * 4.0; ROUGHNESS = 0.85;
 	EMISSION = t * UV2.x * mix(0.25, 2.0, night);
 }
 """
@@ -399,10 +448,24 @@ const FAR_SHADER := """
 shader_type spatial;
 uniform float window_level = 0.3;
 uniform float glow_k = 1.0;
+uniform float fade_near = 430.0;   // dissolve toward finishing's FAR_EXTENT (600 m), where the fog is opaque:
+uniform float fade_far = 560.0;    // past it a fogged box would stand out against the (unfogged) sky as a slab
 varying vec2 fb;
-void vertex() { fb = CUSTOM0.xy; }
+varying vec3 wpos;
+void vertex() { fb = CUSTOM0.xy; wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+float vn2(vec2 p) {
+	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h3(vec3(i, 1.0)), h3(vec3(i + vec2(1, 0), 1.0)), f.x), mix(h3(vec3(i + vec2(0, 1), 1.0)), h3(vec3(i + vec2(1, 1), 1.0)), f.x), f.y);
+}
 void fragment() {
+	float dist = length(CAMERA_POSITION_WORLD - wpos);
+	float fade = smoothstep(fade_near, fade_far, dist);
+	ivec2 q = ivec2(FRAGCOORD.xy) % 4;   // 4 × 4 ordered dither: reads as an even tone, no grain
+	int bi = q.x + q.y * 4;
+	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+	float bayer = (BAYER[bi] + 0.5) / 16.0;
+	if (fade > bayer) discard;
 	float seed = fb.x, bh = fb.y;
 	bool roof = UV.x < -0.5;
 	float colW = mix(2.9, 4.2, fract(seed * 7.31)), wr = mix(0.42, 0.7, fract(seed * 3.17));
@@ -411,29 +474,58 @@ void fragment() {
 	float cv = (v - 4.4) / 3.6, fv = fract(cv);
 	float inWin = step(0.5 - wr * 0.5, fu) * step(fu, 0.5 + wr * 0.5) * step(0.28, fv) * step(fv, 0.8);
 	float shop = step(0.08, fu) * step(fu, 0.92) * step(0.5, v) * step(v, 3.4) * step(0.55, fract(seed * 13.7));
-	float winM = roof ? 0.0 : (upper ? inWin : (v < 4.4 ? shop : 0.0));
+	// low sheds and the ground floors that are not shops: a band of high steel sash (warehouse windows)
+	float band = step(0.18, fu) * step(fu, 0.82) * step(2.3, v) * step(v, 3.5) * (1.0 - step(0.55, fract(seed * 13.7))) * step(0.3, fract(seed * 5.9));
+	float winM = roof ? 0.0 : (upper ? inWin : (v < 4.4 ? max(shop, band) : 0.0));
 	float h = h3(vec3(floor(cu), floor(cv), seed * 97.0));
 	vec3 glass = mix(vec3(0.07, 0.08, 0.1), vec3(0.3, 0.36, 0.44), h * h * 0.8);
-	vec3 base = COLOR.rgb;
-	vec3 wallC = base * (1.0 + step(bh - 0.95, v) * 0.18) * mix(0.92, 1.04, fract(floor(cv * 0.5) * 0.37));
-	ALBEDO = roof ? base * 0.45 + vec3(0.05) : mix(wallC, glass, winM);
+	vec3 base = COLOR.rgb * 4.0;
+	// wall: storey bands, a sill/lintel line under each window row, soft weathering streaks, a lighter parapet cap
+	float streak = vn2(vec2(UV.x * 0.7, UV.y * 0.08) + seed * 31.0);
+	float sill = upper ? step(0.2, fv) * step(fv, 0.26) * step(0.5 - wr * 0.5 - 0.04, fu) * step(fu, 0.5 + wr * 0.5 + 0.04) : 0.0;
+	float bricky = step(base.r, base.g * 1.6) < 0.5 ? 1.0 : 0.0;
+	float course = bricky * (1.0 - smoothstep(0.0, 0.5, fwidth(UV.y) * 8.0)) * step(0.82, fract(UV.y / 0.32)) * 0.12;
+	vec3 wallC = base * (1.0 + step(bh - 0.95, v) * 0.18) * mix(0.92, 1.04, fract(floor(cv * 0.5) * 0.37)) * mix(0.86, 1.06, streak) * (1.0 - course);
+	wallC = mix(wallC, vec3(0.62, 0.6, 0.56), sill * 0.7);
+	// roof: tar or gravel field with re-roofing patches, rooftop units, a light coping rim
+	float rn = vn2(wpos.xz * 0.18 + seed * 17.0);
+	vec2 rc = floor(wpos.xz / 5.0); vec2 rf = fract(wpos.xz / 5.0 + vec2(h3(vec3(floor(wpos.xz / 5.0), 7.0)), h3(vec3(floor(wpos.xz / 5.0), 9.0))) * 0.35);
+	float unit = step(0.72, h3(vec3(rc, seed * 13.0))) * step(0.25, rf.x) * step(rf.x, 0.62) * step(0.3, rf.y) * step(rf.y, 0.6);
+	float silver = step(0.7, fract(seed * 23.1));
+	vec3 roofC = mix(base * 0.45 + vec3(0.05), vec3(0.42, 0.42, 0.4), silver * 0.8) * mix(0.8, 1.15, rn);
+	roofC = mix(roofC, vec3(0.5, 0.5, 0.48), unit * 0.85);
+	ALBEDO = roof ? roofC : mix(wallC, glass, winM);
 	ROUGHNESS = mix(0.92, 0.2, winM);
 	float night = clamp((glow_k - 0.3) / 0.7, 0.0, 1.0);
 	float lit = step(h, window_level * 0.7);
 	vec3 lampC = mix(vec3(1.0, 0.74, 0.42), vec3(0.72, 0.82, 1.0), step(0.72, fract(h * 13.1)));
-	EMISSION = lampC * winM * lit * night * 0.35;
+	EMISSION = lampC * winM * lit * night * 0.1;
 }
 """
 
 var _manifest := {}
+const LIB_NAME := {"awning": "awningVC"}
+var _patched := {}
+## JS vcMat: a clone of the library material; its shader reads COLOR ×4 (vertex colours are stored ÷4, see Bk.v)
+func _lib_mat(name: String):
+	if tex == null or tex.get("mat") == null or not tex.mat.has(name): return null
+	var src = tex.mat.get_mat(name)
+	if not (src is ShaderMaterial) or src.shader == null: return null
+	var m: ShaderMaterial = src.duplicate()
+	var sid: int = src.shader.get_instance_id()
+	if not _patched.has(sid):
+		var ns := Shader.new(); ns.code = src.shader.code.replace("COLOR.rgb", "(COLOR.rgb * 4.0)")
+		_patched[sid] = ns
+	m.shader = _patched[sid]
+	return m
+
 func _pbr_mat(mk: String) -> Material:
-	if tex != null and tex.get("mat") != null and tex.mat.has(mk) and tex.mat[mk] is BaseMaterial3D:
-		var m: BaseMaterial3D = tex.mat[mk].duplicate()
-		m.vertex_color_use_as_albedo = true
-		return m
+	var lm = _lib_mat(LIB_NAME.get(mk, mk))
+	if lm != null: return lm
 	var sm := StandardMaterial3D.new()
 	sm.vertex_color_use_as_albedo = true
 	sm.roughness = 0.85
+	var k4 := 4.0
 	if PBR.has(mk):
 		var set_name: String = PBR[mk][0]
 		var dir := "res://assets/textures/%s/" % set_name
@@ -446,36 +538,72 @@ func _pbr_mat(mk: String) -> Material:
 			sm.albedo_texture = load(dir + "c.jpg")
 			sm.normal_enabled = true; sm.normal_texture = load(dir + "n.png")
 			sm.roughness_texture = load(dir + "orh.png"); sm.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN; sm.roughness = 1.0
-			sm.ao_enabled = true; sm.ao_texture = sm.roughness_texture; sm.ao_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED; sm.ao_light_affect = 0.4
 			sm.uv1_scale = Vector3(1.0 / tile, 1.0 / tile, 1.0)
 			var mean: Array = info.get("meanPacked", [0.5, 0.5, 0.5])
 			var tgt := lin(BASE[mk]); var mn := Color(mean[0], mean[1], mean[2]).srgb_to_linear()
-			sm.albedo_color = Color(tgt.r / mn.r, tgt.g / mn.g, tgt.b / mn.b).linear_to_srgb()
+			sm.albedo_color = Color(tgt.r / mn.r * k4, tgt.g / mn.g * k4, tgt.b / mn.b * k4).linear_to_srgb()
 			if mk == "corrugated": sm.metallic = 0.45
 	else:
-		sm.albedo_color = Color(BASE.get(mk, "#888888"))
+		var bc := lin(BASE.get(mk, "#888888"))
+		sm.albedo_color = Color(bc.r * k4, bc.g * k4, bc.b * k4).linear_to_srgb()
 		if mk == "metalDark": sm.metallic = 0.35; sm.roughness = 0.55
 	if mk == "awning": sm.cull_mode = BaseMaterial3D.CULL_DISABLED; sm.roughness = 0.95
 	return sm
 
 func _make_materials() -> void:
-	win_mat = ShaderMaterial.new(); win_mat.shader = Shader.new(); win_mat.shader.code = WIN_SHADER
+	var wsh := Shader.new(); wsh.code = WIN_SHADER
+	win_mat = ShaderMaterial.new(); win_mat.shader = wsh
+	win_flat = ShaderMaterial.new(); win_flat.shader = wsh; win_flat.set_shader_parameter("flat_pane", true)
+	var wl = tex.tex.get("windowLit") if tex != null and tex.get("tex") != null else null
+	if wl != null:
+		win_mat.set_shader_parameter("atlas_tex", wl); win_flat.set_shader_parameter("atlas_tex", wl)
+	var aw: Dictionary = tex.atlas.get("windowLit", {}) if tex != null and tex.get("atlas") != null else {}
+	win_cells = aw.get("cells", [[0.0, 0.0, 1.0, 1.0]])
+	win_kinds = aw.get("kinds", {"dark": [0]})
+	for k in ["warm", "crt", "blinds", "dark"]:
+		if not win_kinds.has(k) or win_kinds[k].is_empty(): win_kinds[k] = win_kinds.get("dark", [0])
 	shop_mat = ShaderMaterial.new(); shop_mat.shader = Shader.new(); shop_mat.shader.code = SHOP_SHADER
 	shop_mat.set_shader_parameter("room_size", SHOP_ROOM)
 	shop_mat.set_shader_parameter("flat_room", Q == 0)
 	var st = null
-	if tex != null and tex.get("tex") != null and tex.tex.has("storefront"): st = tex.tex.storefront
+	if ResourceLoader.exists("res://assets/textures/gen/high/storefront.png"): st = load("res://assets/textures/gen/high/storefront.png")
+	elif tex != null and tex.get("tex") != null and tex.tex.has("storefront"): st = tex.tex.storefront
 	if st != null: shop_mat.set_shader_parameter("shop_tex", st); shop_mat.set_shader_parameter("has_tex", true)
 	sign_mat = ShaderMaterial.new(); sign_mat.shader = Shader.new(); sign_mat.shader.code = SIGN_SHADER
 	for mk in ["brickRed", "brickOxblood", "brickPainted", "woodSiding", "trim", "stucco", "concrete", "corrugated", "roofTar", "roofGravel", "metalPaint", "metalDark", "awning"]:
 		mats[mk] = _pbr_mat(mk)
 	mats["trimS"] = mats["trim"]
 	mats["window"] = win_mat
+	mats["windowFlat"] = win_flat
 	mats["storefront"] = shop_mat
 	mats["signs"] = sign_mat
 
 # ======================================================================== signs (atlas drawn once by a SubViewport)
+## The sign atlas ships as a committed PNG, imported VRAM-compressed with mipmaps (exported builds cannot compress at
+## run time): assets/signs/buildings_signs.png, drawn by view/bake_sign_atlas.gd with the same code as below. The cell
+## layout is fixed (SIGN_COLS × SIGN_CW, SIGN_CH per row), so sc is computed here without drawing anything. One
+## image for every tier. Only if the PNG is missing (a fresh checkout before baking) is the atlas drawn at run time.
+const SIGN_PNG := "res://assets/signs/buildings_signs.png"
 func _make_sign_atlas() -> void:
+	var rows := int(ceil(SIGN_DEFS.size() / float(SIGN_COLS)))
+	var W := float(SIGN_COLS * SIGN_CW); var Hh := float(rows * SIGN_CH)
+	for i in SIGN_DEFS.size():
+		var key: String = SIGN_DEFS[i][0]; var d: Dictionary = SIGN_DEFS[i][1]
+		var cx := (i % SIGN_COLS) * SIGN_CW; var cy := (i / SIGN_COLS) * SIGN_CH
+		var aspect: float = d.get("aspect", 4.0)
+		var w := minf(SIGN_CW, SIGN_CH * aspect)
+		var x0 := cx + (SIGN_CW - w) * 0.5
+		sc[key] = {"u0": x0 / W, "u1": (x0 + w) / W, "v0": cy / Hh, "v1": (cy + SIGN_CH) / Hh, "aspect": aspect, "neon": d.kind == "neon"}
+	if ResourceLoader.exists(SIGN_PNG):
+		sign_mat.set_shader_parameter("atlas", load(SIGN_PNG))
+		return
+	push_warning("[buildings] %s missing: drawing the sign atlas at run time (bake it with view/bake_sign_atlas.gd)" % SIGN_PNG)
+	_draw_sign_atlas()
+	sign_mat.set_shader_parameter("atlas", sign_vp.get_texture())
+	_bake_signs.call_deferred()
+
+## draw the atlas into a SubViewport (sign_vp); the baker reads it back after a frame
+func _draw_sign_atlas() -> void:
 	var rows := int(ceil(SIGN_DEFS.size() / float(SIGN_COLS)))
 	sign_vp = SubViewport.new()
 	sign_vp.size = Vector2i(SIGN_COLS * SIGN_CW, rows * SIGN_CH)
@@ -509,10 +637,6 @@ func _make_sign_atlas() -> void:
 			var ls := Label.new(); ls.text = sub; ls.add_theme_font_size_override("font_size", 22)
 			ls.add_theme_color_override("font_color", Color(d.fg)); ls.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			ls.position = Vector2(x0, cy + 84); ls.size = Vector2(w, 30); sign_vp.add_child(ls)
-		var W := float(sign_vp.size.x); var Hh := float(sign_vp.size.y)
-		sc[key] = {"u0": x0 / W, "u1": (x0 + w) / W, "v0": cy / Hh, "v1": (cy + SIGN_CH) / Hh, "aspect": aspect, "neon": d.kind == "neon"}
-	sign_mat.set_shader_parameter("atlas", sign_vp.get_texture())
-	_bake_signs.call_deferred()
 
 ## after the atlas has rendered once: copy it to a mipmapped texture and free the viewport (no render target kept)
 func _bake_signs() -> void:
@@ -551,23 +675,43 @@ func sign_board(f: Fr, a: float, yc: float, h: float, key: String, max_w: float,
 	if plate != null: box(B("trimS"), f, a - w / 2 - 0.06, a + w / 2 + 0.06, yc - hh / 2 - 0.06, yc + hh / 2 + 0.06, d - 0.02, d + 0.03, plate, FF | FT | FD | FL | FR)
 	sign_quad(f, a - w / 2, a + w / 2, yc - hh / 2, yc + hh / 2, d + 0.04, key)
 
-## a glass pane (window material): UV 0..1 across the pane, UV2 = (lit rank, interior kind)
-func glass(f: Fr, a0: float, a1: float, y0: float, y1: float, d: float, lit: float, kind: float, mk := "window") -> void:
+## a glass pane: one windowLit atlas cell mapped over the pane (JS glassQuad), lit rank as UV2.x. Flat panes
+## (context, low) have no interior depth: by day many read as dark glass reflecting the sky.
+func glass(f: Fr, a0: float, a1: float, y0: float, y1: float, d: float, lit: float, cell: int, mk := "window") -> void:
 	var vw := B(mk)
-	var n := f.dir(0, 0, 1)
+	var tint := ONE
+	if mk == "windowFlat" or Q == 0:
+		var h := fposmod(absf(sin(f.X(a0, 0) * 12.9898 + y0 * 78.233 + f.Z(a0, 0) * 37.719) * 43758.5453), 1.0)
+		if h < 0.45 and lit < 2.5:
+			var dk: Array = win_kinds.dark; cell = int(dk[int(h * 997) % dk.size()]); lit = 2.0
+			tint = Color(0.78 * (1.25 + h), 0.88 * (1.25 + h), 1.08 * (1.25 + h))
+		else: tint = Color(0.82, 0.84, 0.9)
+	var cl: Array = win_cells[clampi(cell, 0, win_cells.size() - 1)]
 	var ids := []
 	for pp in [[a0, y0, 0.0, 0.0], [a1, y0, 1.0, 0.0], [a1, y1, 1.0, 1.0], [a0, y1, 0.0, 1.0]]:
-		ids.append(vw.bk.v(f.p(pp[0], pp[1], d), n, Vector2(pp[2], pp[3]), ONE, lit))
-		vw.bk.U2[vw.bk.U2.size() - 1] = Vector2(lit, kind)
+		var u: float = cl[0] + (cl[2] - cl[0]) * pp[2]; var w: float = cl[1] + (cl[3] - cl[1]) * pp[3]
+		ids.append(vw.bk.v(f.p(pp[0], pp[1], d), f.dir(0, 0, 1), Vector2(u, w), mulC(tint, 1.0 - 0.28 * pp[3]), lit))
 	vw.bk.q(ids[0], ids[1], ids[2], ids[3])
 
-## lit rank for a window of a given use (offices light first, homes through the evening, some stay dark)
+## JS pickCell: a window kind by use, an atlas cell of that kind, and the rank at which it lights → [rank, cell]
 func pick_cell(r, use: String) -> Array:
-	var t: float = r.next()
-	if t < 0.14: return [2.0, r.next()]                      # dark / empty
-	if use == "office": return [0.04 + 0.32 * r.next(), r.next() * 0.3 + 0.6]
-	if use == "shop": return [0.18 + 0.5 * r.next(), r.next()]
-	return [0.3 + 0.66 * r.next(), r.next()]
+	var roll: float = r.next()
+	var kind := "dark"
+	if use == "office": kind = "crt" if roll < 0.42 else ("blinds" if roll < 0.62 else ("warm" if roll < 0.74 else "dark"))
+	elif use == "home": kind = "warm" if roll < 0.5 else ("blinds" if roll < 0.72 else ("crt" if roll < 0.78 else "dark"))
+	elif use == "shop": kind = "blinds" if roll < 0.5 else ("warm" if roll < 0.8 else "dark")
+	else: kind = "dark" if roll < 0.75 else "blinds"
+	var list: Array = win_kinds.get(kind, win_kinds.dark)
+	if list.is_empty(): list = win_kinds.dark
+	var cell := int(list[floori(r.next() * list.size())])
+	var rank := 2.0
+	if kind == "crt": rank = 0.04 + 0.32 * r.next()
+	elif kind == "blinds": rank = 0.18 + 0.6 * r.next()
+	elif kind == "warm": rank = 0.3 + 0.66 * r.next()
+	return [rank, cell]
+func kcell(kind: String, i := 0) -> int:
+	var list: Array = win_kinds.get(kind, win_kinds.dark)
+	return int(list[i % list.size()])
 
 # ======================================================================== build
 func rng(s: String): return RngLib.makeRng("view:" + s)
@@ -578,8 +722,8 @@ func build(ctx: Dictionary) -> void:
 	Q = 0 if ctx.quality == "low" else (1 if ctx.quality == "medium" else 2)
 	OFF = ctx.get("off", {})
 	DETAIL = not OFF.has("buildings-detail")
-	fold_ctx = {"stucco": "brickPainted", "concrete": "trim", "trimS": "trim", "metalPaint": "trim", "storefront": "window", "roofGravel": "roofTar", "brickOxblood": "brickRed"}
-	fold_high = {"roofGravel": "roofTar"} if Q == 2 else {"trimS": "trim", "roofGravel": "roofTar"}
+	fold_ctx = {"stucco": "brickPainted", "concrete": "trim", "trimS": "trim", "metalPaint": "trim", "storefront": "windowFlat", "window": "windowFlat", "roofGravel": "roofTar", "brickOxblood": "brickRed"}
+	fold_high = {"roofGravel": "roofTar", "windowFlat": "window"} if Q == 2 else {"trimS": "trim", "roofGravel": "roofTar", "windowFlat": "window"}
 	_make_materials()
 	_make_sign_atlas()
 	for l in L.lots:
@@ -866,7 +1010,7 @@ func door_unit(o: Dictionary) -> Dictionary:
 	var dh := h
 	if o.get("transom", false) and h > 2.5:
 		dh = h - 0.55
-		glass(f, a0 + 0.06, a1 - 0.06, y0 + dh + 0.06, y1 - 0.04, -r + 0.02, o.get("lit", 0.6), 0.1, "windowFlat" if flat else "window")
+		glass(f, a0 + 0.06, a1 - 0.06, y0 + dh + 0.06, y1 - 0.04, -r + 0.02, o.get("lit", 0.6), kcell("warm", 3), "windowFlat" if flat else "window")
 		box(B("trimS"), f, a0, a1, y0 + dh, y0 + dh + 0.07, -r, -r + 0.06, o.get("trimC", ONE), FF | FT | FD)
 	var kind: String = o.get("kind", "wood")
 	var dz := -r + 0.02
@@ -874,7 +1018,7 @@ func door_unit(o: Dictionary) -> Dictionary:
 		var sL: float = o.get("shopL", 3.5)
 		var leaves := [[a0, (a0 + a1) / 2], [(a0 + a1) / 2, a1]] if a1 - a0 > 1.4 else [[a0, a1]]
 		for lv in leaves:
-			if flat or Q == 0: glass(f, lv[0] + 0.08, lv[1] - 0.08, y0 + 0.25, y0 + dh - 0.1, dz + 0.01, sL, 0.2, "windowFlat")
+			if flat or Q == 0: glass(f, lv[0] + 0.08, lv[1] - 0.08, y0 + 0.25, y0 + dh - 0.1, dz + 0.01, sL, kcell("blinds", 1), "windowFlat")
 			else: q4(B("storefront"), f, [Vector3(lv[0] + 0.08, y0 + 0.25, dz + 0.01), Vector3(lv[1] - 0.08, y0 + 0.25, dz + 0.01), Vector3(lv[1] - 0.08, y0 + dh - 0.1, dz + 0.01), Vector3(lv[0] + 0.08, y0 + dh - 0.1, dz + 0.01)], Vector3(0, 0, 1), 0, ONE, 1.0, sL)
 			var m := B("metalDark")
 			box(m, f, lv[0], lv[0] + 0.08, y0, y0 + dh, dz - 0.03, dz + 0.03, ONE, FF | FR)
@@ -888,7 +1032,7 @@ func door_unit(o: Dictionary) -> Dictionary:
 		var dv := B("trimS")
 		rect(dv, f, a0, a1, y0, y0 + dh, dz, dc, 0.9)
 		if o.get("glazed", false):
-			glass(f, a0 + 0.14, a1 - 0.14, y0 + dh * 0.55, y0 + dh - 0.14, dz + 0.012, o.get("lit", 0.6), 0.9, "windowFlat" if flat else "window")
+			glass(f, a0 + 0.14, a1 - 0.14, y0 + dh * 0.55, y0 + dh - 0.14, dz + 0.012, o.get("lit", 0.6), kcell("warm", 5), "windowFlat" if flat else "window")
 		if det >= 2:
 			box(dv, f, a0 + 0.14, a1 - 0.14, y0 + 0.18, y0 + dh * 0.45, dz, dz + 0.025, mulC(dc, 1.1), FF | FT | FD | FL | FR)
 	return hole(a0, a1, y0, y1)
@@ -932,7 +1076,7 @@ func storefront_unit(o: Dictionary) -> Dictionary:
 	for sg in segs:
 		box(stn, f, sg[0], sg[1], y0, y0 + bh, -rs, -rs + 0.08, ONE, FF | FT)
 		if use_shop: q4(B("storefront"), f, [Vector3(sg[0], y0 + bh, -rs + 0.02), Vector3(sg[1], y0 + bh, -rs + 0.02), Vector3(sg[1], tb, -rs + 0.02), Vector3(sg[0], tb, -rs + 0.02)], Vector3(0, 0, 1), 0, ONE, 1.0, shopL)
-		else: glass(f, sg[0], sg[1], y0 + bh, tb, -rs + 0.02, shopL, 0.95, "windowFlat")
+		else: glass(f, sg[0], sg[1], y0 + bh, tb, -rs + 0.02, shopL, kcell("blinds", 2), "windowFlat")
 		var nm := maxi(0, int(round((sg[1] - sg[0]) / 1.6)) - 1)
 		if det >= 1:
 			for k in nm:
@@ -941,7 +1085,7 @@ func storefront_unit(o: Dictionary) -> Dictionary:
 		box(tm, f, sg[0], sg[1], y0 + bh, y0 + bh + 0.06, -rs, -rs + 0.08, tc, FF | FT)
 	box(tm, f, a0, a1, tb, tb + 0.12, -rs, -rs + 0.07, tc, FF | FT | FD)
 	if use_shop: q4(B("storefront"), f, [Vector3(a0, tb + 0.12, -rs + 0.02), Vector3(a1, tb + 0.12, -rs + 0.02), Vector3(a1, y0 + h, -rs + 0.02), Vector3(a0, y0 + h, -rs + 0.02)], Vector3(0, 0, 1), 0, ONE, 1.0, shopL)
-	else: glass(f, a0, a1, tb + 0.12, y0 + h, -rs + 0.02, shopL, 0.95, "windowFlat")
+	else: glass(f, a0, a1, tb + 0.12, y0 + h, -rs + 0.02, shopL, kcell("blinds", 3), "windowFlat")
 	if e0 != null:
 		var rd := 1.1
 		var sfr := f.rot(0, -rs)
@@ -996,29 +1140,128 @@ func cornice(S: Dictionary, f: Fr, a0: float, a1: float, y: float, kind: String,
 			box(tm, f, a0, a1, y - 0.45, y - 0.2, 0, 0.18, c, FF | FD | FT | FL | FR)
 
 ## flat roof: roof field at roofY inside the parapets, coping on top of every wall, inner parapet faces, rooftop units
-func roof_flat(S: Dictionary, items: int) -> void:
-	var l = S.lot; var r = S.r; var y: float = S.roofY; var top: float = S.top
-	var vw := B(S.roofMk)
-	var i0 := vw.bk.v(Vector3(l.x0, y, l.z0), Vector3.UP, Vector2(l.x0, l.z0), S.roofC, 0)
-	var i1 := vw.bk.v(Vector3(l.x1, y, l.z0), Vector3.UP, Vector2(l.x1, l.z0), S.roofC, 0)
-	var i2 := vw.bk.v(Vector3(l.x1, y, l.z1), Vector3.UP, Vector2(l.x1, l.z1), S.roofC, 0)
-	var i3 := vw.bk.v(Vector3(l.x0, y, l.z1), Vector3.UP, Vector2(l.x0, l.z1), S.roofC, 0)
-	vw.bk.q(i0, i1, i2, i3)
+## horizontal quad in frame f from [a, d] points at height y (UV = horizontal metres)
+func hquad(vw: View, f: Fr, pts: Array, y: float, c: Color, ao := 1.0) -> void:
+	q4(vw, f, [Vector3(pts[0].x, y, pts[0].y), Vector3(pts[1].x, y, pts[1].y), Vector3(pts[2].x, y, pts[2].y), Vector3(pts[3].x, y, pts[3].y)], Vector3(0, 1, 0), 2, c, ao)
+
+var WF := Fr.new(0, 0, 1, 0)   # world frame: a = x, d = z
+## vertical cylinder at world (x, z) from y0, radius rad, height h (tanks, vent stacks, fan shrouds)
+func cyl_y(vw: View, x: float, y0: float, z: float, rad: float, h: float, seg: int, c: Color, top := true) -> void:
+	var lo := []; var hi := []
+	for i in seg + 1:
+		var t := i * TAU / seg; var cx := cos(t); var cz := sin(t)
+		lo.append(V(vw, WF, x + cx * rad, y0, z + cz * rad, cx, 0, cz, i * rad * TAU / seg, y0, c, 0.8))
+		hi.append(V(vw, WF, x + cx * rad, y0 + h, z + cz * rad, cx, 0, cz, i * rad * TAU / seg, y0 + h, c, 1.0))
+	for i in seg: vw.bk.q(lo[i], lo[i + 1], hi[i + 1], hi[i])
+	if top:
+		var ctr := V(vw, WF, x, y0 + h, z, 0, 1, 0, x, z, c, 1.0)
+		var rim := []
+		for i in seg + 1:
+			var t2 := i * TAU / seg
+			rim.append(V(vw, WF, x + cos(t2) * rad, y0 + h, z + sin(t2) * rad, 0, 1, 0, x + cos(t2) * rad, z + sin(t2) * rad, c, 1.0))
+		for i in seg: vw.bk.t(ctr, rim[i], rim[i + 1])
+
+## JS roofFlat + parapets + roofItems: membrane field with an AO ring against the parapets, re-roofing patches,
+## seams every 0.91 m roll on tar roofs, inner parapet faces and coping, then rooftop dressing.
+func roof_flat(S: Dictionary, y: float, kinds: Array, n: int, coping_mk := "concrete", coping_c = null) -> void:
+	var f: Fr = S.fr; var W: float = S.W; var D: float = S.D; var r = S.r
+	var vw := B(S.roofMk); var c: Color = S.roofC
+	var inset := 0.3
+	var ax0 := inset; var ax1 := W - inset; var dz0 := -D + inset; var dz1 := -inset
+	var ring := minf(0.9, minf(W / 4.0, D / 4.0))
+	var outer := [Vector2(ax0, dz0), Vector2(ax1, dz0), Vector2(ax1, dz1), Vector2(ax0, dz1)]
+	var inner := [Vector2(ax0 + ring, dz0 + ring), Vector2(ax1 - ring, dz0 + ring), Vector2(ax1 - ring, dz1 - ring), Vector2(ax0 + ring, dz1 - ring)]
+	hquad(vw, f, inner, y, c)
+	if S.det >= 1 and W > 5 and D > 5:
+		var np: int = r.int(1, 4)
+		for k in np:
+			var pw: float = r.range(1.5, minf(7.0, W * 0.5)); var pd: float = r.range(1.5, minf(7.0, D * 0.5))
+			var pa: float = r.range(ax0 + ring, ax1 - ring - pw); var pz: float = -r.range(-dz1 + ring, -dz0 - ring - pd)
+			if not (pa > ax0) or not (pz < dz1): continue
+			hquad(vw, f, [Vector2(pa, pz), Vector2(pa + pw, pz), Vector2(pa + pw, pz - pd), Vector2(pa, pz - pd)], y + 0.01, mulC(c, r.range(0.7, 1.3)), 0.95)
+	if S.det >= 1 and S.roofMk == "roofTar" and W > 4:
+		var seam := mulC(c, 0.72); var a := ax0 + ring + 0.91
+		while a < ax1 - ring - 0.2:
+			hquad(vw, f, [Vector2(a - 0.04, dz1 - ring), Vector2(a + 0.04, dz1 - ring), Vector2(a + 0.04, dz0 + ring), Vector2(a - 0.04, dz0 + ring)], y + 0.006, seam, 0.9)
+			a += 0.91
+	for i in 4:
+		var j := (i + 1) % 4
+		q4(vw, f, [Vector3(outer[i].x, y, outer[i].y), Vector3(outer[j].x, y, outer[j].y), Vector3(inner[j].x, y, inner[j].y), Vector3(inner[i].x, y, inner[i].y)], Vector3(0, 1, 0), 2, c, [0.55, 0.55, 1.0, 1.0])
+	# the strip under the parapets (between the lot edge and the inset)
+	for i in 4:
+		var j := (i + 1) % 4
+		var e0: Vector2 = [Vector2(0, -D), Vector2(W, -D), Vector2(W, 0), Vector2(0, 0)][i]; var e1: Vector2 = [Vector2(0, -D), Vector2(W, -D), Vector2(W, 0), Vector2(0, 0)][j]
+		q4(vw, f, [Vector3(e0.x, y, e0.y), Vector3(e1.x, y, e1.y), Vector3(outer[j].x, y, outer[j].y), Vector3(outer[i].x, y, outer[i].y)], Vector3(0, 1, 0), 2, c, 0.5)
+	var top: float = S.top
 	for s in S.sides:
-		if top - y > 0.15:
-			if Q > 0 and not S.flat: rect(B(S.wall), s.f, 0, s.len, y, top, -0.3, mulC(S.wallC, 0.8), 0.8, true)
-			box(B("concrete"), s.f, 0, s.len, top, top + 0.08, -0.32, 0.04, S.copingC, FT | FF | FB)
-	if not DETAIL: return
-	var D: float = S.D; var W: float = S.W; var f: Fr = S.fr
-	for k in items:
-		var a: float = r.range(1.5, maxf(1.6, W - 3.0)); var d: float = -r.range(2.0, maxf(2.1, D - 3.0))
-		var kind: String = r.pick(["hvac", "hvac", "hatch", "vent", "pent"])
+		if top <= y + 0.05: continue
+		if Q > 0 or not S.flat: rect(B(S.wall), s.f, 0.3, s.len - 0.3, y, top, -0.3, mulC(S.wallC, 0.9), 1.0, true)
+		box(B(coping_mk), s.f, -0.03, s.len + 0.03, top, top + 0.09, -0.34, 0.05, coping_c if coping_c != null else S.copingC, FF | FB | FT | FD | FL | FR)
+	_roof_items(S, y, n, kinds)
+
+func _roof_items(S: Dictionary, y: float, n: int, kinds: Array) -> void:
+	if not DETAIL or n <= 0: return
+	var f: Fr = S.fr; var W: float = S.W; var D: float = S.D; var r = S.r; var det: int = S.det
+	var placed := []
+	var mp := B("metalPaint"); var md := B("metalDark")
+	var tries := 0
+	while tries < n * 6 and placed.size() < n:
+		tries += 1
+		var kind: String = r.pick(kinds)
+		var sz := Vector2(0.3, 0.3)
 		match kind:
-			"hvac": box(B("metalPaint"), f, a, a + r.range(1.0, 2.2), y, y + r.range(0.7, 1.2), d - r.range(0.8, 1.4), d, mulC(rel("metalPaint", "#a8aaa4"), 1.0), FF | FB | FL | FR | FT)
-			"hatch": box(B("metalPaint"), f, a, a + 0.9, y, y + 0.5, d - 0.9, d, rel("metalPaint", "#8a8e88"), FF | FB | FL | FR | FT)
-			"vent": box(B("metalDark"), f, a, a + 0.15, y, y + r.range(0.5, 1.0), d - 0.15, d, ONE, FF | FB | FL | FR | FT)
+			"hvac": sz = Vector2(r.range(1.2, 2.2), r.range(0.9, 1.4))
+			"heater": sz = Vector2(0.7, 0.7)
+			"skylight": sz = Vector2(r.range(1.2, 2.4), r.range(1.2, 2.0))
+			"hatch": sz = Vector2(0.9, 0.9)
+			"turbine": sz = Vector2(0.6, 0.6)
+			"duct": sz = Vector2(r.range(2.0, 4.0), 0.6)
+		var a: float = r.range(1.2 + sz.x / 2, W - 1.2 - sz.x / 2); var d: float = -r.range(1.4 + sz.y / 2, D - 1.2 - sz.y / 2)
+		if W < 3 + sz.x or D < 3 + sz.y: continue
+		var clash := false
+		for p in placed:
+			if absf(p[0] - a) < (p[2] + sz.x) / 2 + 0.4 and absf(p[1] - d) < (p[3] + sz.y) / 2 + 0.4: clash = true; break
+		if clash: continue
+		placed.append([a, d, sz.x, sz.y])
+		var grey := mulC(rel("metalPaint", r.pick(["#a7aaa6", "#b8b6ae", "#9aa0a0", "#c4c0b4"])), r.range(0.85, 1.05))
+		var hx := sz.x / 2; var hz := sz.y / 2
+		match kind:
+			"hvac":
+				var h: float = r.range(0.9, 1.3)
+				box(B("concrete"), f, a - hx - 0.1, a + hx + 0.1, y, y + 0.12, d - hz - 0.1, d + hz + 0.1, ONE, FF | FB | FL | FR | FT)
+				box(mp, f, a - hx, a + hx, y + 0.12, y + 0.12 + h, d - hz, d + hz, grey, FF | FB | FL | FR | FT)
+				if det >= 2:
+					cyl_y(md, f.X(a, d), y + 0.12 + h, f.Z(a, d), minf(sz.x, sz.y) * 0.36, 0.12, 10, ONE, true)
+					for k in 5: box(md, f, a - hx + 0.1, a + hx - 0.1, y + 0.3 + k * 0.14, y + 0.33 + k * 0.14, d + hz, d + hz + 0.02, ONE, FF | FT)
+				box(md, f, a + hx, a + hx + 0.6, y + 0.44, y + 0.56, d - 0.06, d + 0.06, ONE, FF | FB | FT | FD | FR)
+			"heater":
+				cyl_y(mp, f.X(a, d), y, f.Z(a, d), 0.3, 1.5, 10 if det >= 2 else 7, mulC(rel("metalPaint", "#d8d4c8"), 0.95), true)
+				cyl_y(md, f.X(a, d), y + 1.5, f.Z(a, d), 0.06, 0.6, 6, ONE, true)
+				cyl_y(md, f.X(a, d), y + 2.1, f.Z(a, d), 0.11, 0.08, 6, ONE, true)
+			"skylight":
+				box(mp, f, a - hx, a + hx, y, y + 0.35, d - hz, d + hz, grey, FF | FB | FL | FR)
+				var gb := B("windowFlat"); var cl: Array = win_cells[kcell("dark")]
+				var pts := [Vector3(a - hx, y + 0.35, d - hz), Vector3(a + hx, y + 0.35, d - hz), Vector3(a + hx, y + 0.6, d + hz), Vector3(a - hx, y + 0.6, d + hz)]
+				var ids := []
+				for k in 4:
+					var pp: Vector3 = pts[k]
+					ids.append(gb.bk.v(f.p(pp.x, pp.y, pp.z), f.dir(0, 0.95, 0.3), Vector2(cl[2] if k == 1 or k == 2 else cl[0], cl[3] if k >= 2 else cl[1]), mulC(ONE, 0.7), 2.0))
+				gb.bk.q(ids[0], ids[1], ids[2], ids[3])
+				q4(mp, f, [Vector3(a - hx, y + 0.35, d + hz), Vector3(a + hx, y + 0.35, d + hz), Vector3(a + hx, y + 0.6, d + hz), Vector3(a - hx, y + 0.6, d + hz)], Vector3(0, 0, 1), 0, grey)
+				for x in [a - hx, a + hx]:
+					var sgn := -1.0 if x < a else 1.0
+					var t3 := [V(mp, f, x, y + 0.35, d - hz, sgn, 0, 0, d - hz, y + 0.35, grey, 0.85), V(mp, f, x, y + 0.35, d + hz, sgn, 0, 0, d + hz, y + 0.35, grey, 0.85), V(mp, f, x, y + 0.6, d + hz, sgn, 0, 0, d + hz, y + 0.6, grey, 0.85)]
+					mp.bk.t(t3[0], t3[1], t3[2])
+			"hatch":
+				box(mp, f, a - 0.45, a + 0.45, y, y + 0.5, d - 0.45, d + 0.45, grey, FF | FB | FL | FR | FT)
+			"turbine":
+				cyl_y(md, f.X(a, d), y, f.Z(a, d), 0.12, 0.5, 6, ONE, false)
+				cyl_y(mp, f.X(a, d), y + 0.5, f.Z(a, d), 0.28, 0.32, 10 if det >= 2 else 6, grey, true)
+			"duct":
+				box(mp, f, a - hx, a + hx, y + 0.25, y + 0.75, d - 0.25, d + 0.25, grey, FF | FB | FT | FL | FR)
+				for x in [a - hx + 0.2, a + hx - 0.2]: box(md, f, x - 0.04, x + 0.04, y, y + 0.25, d - 0.2, d + 0.2, ONE, FF | FB | FL | FR)
 			_:
-				if S.n >= 3 and D > 10 and W > 8: box(B(S.wall), f, a, a + 2.8, y, y + 2.6, d - 3.2, d, mulC(S.wallC, 0.95), FF | FB | FL | FR | FT)
+				cyl_y(md, f.X(a, d), y, f.Z(a, d), r.range(0.05, 0.09), r.range(0.4, 0.9), 6, ONE, true)
 
 ## exposed side or back wall: windows on a column grid ('court'), a blank party wall with a ghost sign, or hidden
 func plain_side(S: Dictionary, s: Dictionary, o: Dictionary) -> void:
@@ -1186,7 +1429,7 @@ func victorian(S: Dictionary) -> void:
 	for st in n: floors.append(yb + st * VIC_STOREY)
 	for i in range(1, 4):
 		plain_side(S, S.sides[i], {"floors": floors, "winW": 0.9, "winH": 1.9, "head": "hood", "sill": "wood", "frame": "sash", "casing": true, "use": "home", "spacing": 3.6})
-	roof_flat(S, [0, 1, 2][Q])
+	roof_flat(S, S.roofY + 0.1, ["vent", "vent", "skylight", "hatch"], 3 if det >= 2 else 1, "trim", tc)
 
 # ======================================================================== LOFT
 var _driveways = null
@@ -1208,7 +1451,7 @@ func loft(S: Dictionary) -> void:
 	for s in S.sides:
 		if s.role == "front" or s.role == "street": loft_facade(S, s)
 		else: plain_side(S, s, {"floors": floors, "winW": 1.4, "winH": 2.3, "head": "lintel" if S.head == "arch" else S.head, "sill": "stone", "frame": "steel", "use": S.use, "spacing": 3.6})
-	roof_flat(S, [1, 4, 8][Q])
+	roof_flat(S, S.roofY, ["hvac", "hvac", "heater", "vent", "vent", "skylight", "skylight", "duct", "hatch"], mini(8, int(round(3 + S.W / 6))) if S.det >= 2 else (4 if S.det >= 1 else 1))
 
 func loft_facade(S: Dictionary, s: Dictionary) -> void:
 	var f: Fr = s.f; var len: float = s.len; var front: bool = s.role == "front"; var y0: float = S.y0; var r = S.r; var det: int = S.det
@@ -1304,7 +1547,7 @@ func commercial(S: Dictionary) -> void:
 	for s in S.sides:
 		if s.role == "front" or s.role == "street": com_facade(S, s)
 		else: plain_side(S, s, {"floors": floors, "winW": 1.0, "winH": 1.9, "head": "lintel", "sill": "stone", "frame": S.upperWin, "use": "home", "spacing": 3.4})
-	roof_flat(S, [1, 3, 4][Q])
+	roof_flat(S, S.roofY, ["hvac", "vent", "vent", "heater", "skylight", "hatch"], 4 if S.det >= 2 else (3 if S.det >= 1 else 1))
 
 func com_facade(S: Dictionary, s: Dictionary) -> void:
 	var f: Fr = s.f; var len: float = s.len; var front: bool = s.role == "front"; var y0: float = S.y0; var r = S.r; var rs = S.rs; var det: int = S.det
@@ -1389,7 +1632,7 @@ func industrial(S: Dictionary) -> void:
 		if s.role == "front" or s.role == "street": ind_facade(S, s)
 		else: plain_side(S, s, {"top": eave if S.roof != "flat" else S.top, "floors": []})
 	var f: Fr = S.fr; var W: float = S.W; var D: float = S.D
-	if S.roof == "flat": roof_flat(S, [1, 3, 5][Q]); return
+	if S.roof == "flat": roof_flat(S, S.roofY, ["turbine", "turbine", "skylight", "skylight", "vent", "hvac"], 5 if S.det >= 2 else (3 if S.det >= 1 else 1)); return
 	var rm := B("corrugated"); var rc := mulC(S.wallC if S.wall == "corrugated" else rel("corrugated", "#8c8e8a"), 0.9)
 	if S.roof == "bow":
 		var seg: int = [4, 6, 8][Q]
@@ -1409,7 +1652,7 @@ func industrial(S: Dictionary) -> void:
 		for i in teeth:
 			var d0 := -i * td; var d1 := -(i + 1) * td
 			q4(rm, f, [Vector3(0, eave + hh, d0), Vector3(W, eave + hh, d0), Vector3(W, eave, d1), Vector3(0, eave, d1)], Vector3(0, 0.95, 0.3), 0, rc)
-			glass(f.rot(0, d0), 0.3, W - 0.3, eave + 0.05, eave + hh - 0.05, -0.02, 2.0, 0.2, "windowFlat" if S.flat else "window")
+			glass(f.rot(0, d0), 0.3, W - 0.3, eave + 0.05, eave + hh - 0.05, -0.02, 2.0, kcell("dark", i), "windowFlat")
 			for e in [0.0, W]:
 				var wv2 := B(S.wall); var nx := -1.0 if e == 0.0 else 1.0
 				var ti := [wv2.bk.v(f.p(e, eave, d0), f.dir(nx, 0, 0), Vector2(d0, eave), S.wallC, 0), wv2.bk.v(f.p(e, eave + hh, d0), f.dir(nx, 0, 0), Vector2(d0, eave + hh), S.wallC, 0), wv2.bk.v(f.p(e, eave, d1), f.dir(nx, 0, 0), Vector2(d1, eave), S.wallC, 0)]
@@ -1603,12 +1846,12 @@ func _far_box(x0: float, x1: float, z0: float, z1: float, yb: float, yt: float, 
 		var pa: Vector2 = wl[0]; var pb: Vector2 = wl[1]; var nn: Vector3 = wl[2]; var w := pa.distance_to(pb)
 		var base: int = b.P.size()
 		for v in [[pa, yb, 0.0, 0.0], [pb, yb, w, 0.0], [pb, yt, w, h], [pa, yt, 0.0, h]]:
-			b.P.push_back(Vector3(v[0].x, v[1], v[0].y)); b.N.push_back(nn); b.U.push_back(Vector2(v[2], v[3])); b.C.push_back(c); b.F.append_array([seed, h, 0.0, 0.0])
+			b.P.push_back(Vector3(v[0].x, v[1], v[0].y)); b.N.push_back(nn); b.U.push_back(Vector2(v[2], v[3])); b.C.push_back(Color(c.r * 0.25, c.g * 0.25, c.b * 0.25)); b.F.append_array([seed, h, 0.0, 0.0])
 		# front faces clockwise seen from outside
 		b.I.append_array([base, base + 2, base + 1, base, base + 3, base + 2])
 	var rb: int = b.P.size()
 	for v in [Vector3(x0, yt, z0), Vector3(x1, yt, z0), Vector3(x1, yt, z1), Vector3(x0, yt, z1)]:
-		b.P.push_back(v); b.N.push_back(Vector3.UP); b.U.push_back(Vector2(-1, -1)); b.C.push_back(c); b.F.append_array([seed, h, 0.0, 0.0])
+		b.P.push_back(v); b.N.push_back(Vector3.UP); b.U.push_back(Vector2(-1, -1)); b.C.push_back(Color(c.r * 0.25, c.g * 0.25, c.b * 0.25)); b.F.append_array([seed, h, 0.0, 0.0])
 	b.I.append_array([rb, rb + 1, rb + 2, rb, rb + 2, rb + 3])
 
 # ======================================================================== meshes
@@ -1619,7 +1862,7 @@ func _emit_meshes() -> void:
 		if bk.I.is_empty(): continue
 		var arr := []; arr.resize(Mesh.ARRAY_MAX)
 		arr[Mesh.ARRAY_VERTEX] = bk.P; arr[Mesh.ARRAY_NORMAL] = bk.N; arr[Mesh.ARRAY_TEX_UV] = bk.U; arr[Mesh.ARRAY_COLOR] = bk.C; arr[Mesh.ARRAY_INDEX] = bk.I
-		if bk.mk in ["window", "storefront", "signs"]: arr[Mesh.ARRAY_TEX_UV2] = bk.U2
+		if bk.mk in ["window", "windowFlat", "storefront", "signs"]: arr[Mesh.ARRAY_TEX_UV2] = bk.U2
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		var mat: Material = mats.get(bk.mk, mats["trim"])
@@ -1676,7 +1919,8 @@ func update(state, _dt: float, _camera) -> void:
 	if absf(m - _last_min) < 0.5: return
 	_last_min = m
 	var lv := level_at(m); var gk := glow_at(m); var sl := shop_at(m)
-	win_mat.set_shader_parameter("window_level", lv); win_mat.set_shader_parameter("glow_k", gk); win_mat.set_shader_parameter("shop_level", sl)
+	for wm in [win_mat, win_flat]:
+		wm.set_shader_parameter("window_level", lv); wm.set_shader_parameter("glow_k", gk); wm.set_shader_parameter("shop_level", sl)
 	shop_mat.set_shader_parameter("glow_k", gk); shop_mat.set_shader_parameter("shop_level", sl)
 	sign_mat.set_shader_parameter("night", clampf((gk - 0.3) / 0.7, 0.0, 1.0))
 	if far_mat: far_mat.set_shader_parameter("window_level", lv); far_mat.set_shader_parameter("glow_k", gk)
