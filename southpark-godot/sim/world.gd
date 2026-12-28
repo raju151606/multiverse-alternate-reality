@@ -112,6 +112,7 @@ var _pShape: RID
 var _carBodies: Array[RID] = []
 var _carShapes: Array[RID] = []
 var _carKinds: Array = []
+var _boxGrid             # lot + stoop boxes only (collide.gd): the final clamp after the slide
 var _motion := PhysicsTestMotionParameters3D.new()
 var _motionResult := PhysicsTestMotionResult3D.new()
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -135,8 +136,10 @@ func _init(opts: Dictionary = {}) -> void:
 	# curbs/sidewalks are handled as smooth height in groundHeight(); the controller "autosteps" by following it.
 	BOUND = {"x": 125 + LayoutLib.STREET.propertyOffset, "z": 84 + LayoutLib.STREET.propertyOffset}  # far property lines of the outer streets
 	colliders = Colliders.new(CollideLib.createColliders(), _static)  # cheap 2D mirror for sim-internal queries (traffic, peds)
+	_boxGrid = CollideLib.createColliders()
 	for l in layout.lots:
-		if l.arch != "parking": colliders.addBox(l.x0, l.z0, l.x1, l.z1, "lot:" + l.id)
+		if l.arch != "parking":
+			colliders.addBox(l.x0, l.z0, l.x1, l.z1, "lot:" + l.id); _boxGrid.addBox(l.x0, l.z0, l.x1, l.z1, "lot:" + l.id)
 	var R := {"streetlight": 0.2, "parklamp": 0.15, "hydrant": 0.25, "streettree": 0.35, "trashcan": 0.35, "mailbox": 0.35, "payphone": 0.4, "newsbox": 0.3, "busstop": 0.6, "stopsign": 0.08, "meter": 0.08}
 	# poles and trees stand 7 m tall so the camera ray meets them too (the camera rides at ~3 m)
 	for f in layout.furniture:
@@ -146,10 +149,13 @@ func _init(opts: Dictionary = {}) -> void:
 	for l in layout.lots:
 		if l.arch == "victorian" and l.get("entry") != null:
 			var out := 0.58; var hw := 0.78; var e: Dictionary = l.entry
-			if l.front == "+z": colliders.addBox(e.x - hw, e.z, e.x + hw, e.z + out, "stoop", 1.5)
-			elif l.front == "-z": colliders.addBox(e.x - hw, e.z - out, e.x + hw, e.z, "stoop", 1.5)
-			elif l.front == "+x": colliders.addBox(e.x, e.z - hw, e.x + out, e.z + hw, "stoop", 1.5)
-			else: colliders.addBox(e.x - out, e.z - hw, e.x, e.z + hw, "stoop", 1.5)
+			var bx: Array   # [x0, z0, x1, z1]
+			if l.front == "+z": bx = [e.x - hw, e.z, e.x + hw, e.z + out]
+			elif l.front == "-z": bx = [e.x - hw, e.z - out, e.x + hw, e.z]
+			elif l.front == "+x": bx = [e.x, e.z - hw, e.x + out, e.z + hw]
+			else: bx = [e.x - out, e.z - hw, e.x, e.z + hw]
+			colliders.addBox(bx[0], bx[1], bx[2], bx[3], "stoop", 1.5)
+			_boxGrid.addBox(bx[0], bx[1], bx[2], bx[3], "stoop")
 	# park benches: 1.8 m × 0.6 m seat, knee high (the player could walk through them)
 	for b in layout.park.benches: colliders.addOrientedBox(b.x, b.z, 0.3, 0.9, b.get("heading", 0.0) + PI / 2, 0.9, "bench")
 
@@ -293,6 +299,10 @@ func stepPlayer(dt: float, input: Dictionary) -> void:
 	var dy: float = (gy - p.y) * minf(1.0, dt * 20) - 0.002
 	var t := Vector3(p.x, p.y + 0.9, p.z)
 	var m := _slide(t, Vector3(vx * dt, 0, vz * dt))
+	# final clamp against lot and stoop boxes at radius + Rapier's 0.02 offset: test_motion sliding along a facade
+	# at an angle (box seams, edge normals) can end up to ~0.1 m inside it; this keeps the JS distance (−30.16).
+	var c: Dictionary = _boxGrid.resolve(t.x + m.x, t.z + m.z, PLAYER_RADIUS + 0.02)
+	m.x = c.x - t.x; m.z = c.z - t.z
 	m.y = dy
 	# play area: the block and its four outer streets, out to the far property lines (beyond is context only)
 	var nx := clampf(t.x + m.x, -BOUND.x, BOUND.x); var nz := clampf(t.z + m.z, -BOUND.z, BOUND.z)

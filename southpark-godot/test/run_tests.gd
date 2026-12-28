@@ -107,6 +107,7 @@ func _register_core() -> void:
 	add("player stays out of buildings", test_player_out_of_buildings)
 	add("clock advances", test_clock)
 	add("player walks and is blocked by a building wall", test_wall)
+	add("player walking diagonally into a facade (W+A, W+D, run) never ends up inside it", test_wall_diagonal)
 	add("sim code never uses nodes, rendering, the wall clock or unseeded random", test_sim_purity)
 	add("signalPhase matches JS (SIGNAL_CYCLE, offsets)", test_signal_phase)
 	add("world: state shape, raycast hits walls / ground and ignores the player, place_player clamps", test_world_api)
@@ -231,3 +232,14 @@ func test_world_api(T) -> void:
 	T.ok(p.x == w.BOUND.x and p.z == -w.BOUND.z and p.heading == 0.5, "place_player clamps to the far property lines")
 	w.place_player(0, 0, null)
 	T.ok(p.y == 0.2 and p.heading == 0.5, "lawn height, heading kept")
+
+func test_wall_diagonal(T) -> void:
+	# Judge C: sliding along a facade at 45° pushed the capsule ~0.1 m into it (z −30.29). Facade at −30.5,
+	# capsule radius 0.32 (+0.02 offset): the player must stay at z ≥ −30.20 the whole time.
+	for inp in [{"moveX": -0.7071, "moveZ": -0.7071}, {"moveX": 0.7071, "moveZ": -0.7071}, {"moveX": -0.7071, "moveZ": -0.7071, "run": true}]:
+		var w = makeWorld()
+		var mn := INF
+		for i in 600:
+			w.step(FIXED_DT, inp); mn = minf(mn, w.state.player.z)
+		T.ok(mn >= -30.20, "%s: z reached %.3f" % [inp, mn])
+		T.ok(w.state.player.z < -30.0, "%s: reached the facade (%.3f)" % [inp, w.state.player.z])
