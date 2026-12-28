@@ -79,7 +79,7 @@ func _ready() -> void:
 	var build_times := {"textures": Time.get_ticks_msec() - t0}
 	for part in PARTS:
 		var path := "res://view/%s.gd" % part
-		if not ResourceLoader.exists(path): continue
+		if not ResourceLoader.exists(path) or off.has(part): continue  # --off=buildings etc. skips a whole part (memory per part)
 		t0 = Time.get_ticks_msec()
 		var m: Node = load(path).new()
 		m.name = part
