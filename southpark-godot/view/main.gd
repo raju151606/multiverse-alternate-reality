@@ -40,6 +40,7 @@ const PLAN := [["W", 6], ["D", 3], ["RW", 6], ["A", 3], ["W", 6], ["S", 4], ["T"
 var autoplay_t := -1.0
 var memlog_t := 0.0
 var memlog_secs := 0.0
+var web_stats_ms := 0
 static var resume = null       # survives the scene reload on Q (keeps place and clock)
 
 func _ready() -> void:
@@ -241,7 +242,8 @@ func _collect_stats() -> void:
 	var sp: Dictionary = stats.get("player", {})  # reuse: no new dictionary each frame
 	sp["x"] = snappedf(p.x, 0.01); sp["z"] = snappedf(p.z, 0.01); sp["h"] = snappedf(p.heading, 0.01)
 	stats["player"] = sp
-	if OS.has_feature("web") and frames % 60 == 0:  # the memory tool reads window.__stats on the web export
+	if OS.has_feature("web") and (frames == 8 or Time.get_ticks_msec() - web_stats_ms >= 1000):  # the memory tool reads window.__stats on the web export: at READY, then once a second (real time)
+		web_stats_ms = Time.get_ticks_msec()
 		var rep := stats.duplicate(); rep["memory"] = memory_report(); rep["quality"] = quality
 		JavaScriptBridge.eval("window.__stats = " + JSON.stringify(rep), true)
 

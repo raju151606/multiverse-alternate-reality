@@ -12,11 +12,13 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { spawn, execSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 const require = createRequire('/home/user/multiverse-alternate-reality/southpark/');
 const { chromium } = require('playwright');
 
 const opt = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => { const [k, v] = a.slice(2).split('='); return [k, v ?? '1']; }));
 const SECS = +(opt.secs || 40), Q = opt.q || 'high', W = +(opt.w || 1280), H = +(opt.h || 720);
+const TMP = (opt.tmp || tmpdir() + '/sp-memory');
 const ONLY = new Set((opt.only || 'three,godot,godotweb').split(','));
 const ROOT = '/home/user/multiverse-alternate-reality';
 const GODOT = process.env.GODOT || '/usr/local/bin/godot';
@@ -65,6 +67,15 @@ async function browserRun(label, dir, query) {
   const pids = () => tree(process.pid).filter(p => p !== process.pid && (() => { try { return /chrom/i.test(readFileSync(`/proc/${p}/cmdline`, 'utf8')); } catch { return false; } })());
   const base = memOf(pids());
   const page = await browser.newPage({ viewport: { width: W, height: H } });
+  // remember every WebAssembly memory the page creates, so the Godot web heap can be read (it is not part of the JS heap)
+  await page.addInitScript(() => {
+    const mems = window.__wasmMems = [];
+    const M = WebAssembly.Memory; WebAssembly.Memory = function (d) { const m = new M(d); mems.push(m); return m; }; WebAssembly.Memory.prototype = M.prototype;
+    const grab = r => { const ex = (r.instance || r).exports || {}; for (const k in ex) if (ex[k] instanceof M) mems.push(ex[k]); return r; };
+    const I = WebAssembly.instantiate, IS = WebAssembly.instantiateStreaming;
+    WebAssembly.instantiate = (...a) => I(...a).then(grab);
+    if (IS) WebAssembly.instantiateStreaming = (...a) => IS(...a).then(grab);
+  });
   const cdp = await page.context().newCDPSession(page);
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const t0 = Date.now();
@@ -76,8 +87,14 @@ async function browserRun(label, dir, query) {
   const samples = await playBrowser(page, SECS, pids);
   const heap = await cdp.send('Runtime.getHeapUsage').catch(() => null);
   const info = await page.evaluate(() => window.__stats || null).catch(() => null);
+  const fin = await page.evaluate(() => window.__finStats ? { texMB: window.__finStats.texMB, geoMB: window.__finStats.geoMB, rts: window.__finStats.rts } : null).catch(() => null);
+  const wasmMB = await page.evaluate(() => (window.__wasmMems || []).reduce((a, m) => Math.max(a, m.buffer.byteLength), 0) / 1048576).catch(() => 0);
+  // "ours": the game's own memory. three.js: JS heap + GPU estimate from renderer.info (textures + geometry).
+  // Godot web: wasm heap (the engine's whole CPU side) + Godot's video-memory counter.
+  const heapMB = heap ? heap.usedSize / 1048576 : 0;
+  const ours = fin ? heapMB + (fin.texMB || 0) + (fin.geoMB || 0) : (wasmMB ? wasmMB + (info?.memory?.video_mem_MB || 0) : heapMB);
   await browser.close(); server.close();
-  return { label, loadS, browserEmpty: base, afterLoad, ...summarize(samples), jsHeapUsedMB: heap ? MB(heap.usedSize / 1024) : null, jsHeapTotalMB: heap ? MB(heap.totalSize / 1024) : null, gameStats: info, samples, errors };
+  return { label, loadS, browserEmpty: base, afterLoad, ...summarize(samples), jsHeapUsedMB: heap ? MB(heap.usedSize / 1024) : null, jsHeapTotalMB: heap ? MB(heap.totalSize / 1024) : null, gameStats: info, fin, wasmMB: +wasmMB.toFixed(1), oursMB: +ours.toFixed(1), samples, errors };
 }
 
 const ALL_OFF = 'qm,textures,roads,buildings,cars,people,finishing';
@@ -102,13 +119,13 @@ async function godotDesktopRun(gl = false, empty = false) {
 const BASE = !!opt.baseline;
 const results = [];
 if (ONLY.has('three')) {
-  execSync('node build.mjs', { cwd: `${ROOT}/southpark`, stdio: 'ignore', env: { ...process.env, SP_OUT: '/tmp/claude-0/s/968863670142/scratchpad/mem/three/' } });
+  execSync('node build.mjs', { cwd: `${ROOT}/southpark`, stdio: 'ignore', env: { ...process.env, SP_OUT: TMP + '/three/' } });
   if (BASE) {
-    const d = '/tmp/claude-0/s/968863670142/scratchpad/mem/empty/'; mkdirSync(d, { recursive: true });
+    const d = TMP + '/empty/'; mkdirSync(d, { recursive: true });
     writeFileSync(d + 'index.html', `<!doctype html><canvas id=c width=${W} height=${H}></canvas><script>const g=document.getElementById('c').getContext('webgl2');(function f(){g.clearColor(.5,.6,.7,1);g.clear(g.COLOR_BUFFER_BIT);requestAnimationFrame(f)})();window.__ready=true</script>`);
     results.push(await browserRun('Chromium with an empty WebGL2 page EMPTY SCENE', d, ''));
   }
-  results.push(await browserRun('three.js in Chromium (WebGL2)', '/tmp/claude-0/s/968863670142/scratchpad/mem/three/', `?gl=1&q=${Q}`));
+  results.push(await browserRun('three.js in Chromium (WebGL2)', TMP + '/three/', `?gl=1&q=${Q}`));
 }
 if (ONLY.has('godot')) { if (BASE) results.push(await godotDesktopRun(false, true)); results.push(await godotDesktopRun()); }
 if (ONLY.has('godotgl')) { if (BASE) results.push(await godotDesktopRun(true, true)); results.push(await godotDesktopRun(true)); }
@@ -116,8 +133,14 @@ if (ONLY.has('godotweb') && existsSync(`${ROOT}/southpark-godot/export/web/index
   if (BASE) results.push(await browserRun('Godot web export in Chromium (Compatibility) EMPTY SCENE', `${ROOT}/southpark-godot/export/web/`, `?q=${Q}&off=${ALL_OFF}`));
   results.push(await browserRun('Godot web export in Chromium (Compatibility)', `${ROOT}/southpark-godot/export/web/`, `?q=${Q}&off=qm`));
 }
-const out = opt.out || '/tmp/claude-0/s/968863670142/scratchpad/mem/memory.json';
+const out = opt.out || TMP + '/memory.json';
 mkdirSync(out.replace(/\/[^/]*$/, ''), { recursive: true });
 writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), secs: SECS, quality: Q, size: `${W}x${H}`, results }, null, 2));
-for (const r of results) console.log(`${r.label}: load ${r.loadS}s · RSS peak ${r.rssPeak} MB avg ${r.rssAvg} · PSS peak ${r.pssPeak} MB avg ${r.pssAvg}` + (r.jsHeapUsedMB != null ? ` · JS heap ${r.jsHeapUsedMB} MB` : '') + ((r.engine || r.gameStats?.memory) ? ` · ours ${((r.engine || r.gameStats.memory).ours_MB ?? 0).toFixed(0)} MB, pipelines ${(r.engine || r.gameStats.memory).pipelines}` : '') + (r.errors?.length ? ` · errors: ${r.errors.slice(0, 2).join(' | ')}` : ''));
+for (const r of results) console.log(`${r.label}: load ${r.loadS}s · RSS peak ${r.rssPeak} MB avg ${r.rssAvg} · PSS peak ${r.pssPeak} MB avg ${r.pssAvg}` + (r.jsHeapUsedMB != null ? ` · JS heap ${r.jsHeapUsedMB} MB` : '') + (r.engine ? ` · ours ${r.engine.ours_MB.toFixed(0)} MB, pipelines ${r.engine.renderer === 'gl_compatibility' ? 'n/a on GL' : r.engine.pipelines}` : '') + (r.oursMB != null ? ` · ours ${r.oursMB} MB` + (r.wasmMB ? ` (wasm heap ${r.wasmMB})` : '') : '') + (r.errors?.length ? ` · errors: ${r.errors.slice(0, 2).join(' | ')}` : ''));
 console.log('written', out);
+// Headline: what the game adds over the same engine/browser with an empty scene.
+const oursOf = r => r.engine ? r.engine.ours_MB : r.oursMB;
+for (const r of results.filter(r => !/EMPTY/.test(r.label))) {
+  const base = results.find(b => /EMPTY/.test(b.label) && b.label.split(' EMPTY')[0].replace('Chromium with an empty WebGL2 page', 'three.js in Chromium (WebGL2)') === r.label);
+  if (base) console.log(`HEADLINE ${r.label}: game adds ${(oursOf(r) - oursOf(base)).toFixed(0)} MB of its own (ours ${oursOf(r)?.toFixed?.(0)} − empty ${oursOf(base)?.toFixed?.(0)}); whole process ${(r.pssAvg - base.pssAvg).toFixed(0)} MB over empty`);
+}
