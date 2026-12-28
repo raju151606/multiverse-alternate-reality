@@ -101,6 +101,13 @@ func _register_core() -> void:
 	add("layout parity: seed 2000 matches the JS dump (lots, furniture, parking, curbs, signals, spawn, park, lanes) to 1e-6", test_layout_parity)
 	add("layout parity: surfaceAt / groundHeight / stadiumDist / stadiumPoint / stadiumLength match JS", test_layout_functions)
 	add("layout: same seed gives the same layout; another seed differs", test_layout_deterministic)
+	add("deterministic for same seed and inputs", test_world_deterministic)
+	add("player stays out of buildings", test_player_out_of_buildings)
+	add("clock advances", test_clock)
+	add("player walks and is blocked by a building wall", test_wall)
+	add("sim code never uses nodes, rendering, the wall clock or unseeded random", test_sim_purity)
+	add("signalPhase matches JS (SIGNAL_CYCLE, offsets)", test_signal_phase)
+	add("world: state shape, raycast hits walls / ground and ignores the player, place_player clamps", test_world_api)
 
 func test_rng(T) -> void:
 	var cases := {"makeRng2000": RngLib.makeRng(2000), "forkPeds": RngLib.makeRng(2000).fork("peds"),
@@ -146,3 +153,79 @@ func test_layout_deterministic(T) -> void:
 	var a = LayoutLib.createLayout(2000); var b = LayoutLib.createLayout(2000); var c = LayoutLib.createLayout(2001)
 	T.ok(JSON.stringify(a.lots) == JSON.stringify(b.lots) and JSON.stringify(a.parking) == JSON.stringify(b.parking), "same seed")
 	T.ok(JSON.stringify(a.lots) != JSON.stringify(c.lots), "different seed")
+
+func _run(seed_: int, steps: int) -> Dictionary:
+	var w = makeWorld({"seed": seed_})
+	for i in steps: w.step(FIXED_DT, {"moveX": sin(i / 200.0), "moveZ": cos(i / 300.0), "run": i % 500 < 200})
+	return w.state
+
+func test_world_deterministic(T) -> void:
+	var a := JSON.stringify(_run(2000, 1200)); var b := JSON.stringify(_run(2000, 1200))
+	T.ok(a == b, "same seed and inputs give the same state")
+
+func test_player_out_of_buildings(T) -> void:
+	var w = makeWorld()
+	for i in 3000: w.step(FIXED_DT, {"moveX": 0.0, "moveZ": -1.0, "run": true})
+	var p: Dictionary = w.state.player
+	for l in w.layout.lots:
+		if l.arch != "parking":
+			T.ok(not (p.x > l.x0 + 0.01 and p.x < l.x1 - 0.01 and p.z > l.z0 + 0.01 and p.z < l.z1 - 0.01), "inside lot " + l.id)
+
+func test_clock(T) -> void:
+	var w = makeWorld()
+	var m0: float = w.state.time.minutes
+	for i in 120: w.step(FIXED_DT, {})
+	T.near(w.state.time.minutes - m0, 1.0, 1e-6, "one game minute in 2 s")
+
+func test_wall(T) -> void:
+	var w = makeWorld()
+	var p: Dictionary = w.state.player; var z0: float = p.z
+	for i in 600: w.step(FIXED_DT, {"moveX": 0.0, "moveZ": -1.0})   # walk north into the lots
+	T.ok(p.z < z0 - 0.5, "moved (%s -> %s)" % [z0, p.z])
+	var front := -INF
+	for l in w.layout.lots:
+		if not l.context and l.arch != "parking" and l.x0 < p.x and l.x1 > p.x and l.z1 < 0 and l.z1 > -40: front = maxf(front, l.z1)
+	T.ok(front > -INF and p.z >= front + 0.2, "stopped at the wall (%s vs %s)" % [p.z, front])
+
+func test_sim_purity(T) -> void:
+	var re := RegEx.create_from_string("\\b(randf|randi|randomize|RandomNumberGenerator|Time\\.|OS\\.|Node3?D?\\b|RenderingServer|get_tree)")
+	var dir := DirAccess.open("res://sim")
+	for f in dir.get_files():
+		if not f.ends_with(".gd"): continue
+		var src := FileAccess.get_file_as_string("res://sim/" + f)
+		var lines := src.split("\n")
+		for i in lines.size():
+			var code := lines[i].split("#")[0]
+			if code.strip_edges().begins_with("##"): continue
+			var m := re.search(code)
+			T.ok(m == null, "%s:%d uses %s" % [f, i + 1, m.get_string() if m else ""])
+
+func test_signal_phase(T) -> void:
+	for e in T.ref.signalPhases:
+		var r: Dictionary = WorldLib.signalPhase(e.t, e.offset)
+		T.ok(r.phase == e.phase and absf(r.remaining - e.remaining) < 1e-6, "signalPhase(%s, %s): JS %s %s GD %s %s" % [e.t, e.offset, e.phase, e.remaining, r.phase, r.remaining])
+	T._parity(T.ref.consts.SIGNAL_CYCLE, WorldLib.SIGNAL_CYCLE, "SIGNAL_CYCLE")
+
+func test_world_api(T) -> void:
+	var w = makeWorld({"seed": 2000, "startMinutes": 600})
+	var st: Dictionary = w.state
+	for k in ["t", "time", "timeScale", "player", "cars", "parked", "signals", "peds"]: T.ok(st.has(k), "state." + k)
+	for k in ["day", "month", "year", "minutes", "weekday"]: T.ok(st.time.has(k), "state.time." + k)
+	for k in ["x", "z", "y", "heading", "speed", "moving", "running", "radius"]: T.ok(st.player.has(k), "state.player." + k)
+	T.ok(st.time.weekday == "Fri" and st.time.minutes == 600.0 and st.timeScale == 30.0, "Fri 10:00, timeScale 30")
+	T.ok(st.signals.size() == 4 and st.signals[0].has("phase") and st.signals[0].has("remaining"), "signals")
+	w.step(FIXED_DT, {})
+	T.ok(st.signals[0].phase == WorldLib.signalPhase(FIXED_DT, w.layout.signals[0].offset).phase, "signals stepped")
+	var p: Dictionary = st.player
+	T.ok(absf(p.z + 29.0) < 1e-6 and p.y == 0.15, "spawn on the outer park sidewalk (%s, %s)" % [p.z, p.y])
+	# a lot wall north of the spawn: the north park-facing lot front is at z = −30.5
+	# (rays at 3 m, above any car; the player capsule stands in the first ray's path and must be ignored)
+	var d: float = w.raycast(Vector3(p.x, 1.0, p.z + 0.1), Vector3(0, 0.5, -0.25).normalized(), 10.0)
+	T.ok(d > 0.0, "ray from inside the player capsule sees past it")
+	T.near(w.raycast(Vector3(p.x, 3.0, p.z), Vector3(0, 0, -1), 10.0), 1.5, 1e-3, "ray hits the lot front")
+	T.near(w.raycast(Vector3(0, 3.0, 0), Vector3(0, -1, 0), 5.0), 3.0, 1e-3, "ray down hits the ground")
+	T.ok(w.raycast(Vector3(0, 60, 0), Vector3(0, 1, 0), 10.0) == -1.0, "no hit is −1")
+	w.place_player(1000, -1000, 0.5)
+	T.ok(p.x == w.BOUND.x and p.z == -w.BOUND.z and p.heading == 0.5, "place_player clamps to the far property lines")
+	w.place_player(0, 0, null)
+	T.ok(p.y == 0.2 and p.heading == 0.5, "lawn height, heading kept")
