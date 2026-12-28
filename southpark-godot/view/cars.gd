@@ -843,6 +843,16 @@ static func plateQuad() -> ArrayMesh:
 
 # ---------------------------------------------------------------- shaders (ours)
 const NOISE := """
+// Compatibility (web) hands shaders sRGB texels / source_color uniforms and takes ALBEDO / EMISSION as sRGB; these
+// shaders work in linear (as on Forward+): decode with ch_lin, encode with ch_out (as view/textures_shaders.gd).
+// COLOR (instance colour) is linear on both renderers.
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 ch_lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 ch_out(vec3 c) { c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+#else
+vec3 ch_lin(vec3 c) { return c; }
+vec3 ch_out(vec3 c) { return c; }
+#endif
 float ch_h(vec3 p) { p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float ch_noise(vec3 x) {
 	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
@@ -855,6 +865,7 @@ const PAINT_SH := """
 shader_type spatial;
 uniform float metal = 0.25;
 uniform float spec = 0.5;
+uniform float refl_k = 0.6;
 varying vec3 v_pg;
 varying vec3 v_ng;
 varying vec3 v_age;
@@ -874,12 +885,26 @@ void fragment() {
 	float band = 1.0 - smoothstep(0.2, 0.6, v_pg.y + nD * 0.07);
 	float dm = max(band, UV.x * 0.7) * dirt * smoothstep(-0.4, 0.3, nD + 0.25) * 0.8;
 	float down = smoothstep(0.1, 0.65, -ng.y);
-	ALBEDO = mix(mix(mix(faded, chalk, ox * 0.9), vec3(0.12, 0.105, 0.09), dm), vec3(0.08, 0.07, 0.06), down * 0.8);
+	vec3 base = mix(mix(mix(faded, chalk, ox * 0.9), vec3(0.12, 0.105, 0.09), dm), vec3(0.08, 0.07, 0.06), down * 0.8);
+	float cc = clamp(1.0 - wear * 0.5 - ox * 1.2 - dm - down, 0.0, 1.0);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	// Compatibility has no clearcoat and here no sky reflection on these meshes, so dark paint came out black (luma 2
+	// vs 19 on Forward+). Stand-in: the clear coat's Fresnel reflectance of the surroundings, lit like the diffuse.
+	float fr = 0.04 + 0.96 * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+	base += vec3(0.9, 0.95, 1.0) * cc * fr * refl_k;
+#endif
+	ALBEDO = ch_out(base);
 	AO = 1.0 - down * 0.8; AO_LIGHT_AFFECT = 0.0;
-	ROUGHNESS = min(0.3 + wear * 0.28 + ox * 0.4 + dm * 0.35, 0.95);
-	METALLIC = metal * (1.0 - ox); SPECULAR = spec;
-	CLEARCOAT = clamp(1.0 - wear * 0.5 - ox * 1.2 - dm - down, 0.0, 1.0);
+	float rough = min(0.3 + wear * 0.28 + ox * 0.4 + dm * 0.35, 0.95);
+	METALLIC = metal * (1.0 - ox);
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+	ROUGHNESS = mix(rough, 0.05 + wear * 0.22, cc * 0.8);   // the coat's gloss folded into the base layer
+	SPECULAR = mix(spec, 1.0, cc);
+#else
+	ROUGHNESS = rough; SPECULAR = spec;
+	CLEARCOAT = cc;
 	CLEARCOAT_ROUGHNESS = 0.05 + wear * 0.22;
+#endif
 }
 """
 const GLASS_SH := """
@@ -887,10 +912,11 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back;
 uniform float rough = 0.04;
 uniform float spec = 0.8;
+%NOISE%
 void fragment() {
 	float ndv = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
 	float fres = pow(1.0 - ndv, 4.0);
-	ALBEDO = vec3(0.008, 0.011, 0.014);
+	ALBEDO = ch_out(vec3(0.008, 0.011, 0.014));
 	ROUGHNESS = rough; SPECULAR = spec; METALLIC = 0.0;
 	ALPHA = mix(0.8, 0.985, fres);
 }
@@ -899,8 +925,9 @@ const PLASTIC_SH := """
 shader_type spatial;
 uniform vec3 color : source_color = vec3(0.106);
 uniform float rough = 0.62;
+%NOISE%
 void fragment() {
-	ALBEDO = color; ROUGHNESS = rough; METALLIC = 0.0;
+	ALBEDO = ch_out(ch_lin(color)); ROUGHNESS = rough; METALLIC = 0.0;
 	AO = 1.0 - UV.y * 0.85; AO_LIGHT_AFFECT = 0.0;
 }
 """
@@ -909,19 +936,21 @@ shader_type spatial;
 uniform sampler2D head_tex : source_color, filter_linear_mipmap, repeat_disable;
 uniform sampler2D num_tex : source_color, filter_linear_mipmap, repeat_disable;
 varying vec4 v_cell;
+%NOISE%
 void vertex() { v_cell = INSTANCE_CUSTOM; }
 void fragment() {
-	vec3 head = texture(head_tex, vec2(UV.x, 1.0 - UV.y)).rgb;
+	vec3 head = ch_lin(texture(head_tex, vec2(UV.x, 1.0 - UV.y)).rgb);
 	float t = clamp(UV.y / 0.66, 0.0, 1.0);
 	float cu = mix(v_cell.x, v_cell.z, mix(0.06, 0.94, UV.x)), cv = mix(v_cell.y, v_cell.w, mix(0.12, 0.92, t));
-	vec3 num = texture(num_tex, vec2(cu, 1.0 - cv)).rgb;
-	ALBEDO = mix(num, head, smoothstep(0.62, 0.68, UV.y));
+	vec3 num = ch_lin(texture(num_tex, vec2(cu, 1.0 - cv)).rgb);
+	ALBEDO = ch_out(mix(num, head, smoothstep(0.62, 0.68, UV.y)));
 	ROUGHNESS = 0.45; METALLIC = 0.2;
 }
 """
 const CONTACT_SH := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
+%NOISE%
 void vertex() { vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); vp.xyz *= 0.9985; POSITION = PROJECTION_MATRIX * vp; }
 void fragment() {
 	vec2 q = abs(UV * 2.0 - 1.0);
@@ -930,7 +959,7 @@ void fragment() {
 	float core = (1.0 - smoothstep(0.3, 0.75, max(q.x / 0.74, q.y / 0.88))) * 0.45;
 	vec2 d = q - vec2(0.74, 0.6);
 	float tyres = exp(dot(d, d) * -60.0) * 0.4;
-	ALBEDO = vec3(0.01, 0.009, 0.008);
+	ALBEDO = ch_out(vec3(0.01, 0.009, 0.008));
 	ALPHA = min(body + core + tyres, 0.95);
 }
 """
@@ -938,6 +967,7 @@ const BEAM_SH := """
 shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 uniform float strength = 0.0;
+%NOISE%
 void vertex() { vec4 vp = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); vp.xyz *= 0.998; POSITION = PROJECTION_MATRIX * vp; }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
@@ -945,7 +975,7 @@ void fragment() {
 	float spread = along * 0.75 + 0.25;
 	float lat = p.x / spread;
 	float fall = pow(1.0 - along, 1.8) * smoothstep(0.0, 0.1, along);
-	ALBEDO = vec3(1.0, 0.88, 0.66) * exp(lat * lat * -3.0) * fall * strength;
+	ALBEDO = ch_out(vec3(1.0, 0.88, 0.66) * exp(lat * lat * -3.0) * fall * strength);
 }
 """
 
