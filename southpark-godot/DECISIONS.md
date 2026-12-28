@@ -43,3 +43,4 @@
 | 2026-12-28 | finishing | Depth fog thins with camera height (8→120 m): start +250 m, end 1100 m, max 0.75 | aerial washed to cream; matches three.js height keying (cap 0.72) | — |
 | 2026-12-28 | roads | Far ground runs to ±2600 m (past the 2000 m far plane), same draw; streets still end at 600 m | no ground edge whatever the fog density | — |
 | 2026-12-28 | buildings | Shop interiors use the 3D room on low too; closed shops' albedo ×0.12 at night; far-ring roof noise in 3 octaves | the low flat card read as a huge poster (Judge A); smeared aerial roofs | a few shader ops on low shop glass |
+| 2026-12-28 | buildings | Far-ring fade: per-frame interleaved-gradient dither on Forward+ medium/high (TAA); transparent variant with depth pre-pass on Compatibility and low | the 4×4 dither showed as dots without TAA; a fog-colour fade didn't match the rendered fog | +2 calls on low |

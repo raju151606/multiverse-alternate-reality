@@ -456,6 +456,7 @@ uniform float window_level = 0.3;
 uniform float glow_k = 1.0;
 uniform float fade_near = 430.0;   // dissolve toward finishing's FAR_EXTENT (600 m), where the fog is opaque:
 uniform float fade_far = 560.0;    // past it a fogged box would stand out against the (unfogged) sky as a slab
+uniform bool dither_fade = true;   // Forward+ medium/high (TAA); elsewhere the alpha variant below fades into what is behind
 varying vec2 fb;
 varying vec3 wpos;
 void vertex() { fb = CUSTOM0.xy; wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
@@ -467,11 +468,12 @@ float vn2(vec2 p) {
 void fragment() {
 	float dist = length(CAMERA_POSITION_WORLD - wpos);
 	float fade = smoothstep(fade_near, fade_far, dist);
-	ivec2 q = ivec2(FRAGCOORD.xy) % 4;   // 4 × 4 ordered dither: reads as an even tone, no grain
-	int bi = q.x + q.y * 4;
-	const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-	float bayer = (BAYER[bi] + 0.5) / 16.0;
-	if (fade > bayer) discard;
+	if (dither_fade) {
+		// interleaved gradient noise, shifted every frame: TAA (Forward+ medium/high) resolves it to a smooth fade
+		vec2 fc = FRAGCOORD.xy + 5.588238 * floor(mod(TIME * 60.0, 64.0));
+		float ign = fract(52.9829189 * fract(dot(fc, vec2(0.06711056, 0.00583715))));
+		if (fade > ign) discard;
+	}
 	float seed = fb.x, bh = fb.y;
 	bool roof = UV.x < -0.5;
 	float colW = mix(2.9, 4.2, fract(seed * 7.31)), wr = mix(0.42, 0.7, fract(seed * 3.17));
@@ -506,6 +508,7 @@ void fragment() {
 	float lit = step(h, window_level * 0.7);
 	vec3 lampC = mix(vec3(1.0, 0.74, 0.42), vec3(0.72, 0.82, 1.0), step(0.72, fract(h * 13.1)));
 	EMISSION = lampC * winM * lit * night * 0.1;
+	//ALPHA_FADE ALPHA = 1.0 - fade;
 }
 """
 
@@ -1785,7 +1788,13 @@ func _far_city() -> void:
 					var z0b := iz0 + (iz1 - iz0) * b / nJ; var z1b := iz0 + (iz1 - iz0) * (b + 1) / nJ
 					if _hits(ctx_r, x0b, x1b, z0b, z1b) or fr_rng.chance(0.12): continue
 					_parcel(x0b + 1, x1b - 1, z0b + 1, z1b - 1, _storeys_back())
-	far_mat = ShaderMaterial.new(); far_mat.shader = Shader.new(); far_mat.shader.code = FAR_SHADER
+	# Forward+ medium/high: opaque with a per-frame interleaved-gradient dither that TAA resolves. Compatibility and low
+	# (no TAA, a dither shows as dots): an alpha variant whose depth prepass keeps the boxes sorting among themselves
+	# while the far band blends into the fog and sky behind it.
+	var dither: bool = Q > 0 and RenderingServer.get_current_rendering_method() != "gl_compatibility"
+	far_mat = ShaderMaterial.new(); far_mat.shader = Shader.new()
+	far_mat.shader.code = FAR_SHADER if dither else FAR_SHADER.replace("shader_type spatial;", "shader_type spatial;\nrender_mode depth_prepass_alpha;").replace("//ALPHA_FADE ", "")
+	far_mat.set_shader_parameter("dither_fade", dither)
 
 func _ring_lines(axis: String) -> Array:
 	var out := {}
@@ -1934,7 +1943,8 @@ func update(state, _dt: float, _camera) -> void:
 		wm.set_shader_parameter("window_level", lv); wm.set_shader_parameter("glow_k", gk); wm.set_shader_parameter("shop_level", sl)
 	shop_mat.set_shader_parameter("glow_k", gk); shop_mat.set_shader_parameter("shop_level", sl)
 	sign_mat.set_shader_parameter("night", clampf((gk - 0.3) / 0.7, 0.0, 1.0))
-	if far_mat: far_mat.set_shader_parameter("window_level", lv); far_mat.set_shader_parameter("glow_k", gk)
+	if far_mat:
+		far_mat.set_shader_parameter("window_level", lv); far_mat.set_shader_parameter("glow_k", gk)
 
 ## Until view/finishing.gd exists the scene has no light; a plain sun and sky so buildings can be judged at all.
 ## Removed automatically once finishing.gd is present (it owns lighting).
