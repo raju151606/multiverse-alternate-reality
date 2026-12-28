@@ -1,0 +1,2756 @@
+[
+ {
+  "id": "biz-001",
+  "kind": "business",
+  "name": "The Ligature",
+  "address": "500 2nd St, San Francisco",
+  "date": "1999-07-01",
+  "endDate": "2012-09-30",
+  "knownFrom": "1999-07-01",
+  "value": {
+   "type": "not stated",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-002",
+  "kind": "business",
+  "name": "Prestige Publications West",
+  "address": "512 2nd St #200, San Francisco",
+  "date": "1996-01-01",
+  "endDate": null,
+  "knownFrom": "1996-01-01",
+  "value": {
+   "type": "publishing (NAICS 81 self-reported)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-003",
+  "kind": "business",
+  "name": "Architecture practice [sole-proprietor name withheld]",
+  "address": "522 2nd St, San Francisco",
+  "date": "1997-04-01",
+  "endDate": null,
+  "knownFrom": "1997-04-01",
+  "value": {
+   "type": "architecture (NAICS 8712)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-004",
+  "kind": "business",
+  "name": "Powerwall Inc",
+  "address": "522 2nd St, San Francisco",
+  "date": "1997-07-01",
+  "endDate": "2019-03-29",
+  "knownFrom": "1997-07-01",
+  "value": {
+   "type": "not stated",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-005",
+  "kind": "business",
+  "name": "GPL (Powerwall Inc)",
+  "address": "522 2nd St, San Francisco",
+  "date": "1997-07-01",
+  "endDate": "2019-03-29",
+  "knownFrom": "1997-07-01",
+  "value": {
+   "type": "not stated",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-006",
+  "kind": "business",
+  "name": "General Power & Light (Powerwall Inc)",
+  "address": "522 2nd St, San Francisco",
+  "date": "1997-07-01",
+  "endDate": "2019-03-29",
+  "knownFrom": "1997-07-01",
+  "value": {
+   "type": "not stated",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-007",
+  "kind": "business",
+  "name": "Design partnership 'BAT' [sole-proprietor name withheld]",
+  "address": "522 2nd St, San Francisco",
+  "date": "1995-04-18",
+  "endDate": "2020-03-01",
+  "knownFrom": "1995-04-18",
+  "value": {
+   "type": "not stated",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-008",
+  "kind": "business",
+  "name": "524 2nd St Bldg (L Myers Company)",
+  "address": "524 2nd St, San Francisco",
+  "date": "1994-05-09",
+  "endDate": null,
+  "knownFrom": "1994-05-09",
+  "value": {
+   "type": "non-residential landlord (NAICS 531120)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-009",
+  "kind": "business",
+  "name": "527 3rd St Bldg (building owner trust)",
+  "address": "527 3rd St, San Francisco",
+  "date": "1996-02-01",
+  "endDate": "2013-12-31",
+  "knownFrom": "1996-02-01",
+  "value": {
+   "type": "building owner",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-010",
+  "kind": "business",
+  "name": "Smuin Ballets/SF",
+  "address": "300 Brannan St #407, San Francisco",
+  "date": "1994-05-01",
+  "endDate": "2009-07-26",
+  "knownFrom": "1994-05-01",
+  "value": {
+   "type": "dance company (NAICS 711120)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-011",
+  "kind": "business",
+  "name": "Viewstream.Com Inc",
+  "address": "300 Brannan St Ste 502, San Francisco",
+  "date": "2000-01-04",
+  "endDate": "2024-04-01",
+  "knownFrom": "2000-01-04",
+  "value": {
+   "type": "consulting/internet (NAICS 541613)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-012",
+  "kind": "business",
+  "name": "300 Company The",
+  "address": "300 Brannan St, San Francisco",
+  "date": "1968-10-01",
+  "endDate": null,
+  "knownFrom": "1968-10-01",
+  "value": {
+   "type": "building owner (NAICS 5300)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-013",
+  "kind": "business",
+  "name": "300 Brannan Bldg (300 Company The)",
+  "address": "300 Brannan St, San Francisco",
+  "date": "1968-10-01",
+  "endDate": null,
+  "knownFrom": "1968-10-01",
+  "value": {
+   "type": "building owner",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-014",
+  "kind": "business",
+  "name": "Connect Communications (Connect Public Relations Inc)",
+  "address": "300 Brannan St Ste 604, San Francisco",
+  "date": "1998-05-01",
+  "endDate": null,
+  "knownFrom": "1998-05-01",
+  "value": {
+   "type": "public relations / marketing (NAICS 541613)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-015",
+  "kind": "business",
+  "name": "2b1 Inc",
+  "address": "300 Brannan St Ste 301, San Francisco",
+  "date": "1998-09-15",
+  "endDate": "2023-01-01",
+  "knownFrom": "1998-09-15",
+  "value": {
+   "type": "electronics repair (NAICS 811210)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-016",
+  "kind": "business",
+  "name": "KCA Engineers Inc",
+  "address": "318 Brannan St, San Francisco",
+  "date": "1968-10-01",
+  "endDate": null,
+  "knownFrom": "1968-10-01",
+  "value": {
+   "type": "engineering (NAICS 541)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-017",
+  "kind": "business",
+  "name": "Jackson H E Co",
+  "address": "334 Brannan St, San Francisco",
+  "date": "1968-10-01",
+  "endDate": "2020-08-21",
+  "knownFrom": "1968-10-01",
+  "value": {
+   "type": "not stated",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-018",
+  "kind": "business",
+  "name": "Architect [sole-proprietor name withheld]",
+  "address": "340 Brannan St Ste 401, San Francisco",
+  "date": "1977-09-01",
+  "endDate": "2020-01-31",
+  "knownFrom": "1977-09-01",
+  "value": {
+   "type": "architecture (NAICS 54)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-019",
+  "kind": "business",
+  "name": "Design studio [sole-proprietor name withheld]",
+  "address": "350 Brannan St, San Francisco",
+  "date": "1998-12-02",
+  "endDate": "2005-03-31",
+  "knownFrom": "1998-12-02",
+  "value": {
+   "type": "graphic design (NAICS 541430)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-020",
+  "kind": "business",
+  "name": "350 Brannan Company, LLC",
+  "address": "350 Brannan St, San Francisco",
+  "date": "1969-07-01",
+  "endDate": "2022-04-25",
+  "knownFrom": "1969-07-01",
+  "value": {
+   "type": "building owner",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-021",
+  "kind": "business",
+  "name": "Standard Sheet Metal (Joseph Bruno Sheetmetal Co Inc)",
+  "address": "366 Brannan St, San Francisco",
+  "date": "1968-10-01",
+  "endDate": null,
+  "knownFrom": "1968-10-01",
+  "value": {
+   "type": "sheet metal fabrication (NAICS 332323)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-022",
+  "kind": "business",
+  "name": "421 Bryant St Bldg (owner trust)",
+  "address": "421 Bryant St, San Francisco",
+  "date": "1997-01-01",
+  "endDate": null,
+  "knownFrom": "1997-01-01",
+  "value": {
+   "type": "building owner (NAICS 531190)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-023",
+  "kind": "business",
+  "name": "429 Bryant Bldg (private owners)",
+  "address": "429 Bryant St, San Francisco",
+  "date": "1970-05-22",
+  "endDate": "2014-01-28",
+  "knownFrom": "1970-05-22",
+  "value": {
+   "type": "building owner",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-024",
+  "kind": "business",
+  "name": "431 Bryant St Bldg (owner trust)",
+  "address": "431 Bryant St, San Francisco",
+  "date": "1997-01-01",
+  "endDate": null,
+  "knownFrom": "1997-01-01",
+  "value": {
+   "type": "building owner (NAICS 531190)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-025",
+  "kind": "business",
+  "name": "453 Bryant St Building (private owners)",
+  "address": "453 Bryant St, San Francisco",
+  "date": "1988-01-01",
+  "endDate": "2018-06-30",
+  "knownFrom": "1988-01-01",
+  "value": {
+   "type": "building owner",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-026",
+  "kind": "business",
+  "name": "Lamplighters Music Theatre",
+  "address": "469 Bryant St, San Francisco",
+  "date": "1964-08-01",
+  "endDate": null,
+  "knownFrom": "1964-08-01",
+  "value": {
+   "type": "theatre company (NAICS 711110)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-027",
+  "kind": "business",
+  "name": "Opera West Foundation (Lamplighters Music Theatre)",
+  "address": "469 Bryant St, San Francisco",
+  "date": "1964-08-01",
+  "endDate": "2017-05-02",
+  "knownFrom": "1964-08-01",
+  "value": {
+   "type": "theatre company (NAICS 711110)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-028",
+  "kind": "business",
+  "name": "469 Bryant St Bldg (private owner)",
+  "address": "469 Bryant St, San Francisco",
+  "date": "1988-01-01",
+  "endDate": "2017-07-05",
+  "knownFrom": "1988-01-01",
+  "value": {
+   "type": "building owner",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-029",
+  "kind": "business",
+  "name": "Jeremys Retail Inc",
+  "address": "2 South Park Ave, San Francisco",
+  "date": "1999-01-01",
+  "endDate": "2015-08-09",
+  "knownFrom": "1999-01-01",
+  "value": {
+   "type": "retail",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-030",
+  "kind": "business",
+  "name": "Caffe Centro (Cosima Ltd Partnership)",
+  "address": "102 South Park St, San Francisco",
+  "date": "1992-12-02",
+  "endDate": "2013-10-31",
+  "knownFrom": "1992-12-02",
+  "value": {
+   "type": "cafe",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-031",
+  "kind": "business",
+  "name": "Fiduciary services [sole-proprietor name withheld]",
+  "address": "167 South Park St, San Francisco",
+  "date": "1988-01-01",
+  "endDate": null,
+  "knownFrom": "1988-01-01",
+  "value": {
+   "type": "fiduciary services (NAICS 523991)",
+   "side": "block 3775 frontage"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-032",
+  "kind": "business",
+  "name": "Infoworld Media Group Inc",
+  "address": "501 2nd St, San Francisco",
+  "date": "1999-06-02",
+  "endDate": "2019-07-31",
+  "knownFrom": "1999-06-02",
+  "value": {
+   "type": "publishing (tech trade magazine)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-033",
+  "kind": "business",
+  "name": "Cartography Associates LLC",
+  "address": "501 2nd St Ste 214, San Francisco",
+  "date": "1997-03-01",
+  "endDate": null,
+  "knownFrom": "1997-03-01",
+  "value": {
+   "type": "training (NAICS 611430)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-034",
+  "kind": "business",
+  "name": "Delicia Deli",
+  "address": "501 2nd St, San Francisco",
+  "date": "1995-08-24",
+  "endDate": "2013-04-05",
+  "knownFrom": "1995-08-24",
+  "value": {
+   "type": "deli",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-035",
+  "kind": "business",
+  "name": "543 2nd St Building (owner trust)",
+  "address": "543 2nd St, San Francisco",
+  "date": "1997-01-01",
+  "endDate": "2017-08-07",
+  "knownFrom": "1997-01-01",
+  "value": {
+   "type": "building owner (NAICS 531190)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-036",
+  "kind": "business",
+  "name": "Zaza's Nail Salon",
+  "address": "543 2nd St, San Francisco",
+  "date": "1997-01-01",
+  "endDate": null,
+  "knownFrom": "1997-01-01",
+  "value": {
+   "type": "nail salon (record filed under building owner)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-037",
+  "kind": "business",
+  "name": "21st Amendment (21st Amendment Brewery Cafe LLC)",
+  "address": "563 2nd St, San Francisco",
+  "date": "1999-07-12",
+  "endDate": null,
+  "knownFrom": "1999-07-12",
+  "value": {
+   "type": "brewpub (licences: multiple)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-038",
+  "kind": "business",
+  "name": "563 2nd St Bldg (trustee owner)",
+  "address": "563 2nd St, San Francisco",
+  "date": "1994-01-01",
+  "endDate": null,
+  "knownFrom": "1994-01-01",
+  "value": {
+   "type": "building owner (NAICS 531100)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-039",
+  "kind": "business",
+  "name": "599 2nd St Parking (Phoenix Industries)",
+  "address": "599 2nd St, San Francisco",
+  "date": "1998-01-01",
+  "endDate": null,
+  "knownFrom": "1998-01-01",
+  "value": {
+   "type": "parking (NAICS 531190)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-040",
+  "kind": "business",
+  "name": "599 2nd St Bldg (Phoenix Industries)",
+  "address": "599 2nd St, San Francisco",
+  "date": "1968-10-01",
+  "endDate": null,
+  "knownFrom": "1968-10-01",
+  "value": {
+   "type": "building owner",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-041",
+  "kind": "business",
+  "name": "City Picture Frame Inc",
+  "address": "524 3rd St, San Francisco",
+  "date": "1996-01-01",
+  "endDate": "2018-06-01",
+  "knownFrom": "1996-01-01",
+  "value": {
+   "type": "framing shop (NAICS 444599)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-042",
+  "kind": "business",
+  "name": "550 3rd St Bldg (private owners)",
+  "address": "550 3rd St, San Francisco",
+  "date": "1988-01-01",
+  "endDate": "2022-09-09",
+  "knownFrom": "1988-01-01",
+  "value": {
+   "type": "building owner",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-043",
+  "kind": "business",
+  "name": "Ma Maison Home Accents",
+  "address": "592 3rd St, San Francisco",
+  "date": "1999-04-15",
+  "endDate": "2018-06-30",
+  "knownFrom": "1999-04-15",
+  "value": {
+   "type": "home goods retail",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-044",
+  "kind": "business",
+  "name": "329 Brannan Bldg (private owners)",
+  "address": "329 Brannan St, San Francisco",
+  "date": "1979-05-31",
+  "endDate": "2018-06-30",
+  "knownFrom": "1979-05-31",
+  "value": {
+   "type": "building owner",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-045",
+  "kind": "business",
+  "name": "Pac Bell (Pacific Bell Telephone Company)",
+  "address": "329 Brannan St, San Francisco",
+  "date": "2000-01-01",
+  "endDate": null,
+  "knownFrom": "2000-01-01",
+  "value": {
+   "type": "telecom (NAICS 517111)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-046",
+  "kind": "business",
+  "name": "Murphy Printing Inc",
+  "address": "424 Bryant St, San Francisco",
+  "date": "1986-01-01",
+  "endDate": null,
+  "knownFrom": "1986-01-01",
+  "value": {
+   "type": "printing (NAICS 561439)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-047",
+  "kind": "business",
+  "name": "424 Bryant St owners' trust",
+  "address": "424 Bryant St, San Francisco",
+  "date": "1988-01-01",
+  "endDate": null,
+  "knownFrom": "1988-01-01",
+  "value": {
+   "type": "building owner (NAICS 531120)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-048",
+  "kind": "business",
+  "name": "444-446 Bryant St Bldg (private owners)",
+  "address": "444 Bryant St, San Francisco",
+  "date": "1986-01-01",
+  "endDate": "2013-12-31",
+  "knownFrom": "1986-01-01",
+  "value": {
+   "type": "building owner",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-049",
+  "kind": "business",
+  "name": "448-450 Bryant Bldg (private owners)",
+  "address": "448 Bryant St, San Francisco",
+  "date": "1983-01-01",
+  "endDate": null,
+  "knownFrom": "1983-01-01",
+  "value": {
+   "type": "building owner (NAICS 531120)",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "biz-050",
+  "kind": "business",
+  "name": "National Taxi Supply Co",
+  "address": "488 Bryant St, San Francisco",
+  "date": "1985-09-01",
+  "endDate": "2019-06-30",
+  "knownFrom": "1985-09-01",
+  "value": {
+   "type": "taxi supply",
+   "side": "facing side across the street"
+  },
+  "note": "DataSF 'Location Start/End Date'; active on 2000-01-14 means start <= that date and end blank or later",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/registered_business_locations_san_francisco__g8m3-pdis.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-001",
+  "kind": "building",
+  "name": "1 South Park (corner 2nd St)",
+  "address": "1 South Park (corner 2nd St), San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1913",
+   "use": "3-storey concrete office/industrial; 31 condo lots by 2007 roll",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-002",
+  "kind": "building",
+  "name": "10 South Park",
+  "address": "10 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1993",
+   "use": "10 live/work units (permits 1998-99 horizontal addition)",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-003",
+  "kind": "building",
+  "name": "17 South Park",
+  "address": "17 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1934",
+   "use": "office, 1 storey",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-004",
+  "kind": "building",
+  "name": "21 South Park",
+  "address": "21 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1919",
+   "use": "industrial, 2 storeys, 24,680 sq ft",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-005",
+  "kind": "building",
+  "name": "22 South Park",
+  "address": "22 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1915",
+   "use": "residential hotel ('Hotels - Other'), 3 storeys",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-006",
+  "kind": "building",
+  "name": "33 South Park",
+  "address": "33 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1920",
+   "use": "industrial, 3 storeys, 16,420 sq ft",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-007",
+  "kind": "building",
+  "name": "41 South Park",
+  "address": "41 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1911",
+   "use": "flats, 2 units",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-008",
+  "kind": "building",
+  "name": "45 South Park",
+  "address": "45 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1909",
+   "use": "apartments, 7 units",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-009",
+  "kind": "building",
+  "name": "51 Taber Place",
+  "address": "51 Taber Place, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1907",
+   "use": "residential hotel, 2 storeys",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-010",
+  "kind": "building",
+  "name": "76 South Park",
+  "address": "76 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1906",
+   "use": "flats, 3 units",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-011",
+  "kind": "building",
+  "name": "84 South Park",
+  "address": "84 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1907",
+   "use": "dwelling, 2 storeys",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-012",
+  "kind": "building",
+  "name": "86-96 South Park",
+  "address": "86-96 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1996",
+   "use": "6 live/work condominiums",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-013",
+  "kind": "building",
+  "name": "101 South Park",
+  "address": "101 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1947",
+   "use": "commercial stores",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-014",
+  "kind": "building",
+  "name": "102 South Park",
+  "address": "102 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1912",
+   "use": "hotel/mixed, 4 storeys (Caffe Centro address)",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-015",
+  "kind": "building",
+  "name": "106 South Park",
+  "address": "106 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1907",
+   "use": "hotel, 3 storeys",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-016",
+  "kind": "building",
+  "name": "108 South Park",
+  "address": "108 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1914",
+   "use": "flat and store, 2 units (South Park Cafe address per KQED)",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-017",
+  "kind": "building",
+  "name": "112 South Park",
+  "address": "112 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1925",
+   "use": "industrial",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-018",
+  "kind": "building",
+  "name": "123 South Park",
+  "address": "123 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1987",
+   "use": "industrial/1 unit",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-019",
+  "kind": "building",
+  "name": "126 South Park",
+  "address": "126 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1907",
+   "use": "office",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-020",
+  "kind": "building",
+  "name": "130 South Park",
+  "address": "130 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1913",
+   "use": "apartments, 5 units",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-021",
+  "kind": "building",
+  "name": "135-140 South Park",
+  "address": "135-140 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1907-1925",
+   "use": "industrial (3 lots)",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-022",
+  "kind": "building",
+  "name": "141 South Park",
+  "address": "141 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1900",
+   "use": "misc. small structure",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-023",
+  "kind": "building",
+  "name": "150 South Park",
+  "address": "150 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1959",
+   "use": "industrial",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-024",
+  "kind": "building",
+  "name": "155-167 South Park",
+  "address": "155-167 South Park, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1907-1925",
+   "use": "flats, dwellings and small industrial (6 lots)",
+   "zoning_in_2007_roll": "SPD"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-025",
+  "kind": "building",
+  "name": "318 Brannan",
+  "address": "318 Brannan, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1962",
+   "use": "office, 2 storeys, 9,600 sq ft",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-026",
+  "kind": "building",
+  "name": "334 Brannan",
+  "address": "334 Brannan, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1929",
+   "use": "industrial, 3 storeys",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-027",
+  "kind": "building",
+  "name": "340 Brannan",
+  "address": "340 Brannan, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1911",
+   "use": "office, 5 storeys, 41,880 sq ft",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-028",
+  "kind": "building",
+  "name": "350 Brannan",
+  "address": "350 Brannan, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1929",
+   "use": "industrial, 3 storeys",
+   "zoning_in_2007_roll": "SLI"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-029",
+  "kind": "building",
+  "name": "358-376 Brannan",
+  "address": "358-376 Brannan, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1908-1937",
+   "use": "industrial and stores, 2-3 storeys (5 lots)",
+   "zoning_in_2007_roll": "SLI"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-030",
+  "kind": "building",
+  "name": "409-439 Bryant",
+  "address": "409-439 Bryant, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1907-1946",
+   "use": "industrial, mostly 2 storeys (7 lots)",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-031",
+  "kind": "building",
+  "name": "445 Bryant",
+  "address": "445 Bryant, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1948",
+   "use": "3-storey light industrial; demolition applied 1999",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-032",
+  "kind": "building",
+  "name": "457 Bryant",
+  "address": "457 Bryant, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1909",
+   "use": "club/lodge",
+   "zoning_in_2007_roll": "SLI"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-033",
+  "kind": "building",
+  "name": "469 Bryant",
+  "address": "469 Bryant, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1922",
+   "use": "industrial (Lamplighters address)",
+   "zoning_in_2007_roll": "SLI"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-034",
+  "kind": "building",
+  "name": "489 Bryant",
+  "address": "489 Bryant, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1922",
+   "use": "industrial, 8,100 sq ft",
+   "zoning_in_2007_roll": "SLI"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-035",
+  "kind": "building",
+  "name": "500 2nd St",
+  "address": "500 2nd St, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1919",
+   "use": "industrial, 3 storeys",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-036",
+  "kind": "building",
+  "name": "501 3rd St",
+  "address": "501 3rd St, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1920",
+   "use": "industrial, 3 storeys, 18,300 sq ft",
+   "zoning_in_2007_roll": "SLI"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-037",
+  "kind": "building",
+  "name": "512 2nd St",
+  "address": "512 2nd St, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1909",
+   "use": "industrial, 5 storeys",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-038",
+  "kind": "building",
+  "name": "521 3rd St",
+  "address": "521 3rd St, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1914",
+   "use": "14 apartments over store, 3 storeys",
+   "zoning_in_2007_roll": "SLI"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-039",
+  "kind": "building",
+  "name": "522 2nd St",
+  "address": "522 2nd St, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1923",
+   "use": "industrial, 2 storeys, 13,475 sq ft",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-040",
+  "kind": "building",
+  "name": "544 2nd St",
+  "address": "544 2nd St, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1923",
+   "use": "industrial, 3 storeys",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-041",
+  "kind": "building",
+  "name": "598 2nd St",
+  "address": "598 2nd St, San Francisco (block 3775)",
+  "value": {
+   "yearBuilt": "1912",
+   "use": "industrial/office, 6 storeys, 68,634 sq ft",
+   "zoning_in_2007_roll": "SSO"
+  },
+  "note": "Use and zoning are as of the 2007 roll, the earliest in the file; 1999-2000 use may differ",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-new-001",
+  "kind": "building_not_yet_built",
+  "name": "181 South Park",
+  "address": "181 South Park, San Francisco",
+  "value": {
+   "yearBuilt": "2002",
+   "note": "5 live/work units; permit filed 2000-05-09, replaced 2-storey warehouse/office"
+  },
+  "note": "Did not exist in finished form on 2000-01-14",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv ; hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-new-002",
+  "kind": "building_not_yet_built",
+  "name": "188 South Park",
+  "address": "188 South Park, San Francisco",
+  "value": {
+   "yearBuilt": "2002",
+   "note": "12 live/work units; permit filed 1998-11-10, issued 1999-10-20"
+  },
+  "note": "Did not exist in finished form on 2000-01-14",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv ; hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-new-003",
+  "kind": "building_not_yet_built",
+  "name": "415 Bryant",
+  "address": "415 Bryant, San Francisco",
+  "value": {
+   "yearBuilt": "2002",
+   "note": "8 live/work units; permit filed 2000-04-17"
+  },
+  "note": "Did not exist in finished form on 2000-01-14",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv ; hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-new-004",
+  "kind": "building_not_yet_built",
+  "name": "485 Bryant",
+  "address": "485 Bryant, San Francisco",
+  "value": {
+   "yearBuilt": "2000",
+   "note": "3 live/work units; permit issued 1999-03-29, completed 2000-08-21: under construction on 14 Jan 2000"
+  },
+  "note": "Did not exist in finished form on 2000-01-14",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv ; hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-new-005",
+  "kind": "building_not_yet_built",
+  "name": "599 3rd St / 549 3rd St",
+  "address": "599 3rd St / 549 3rd St, San Francisco",
+  "value": {
+   "yearBuilt": "2001",
+   "note": "24 live/work condo lots on former gas-station site (demolition permit issued 1999-10-27)"
+  },
+  "note": "Did not exist in finished form on 2000-01-14",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv ; hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "bldg-new-006",
+  "kind": "building_not_yet_built",
+  "name": "54-58 South Park",
+  "address": "54-58 South Park, San Francisco",
+  "value": {
+   "yearBuilt": "2009",
+   "note": "condominiums; lot was vacant in 2008 roll"
+  },
+  "note": "Did not exist in finished form on 2000-01-14",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/assessor_historical_secured_property_tax_rolls__wv5m-vpq2.csv ; hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "hist-001",
+  "kind": "historic_status",
+  "name": "Block 3775 historic resource status",
+  "value": "99 parcel rows on block 3775 in the file; many South Park lots rated 'A' with status 'National Register Historic District, California Register'; lot 3775007 rated A* 'Article 10 Historic District, National Register'; others 'C' (historic survey result)",
+  "note": "Designation dates and the district's name are not in the output read; see UNVERIFIED",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/historic_resource_status_by_parcel__3tsw-4idn.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "hist-002",
+  "kind": "historic_status",
+  "name": "South Park lots in historic resources table",
+  "value": "48 rows; examples: 110 South Park built 1914, 141 built 1900, 164 built 1907, 166 built 1912, 106 built 1907 (A*)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/historic_resources__njrt-gtwr.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-001",
+  "kind": "building_permit",
+  "name": "new 4-storey 12-unit live/work building, est. $1,200,000",
+  "address": "188 South Park, San Francisco",
+  "date": "1998-11-10",
+  "knownFrom": "1998-11-10",
+  "value": {
+   "filed": "1998-11-10",
+   "issued": "1999-10-20",
+   "completed": null,
+   "status_now": "expired"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-002",
+  "kind": "building_permit",
+  "name": "demolish gas station",
+  "address": "549 3rd St, San Francisco",
+  "date": "1998-11-10",
+  "knownFrom": "1998-11-10",
+  "value": {
+   "filed": "1998-11-10",
+   "issued": "1999-10-27",
+   "completed": null,
+   "status_now": "issued"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-003",
+  "kind": "building_permit",
+  "name": "demolish 3-storey light industrial building; erect 4-storey 10-unit live/work, est. $900,000",
+  "address": "445 Bryant, San Francisco",
+  "date": "1999-06-28",
+  "knownFrom": "1999-06-28",
+  "value": {
+   "filed": "1999-06-28",
+   "issued": "2001-01-29",
+   "completed": null,
+   "status_now": "suspended/expired"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-004",
+  "kind": "building_permit",
+  "name": "erect 1-storey retail food market, est. $85,000",
+  "address": "555 3rd St, San Francisco",
+  "date": "1999-08-17",
+  "knownFrom": "1999-08-17",
+  "value": {
+   "filed": "1999-08-17",
+   "issued": "2000-02-29",
+   "completed": "2000-06-07",
+   "status_now": "complete"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-005",
+  "kind": "building_permit",
+  "name": "core and shell alteration and seismic strengthening of 3-storey concrete building, est. $300,000",
+  "address": "1 South Park, San Francisco",
+  "date": "1999-08-28",
+  "knownFrom": "1999-08-28",
+  "value": {
+   "filed": "1999-08-28",
+   "issued": "1999-09-03",
+   "completed": null,
+   "status_now": "expired"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-006",
+  "kind": "building_permit",
+  "name": "earthquake retrofit (unreinforced masonry ordinance), est. $80,000",
+  "address": "376 Brannan, San Francisco",
+  "date": "1998-08-19",
+  "knownFrom": "1998-08-19",
+  "value": {
+   "filed": "1998-08-19",
+   "issued": "1998-11-09",
+   "completed": "2000-01-18",
+   "status_now": "complete"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-007",
+  "kind": "building_permit",
+  "name": "new 3-storey 3-unit live/work building, est. $375,000",
+  "address": "485 Bryant, San Francisco",
+  "date": "1998-02-20",
+  "knownFrom": "1998-02-20",
+  "value": {
+   "filed": "1998-02-20",
+   "issued": "1999-03-29",
+   "completed": "2000-08-21",
+   "status_now": "complete"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-008",
+  "kind": "building_permit",
+  "name": "horizontal addition to 10-unit building, est. $105,000",
+  "address": "10 South Park, San Francisco",
+  "date": "1999-05-28",
+  "knownFrom": "1999-05-28",
+  "value": {
+   "filed": "1999-05-28",
+   "issued": "1999-10-22",
+   "completed": "2000-12-08",
+   "status_now": "complete"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-009",
+  "kind": "building_permit",
+  "name": "office tenant improvement and ADA upgrade, est. $50,000",
+  "address": "350 Brannan, San Francisco",
+  "date": "1999-06-16",
+  "knownFrom": "1999-06-16",
+  "value": {
+   "filed": "1999-06-16",
+   "issued": "1999-06-19",
+   "completed": "2001-07-17",
+   "status_now": "complete"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-010",
+  "kind": "building_permit",
+  "name": "demolish 1-storey building (filling/service station)",
+  "address": "555 3rd St, San Francisco",
+  "date": "2000-01-10",
+  "knownFrom": "2000-01-10",
+  "value": {
+   "filed": "2000-01-10",
+   "issued": "2000-01-10",
+   "completed": "2000-06-07",
+   "status_now": "complete"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-011",
+  "kind": "building_permit",
+  "name": "unreinforced masonry work, est. $950,000",
+  "address": "544 2nd St, San Francisco",
+  "date": "2000-02-18",
+  "knownFrom": "2000-02-18",
+  "value": {
+   "filed": "2000-02-18",
+   "issued": null,
+   "completed": null,
+   "status_now": "cancelled"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-012",
+  "kind": "building_permit",
+  "name": "new 4-storey 8-unit live/work building, est. $850,000 (with demolition of warehouse)",
+  "address": "415 Bryant, San Francisco",
+  "date": "2000-04-17",
+  "knownFrom": "2000-04-17",
+  "value": {
+   "filed": "2000-04-17",
+   "issued": "2000-08-17",
+   "completed": "2002-01-16",
+   "status_now": "complete"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-013",
+  "kind": "building_permit",
+  "name": "demolish 2-storey warehouse/office; erect 4-storey 5-unit live/work loft, est. $2,300,000",
+  "address": "181 South Park, San Francisco",
+  "date": "2000-05-09",
+  "knownFrom": "2000-05-09",
+  "value": {
+   "filed": "2000-05-09",
+   "issued": "2000-11-06",
+   "completed": "2002-12-24",
+   "status_now": "complete"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "permit-014",
+  "kind": "building_permit",
+  "name": "add 1 storey within existing building per planning variance, est. $1,500,000",
+  "address": "1 South Park, San Francisco",
+  "date": "2000-08-26",
+  "knownFrom": "2000-08-26",
+  "value": {
+   "filed": "2000-08-26",
+   "issued": null,
+   "completed": null,
+   "status_now": "cancelled"
+  },
+  "note": "knownFrom = filing date (application becomes a public record)",
+  "provenance": "verified",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/geospatial/city_records/datasf/building_permits__i98e-djp9.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-001",
+  "kind": "public_premises",
+  "name": "South Park (the park)",
+  "value": {
+   "detail": "oval park, Wikidata Q3492264, start 1852",
+   "approx_distance_m_from_park_centre": 0
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-002",
+  "kind": "public_premises",
+  "name": "Wells Fargo Bank, Fourth and Brannan Branch",
+  "value": {
+   "detail": "490 Brannan St; established 1922-10-23; FDIC Summary of Deposits June 1999",
+   "approx_distance_m_from_park_centre": 370
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-003",
+  "kind": "public_premises",
+  "name": "Bank of America, Fourth and Brannan Branch",
+  "value": {
+   "detail": "501 Brannan St; established 1977-08-01; FDIC June 1999",
+   "approx_distance_m_from_park_centre": 420
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-004",
+  "kind": "public_premises",
+  "name": "Bank of America, Corporate Agency Service Branch",
+  "value": {
+   "detail": "55 Hawthorne St; established 1984-05-23; FDIC June 1999",
+   "approx_distance_m_from_park_centre": 580
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-005",
+  "kind": "public_premises",
+  "name": "First National Bank of Northern California, Flower Market Branch",
+  "value": {
+   "detail": "640 Brannan St Ste 102; established 1997-06-09; FDIC June 1999",
+   "approx_distance_m_from_park_centre": 800
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-006",
+  "kind": "public_premises",
+  "name": "Muni Metro stops opened 1998-01-10 (Wikidata Q4633972, Q4957517)",
+  "value": {
+   "detail": "two light-rail stops on the 1998 extension, 420-600 m away; names not in output",
+   "approx_distance_m_from_park_centre": 420
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-007",
+  "kind": "public_premises",
+  "name": "Muni/rail station Wikidata Q7413912 (start 1975)",
+  "value": {
+   "detail": "dead-end railway station about 570 m away; likely the 4th and King Caltrain terminal (name not in output)",
+   "approx_distance_m_from_park_centre": 570
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-008",
+  "kind": "public_premises",
+  "name": "San Francisco Museum of Modern Art",
+  "value": {
+   "detail": "151 Third St; Wikidata start 1935",
+   "approx_distance_m_from_park_centre": 780
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-009",
+  "kind": "public_premises",
+  "name": "Yerba Buena Center for the Arts",
+  "value": {
+   "detail": "Wikidata; start date not stated",
+   "approx_distance_m_from_park_centre": 830
+  },
+  "provenance": "unverified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-010",
+  "kind": "public_premises",
+  "name": "W San Francisco hotel (Starwood)",
+  "value": {
+   "detail": "Wikidata start 1999",
+   "approx_distance_m_from_park_centre": 720
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-011",
+  "kind": "public_premises",
+  "name": "Hotel Utah",
+  "value": {
+   "detail": "500 4th St; Wikidata, no start date",
+   "approx_distance_m_from_park_centre": 385
+  },
+  "provenance": "unverified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-012",
+  "kind": "public_premises",
+  "name": "San Francisco Transbay Terminal",
+  "value": {
+   "detail": "Wikidata start 1939",
+   "approx_distance_m_from_park_centre": 890
+  },
+  "provenance": "verified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "prem-013",
+  "kind": "public_premises",
+  "name": "Metreon",
+  "value": {
+   "detail": "Wikidata, no start date (opening year not confirmed here)",
+   "approx_distance_m_from_park_centre": 850
+  },
+  "provenance": "unverified",
+  "note": "From the derived index of places judged to exist around 2000-01-01; 'unverified' where the index gives no start date",
+  "source": {
+   "path_or_url": "hf://buckets/Rk1516/Multiverse-Alternate-Reality-Game/sf_bayarea_1990s/public_places/derived/sf_public_premises_index_around_2000-01-01.csv",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "bucket file read in full and filtered by script (HF sandbox)"
+ },
+ {
+  "id": "web-001",
+  "kind": "event",
+  "name": "FOMC leaves federal funds target at 5.50%",
+  "date": "1999-12-21",
+  "knownFrom": "1999-12-21",
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://www.americanbanker.com/news/fomc-table-fed-keeps-rates-unchanged",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-002",
+  "kind": "event",
+  "name": "AOL announces acquisition of Time Warner (about $182 billion stock and debt); merger agreement dated 10 Jan 2000",
+  "date": "2000-01-10",
+  "knownFrom": "2000-01-10",
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://www.sec.gov/Archives/edgar/data/0000883780/000088378000000009/0000883780-00-000009.txt ; https://money.cnn.com/2000/01/10/deals/aol_warner/",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-003",
+  "kind": "indicator",
+  "name": "Nasdaq Composite rises 167.05 to 4,049.67 (largest one-day point gain to that date)",
+  "date": "2000-01-10",
+  "knownFrom": "2000-01-10",
+  "value": 4049.67,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://archives.starbulletin.com/2000/01/10/business/market.html",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-004",
+  "kind": "indicator",
+  "name": "Dow Jones Industrial Average record close 11,722.98 (+140.55); intraday high 11,750.28",
+  "date": "2000-01-14",
+  "knownFrom": "2000-01-14",
+  "value": 11722.98,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://archives.starbulletin.com/2000/01/14/business/market.html ; https://www.foxnews.com/story/dow-jones-industrial-average-cracks-all-time-closing-high-then-retreats",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-005",
+  "kind": "indicator",
+  "name": "Nasdaq Composite closes at 4,064.27 (+107.06)",
+  "date": "2000-01-14",
+  "knownFrom": "2000-01-14",
+  "value": 4064.27,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://archives.starbulletin.com/2000/01/14/business/market.html",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-006",
+  "kind": "indicator",
+  "name": "S&P 500 closes at 1,465.15 (+15.47), after briefly passing its record 1,469.25",
+  "date": "2000-01-14",
+  "knownFrom": "2000-01-14",
+  "value": 1465.15,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://archives.starbulletin.com/2000/01/14/business/market.html",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-007",
+  "kind": "indicator",
+  "name": "Federal funds target rate in force on 14 Jan 2000: 5.50%",
+  "date": "2000-01-14",
+  "knownFrom": "1999-12-21",
+  "value": 5.5,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://www.americanbanker.com/news/fomc-table-fed-keeps-rates-unchanged",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-008",
+  "kind": "event",
+  "name": "Super Bowl XXXIV: about 14 dot-com advertisers, average about $2.2 million per spot (counts vary 3-17 by source)",
+  "date": "2000-01-30",
+  "knownFrom": "2000-01-30",
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://en.wikipedia.org/wiki/Dot-com_commercials_during_Super_Bowl_XXXIV ; https://www.mediapost.com/publications/article/10422/super-bowl-a-draw-for-advertisers.html",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-009",
+  "kind": "event",
+  "name": "FOMC raises federal funds target 25 bp to 5.75%; discount rate to 5.25%",
+  "date": "2000-02-02",
+  "knownFrom": "2000-02-02",
+  "value": 5.75,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://www.federalreserve.gov/boarddocs/press/General/2000/20000202/DEFAULT.HTM",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-010",
+  "kind": "event",
+  "name": "Nasdaq Composite record close 5,048.62 (dot-com peak)",
+  "date": "2000-03-10",
+  "knownFrom": "2000-03-10",
+  "value": 5048.62,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://www.npr.org/sections/thetwo-way/2015/04/23/397113284/15-years-after-the-dot-com-bust-nasdaq-closes-at-new-record",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-011",
+  "kind": "indicator",
+  "name": "San Francisco office vacancy near 1% in 2000; prime lease rates above $100/sq ft",
+  "date": "2000",
+  "knownFrom": "2000",
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://www.foxnews.com/story/empty-buildings-a-legacy-of-recession.print ; https://www.buildings.com/industry-news/article/10195659/downturn-in-san-francisco-leaves-office-glut",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-012",
+  "kind": "indicator",
+  "name": "SoMa Class B office vacancy 2.3% in late Dec 2000, 16.5% by April 2001 (Rosen Consulting)",
+  "date": "2000-12",
+  "knownFrom": "2001-04-03",
+  "value": 2.3,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://globest.com/2001/04/03/go-figure-vacancies-up-lease-rates-down",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-013",
+  "kind": "indicator",
+  "name": "Average live/work loft price in 2000 $353,100, 32% above non-live/work housing (advocacy source)",
+  "date": "2000",
+  "knownFrom": "2000",
+  "value": 353100,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://foundsf.org/Live/Work_Spaces_for_Artists:_A_Historical_Perspective",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-014",
+  "kind": "event",
+  "name": "Proposition L (would have limited office/dot-com development in SoMa, Mission, Potrero Hill) narrowly defeated",
+  "date": "2000-11-07",
+  "knownFrom": "2000-11-07",
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://globest.com/2000/11/13/if-proposition-l-fails-prop-m-will-remain-in-effect ; https://foundsf.org/San_Francisco's_Space_Wars_2001",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-015",
+  "kind": "context",
+  "name": "About 90,000 San Francisco evictions 1990-2000, intensified by the 1997-2000 boom (activist estimate)",
+  "date": "1990-2000",
+  "knownFrom": null,
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://foundsf.org/A_Decade_of_Displacement",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-016",
+  "kind": "context",
+  "name": "South Park described as 'ground zero' of the dot-com era; Wired headquartered at one end of the park",
+  "date": "1990s",
+  "knownFrom": null,
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://en.wikipedia.org/wiki/South_Park,_San_Francisco",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-017",
+  "kind": "context",
+  "name": "Wired Ventures Inc. listed at 520 Third Street, 4th Floor in 1997; Wired Magazine at 544 Second Street 1993-96",
+  "date": "1993-1997",
+  "knownFrom": null,
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://history.siggraph.org/?p=184474 ; https://history.siggraph.org/?p=184566",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-018",
+  "kind": "context",
+  "name": "South Park Cafe, French restaurant at 108 South Park (at Jack London Alley), serving since about 1985",
+  "date": "1985-",
+  "knownFrom": null,
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://www.kqed.org/checkplease/188/south-park-cafe-restaurant-info ; https://www.timeout.com/san-francisco/restaurants/south-park-cafe",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "web-019",
+  "kind": "context",
+  "name": "Caffe Centro opened by its founder in a former brothel (1991 per SF Chronicle quote); landlord Mission Housing",
+  "date": "1991-1992",
+  "knownFrom": null,
+  "value": null,
+  "provenance": "unverified",
+  "source": {
+   "path_or_url": "https://weblogtheworld.com/?p=28838 ; https://missionlocal.org/?p=860458",
+   "accessed": "2026-12-28"
+  },
+  "evidence": "web search result snippet; page itself not opened (host blocked)"
+ },
+ {
+  "id": "gap-001",
+  "kind": "gap",
+  "name": "Name of the National Register/Article 10 historic district covering South Park lots, and its designation date",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-002",
+  "kind": "gap",
+  "name": "Exact 21st Amendment opening date (DataSF location start 1999-07-12 is a registration date, not necessarily opening)",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-003",
+  "kind": "gap",
+  "name": "Which internet startups occupied South Park addresses on 14 Jan 2000: none of the well-known names appear in DataSF for block 3775 except Viewstream.com and Connect Public Relations; the registry under-records firms that closed before the 2000s",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-004",
+  "kind": "gap",
+  "name": "Hummer Winblad office on South Park: not confirmed by any source found",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-005",
+  "kind": "gap",
+  "name": "Wired's exact premises on 14 Jan 2000 (520 Third St is plausible from the 1997 listing; not confirmed for 2000)",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-006",
+  "kind": "gap",
+  "name": "SF residential rents for Jan 2000 (no figure found)",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-007",
+  "kind": "gap",
+  "name": "South Park Cafe operating status in Jan 2000 (sources disagree on closing dates)",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-008",
+  "kind": "gap",
+  "name": "Muni stop names for Wikidata Q4633972 / Q4957517 / Q7413912",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-009",
+  "kind": "gap",
+  "name": "Schools and library within 900 m: none found in the premises index around the park",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-010",
+  "kind": "gap",
+  "name": "Photos of South Park dated 1995-2005: none matched in the street-photo manifest (only one, from 2006)",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ },
+ {
+  "id": "gap-011",
+  "kind": "gap",
+  "name": "Private reports (sf_and_abag_reports_ia) are PDFs with no extracted text; not searched",
+  "provenance": "unverified",
+  "evidence": "not established",
+  "source": {
+   "path_or_url": "n/a",
+   "accessed": "2026-12-28"
+  }
+ }
+]
