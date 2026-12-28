@@ -77,7 +77,7 @@ func _ready() -> void:
 
 	var ctx := {"quality": quality, "off": off, "layout": world.layout, "camera": camera, "root": self, "main": self}
 	var t0 := Time.get_ticks_msec()
-	if ResourceLoader.exists("res://view/textures.gd"):
+	if ResourceLoader.exists("res://view/textures.gd") and not off.has("textures"):
 		tex = load("res://view/textures.gd").new()
 		tex.build(ctx)
 	ctx["tex"] = tex
@@ -238,7 +238,12 @@ func _collect_stats() -> void:
 	stats["objects"] = Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)
 	stats["fps"] = Engine.get_frames_per_second()
 	var p = world.state.player
-	stats["player"] = {"x": snappedf(p.x, 0.01), "z": snappedf(p.z, 0.01), "h": snappedf(p.heading, 0.01)}
+	var sp: Dictionary = stats.get("player", {})  # reuse: no new dictionary each frame
+	sp["x"] = snappedf(p.x, 0.01); sp["z"] = snappedf(p.z, 0.01); sp["h"] = snappedf(p.heading, 0.01)
+	stats["player"] = sp
+	if OS.has_feature("web") and frames % 60 == 0:  # the memory tool reads window.__stats on the web export
+		var rep := stats.duplicate(); rep["memory"] = memory_report(); rep["quality"] = quality
+		JavaScriptBridge.eval("window.__stats = " + JSON.stringify(rep), true)
 
 ## Memory snapshot (the comparison Raju asked for): engine-reported and OS-level.
 func memory_report() -> Dictionary:
@@ -249,7 +254,11 @@ func memory_report() -> Dictionary:
 		"engine_static_MB": OS.get_static_memory_usage() / 1048576.0,
 		"engine_static_peak_MB": OS.get_static_memory_peak_usage() / 1048576.0,
 		"renderer": RenderingServer.get_current_rendering_method(), "adapter": RenderingServer.get_video_adapter_name(),
+		"objects": Performance.get_monitor(Performance.OBJECT_COUNT),
+		# shader pipelines compiled so far: on a software driver each one costs ~15-19 MB of RAM that is not ours
+		"pipelines": Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH) + Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW),
 	}
+	m["ours_MB"] = m.engine_static_MB + m.video_mem_MB  # the game's own memory: engine/CPU data + GPU data
 	if OS.get_name() == "Linux":
 		var f := FileAccess.open("/proc/self/status", FileAccess.READ)
 		if f:

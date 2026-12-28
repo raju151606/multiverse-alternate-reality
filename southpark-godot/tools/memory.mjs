@@ -80,9 +80,10 @@ async function browserRun(label, dir, query) {
   return { label, loadS, browserEmpty: base, afterLoad, ...summarize(samples), jsHeapUsedMB: heap ? MB(heap.usedSize / 1024) : null, jsHeapTotalMB: heap ? MB(heap.totalSize / 1024) : null, gameStats: info, samples, errors };
 }
 
-async function godotDesktopRun(gl = false) {
+const ALL_OFF = 'qm,textures,roads,buildings,cars,people,finishing';
+async function godotDesktopRun(gl = false, empty = false) {
   const proj = `${ROOT}/southpark-godot`;
-  const child = spawn('xvfb-run', ['-a', '-s', `-screen 0 ${W}x${H}x24`, GODOT, '--path', proj, ...(gl ? ['--rendering-method', 'gl_compatibility', '--rendering-driver', 'opengl3'] : ['--rendering-driver', 'vulkan']), '--resolution', `${W}x${H}`, '--', `--q=${Q}`, '--autoplay', `--memlog=${SECS}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn('xvfb-run', ['-a', '-s', `-screen 0 ${W}x${H}x24`, GODOT, '--path', proj, '--audio-driver', 'Dummy', ...(gl ? ['--rendering-method', 'gl_compatibility', '--rendering-driver', 'opengl3'] : ['--rendering-driver', 'vulkan']), '--resolution', `${W}x${H}`, '--', `--q=${Q}`, '--autoplay', `--memlog=${SECS}`, `--off=${empty ? ALL_OFF : 'qm'}`], { stdio: ['ignore', 'pipe', 'pipe'] });
   let out = ''; child.stdout.on('data', d => out += d); child.stderr.on('data', d => out += d);
   const t0 = Date.now(); const samples = []; let loadS = null;
   const godotPid = () => tree(child.pid).find(p => { try { return /godot/i.test(readFileSync(`/proc/${p}/comm`, 'utf8')) || /Godot_v/.test(readFileSync(`/proc/${p}/cmdline`, 'utf8')); } catch { return false; } });
@@ -94,19 +95,29 @@ async function godotDesktopRun(gl = false) {
   }
   if (child.exitCode === null) child.kill('SIGKILL');
   const engine = [...out.matchAll(/^MEM (.*)$/gm)].map(m => JSON.parse(m[1]));
-  return { label: gl ? 'Godot desktop (Compatibility)' : 'Godot desktop (Forward+)', loadS, ...(samples.length ? summarize(samples) : {}), engine: engine.at(-1) || null, samples, log: out.split('\n').filter(l => /ERROR|SCRIPT/.test(l)).slice(0, 10) };
+  return { label: (gl ? 'Godot desktop (Compatibility)' : 'Godot desktop (Forward+)') + (empty ? ' EMPTY SCENE' : ''), loadS, ...(samples.length ? summarize(samples) : {}), engine: engine.at(-1) || null, samples, log: out.split('\n').filter(l => /ERROR|SCRIPT/.test(l)).slice(0, 10) };
 }
 
+// --baseline adds an empty-scene run for each renderer: what the engine/browser costs before any game content.
+const BASE = !!opt.baseline;
 const results = [];
 if (ONLY.has('three')) {
   execSync('node build.mjs', { cwd: `${ROOT}/southpark`, stdio: 'ignore', env: { ...process.env, SP_OUT: '/tmp/claude-0/s/968863670142/scratchpad/mem/three/' } });
+  if (BASE) {
+    const d = '/tmp/claude-0/s/968863670142/scratchpad/mem/empty/'; mkdirSync(d, { recursive: true });
+    writeFileSync(d + 'index.html', `<!doctype html><canvas id=c width=${W} height=${H}></canvas><script>const g=document.getElementById('c').getContext('webgl2');(function f(){g.clearColor(.5,.6,.7,1);g.clear(g.COLOR_BUFFER_BIT);requestAnimationFrame(f)})();window.__ready=true</script>`);
+    results.push(await browserRun('Chromium with an empty WebGL2 page EMPTY SCENE', d, ''));
+  }
   results.push(await browserRun('three.js in Chromium (WebGL2)', '/tmp/claude-0/s/968863670142/scratchpad/mem/three/', `?gl=1&q=${Q}`));
 }
-if (ONLY.has('godot')) results.push(await godotDesktopRun());
-if (ONLY.has('godotgl')) results.push(await godotDesktopRun(true));
-if (ONLY.has('godotweb') && existsSync(`${ROOT}/southpark-godot/export/web/index.html`)) results.push(await browserRun('Godot web export in Chromium (Compatibility)', `${ROOT}/southpark-godot/export/web/`, `?q=${Q}`));
+if (ONLY.has('godot')) { if (BASE) results.push(await godotDesktopRun(false, true)); results.push(await godotDesktopRun()); }
+if (ONLY.has('godotgl')) { if (BASE) results.push(await godotDesktopRun(true, true)); results.push(await godotDesktopRun(true)); }
+if (ONLY.has('godotweb') && existsSync(`${ROOT}/southpark-godot/export/web/index.html`)) {
+  if (BASE) results.push(await browserRun('Godot web export in Chromium (Compatibility) EMPTY SCENE', `${ROOT}/southpark-godot/export/web/`, `?q=${Q}&off=${ALL_OFF}`));
+  results.push(await browserRun('Godot web export in Chromium (Compatibility)', `${ROOT}/southpark-godot/export/web/`, `?q=${Q}&off=qm`));
+}
 const out = opt.out || '/tmp/claude-0/s/968863670142/scratchpad/mem/memory.json';
 mkdirSync(out.replace(/\/[^/]*$/, ''), { recursive: true });
 writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), secs: SECS, quality: Q, size: `${W}x${H}`, results }, null, 2));
-for (const r of results) console.log(`${r.label}: load ${r.loadS}s · RSS peak ${r.rssPeak} MB avg ${r.rssAvg} · PSS peak ${r.pssPeak} MB avg ${r.pssAvg}` + (r.jsHeapUsedMB != null ? ` · JS heap ${r.jsHeapUsedMB} MB` : '') + (r.errors?.length ? ` · errors: ${r.errors.slice(0, 2).join(' | ')}` : ''));
+for (const r of results) console.log(`${r.label}: load ${r.loadS}s · RSS peak ${r.rssPeak} MB avg ${r.rssAvg} · PSS peak ${r.pssPeak} MB avg ${r.pssAvg}` + (r.jsHeapUsedMB != null ? ` · JS heap ${r.jsHeapUsedMB} MB` : '') + ((r.engine || r.gameStats?.memory) ? ` · ours ${((r.engine || r.gameStats.memory).ours_MB ?? 0).toFixed(0)} MB, pipelines ${(r.engine || r.gameStats.memory).pipelines}` : '') + (r.errors?.length ? ` · errors: ${r.errors.slice(0, 2).join(' | ')}` : ''));
 console.log('written', out);

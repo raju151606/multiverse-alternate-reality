@@ -23,3 +23,6 @@
 | 2026-12-28 | cars sim | traffic.gd line-by-line port, same rng call order; 333 parked cars and a 20 s run match JS to 1e-6 (test/traffic_2000.json); exact pre-filters for speed | parity for the comparison; GDScript was 4.5 ms | step 1.4–1.9 ms (JS ~1 ms) |
 | 2026-12-28 | cars view | own paint/glass/plastic/plate shaders fed from tex.mat; MultiMesh buffers written in place with CPU frustum cull; rounded boxes become plain boxes | same look, no per-frame allocation | high 30–34 draws, ~3.5 MB |
 | 2026-12-28 | tests | run_tests.gd keeps hook objects alive | bound tests failed with a null instance | — |
+| 2026-12-28 | sim (cost) | Full GDScript sim step is 3.2 ms avg / 3.7 ms p95 (traffic 1.6 + peds 1.5) against ~1.2 ms in JS: about 19% of a 60 Hz frame | recorded openly (Judge B); GDScript is slower than V8 for this kind of loop | CPU time |
+| 2026-12-28 | memory tool | Headline "ours" = engine static + video memory; empty-scene baselines per renderer; quality manager off (--off=qm); pipeline counts logged; audio Dummy | a like-for-like comparison: on software drivers ~15–19 MB per compiled pipeline is the driver's, not the game's | — |
+| 2026-12-28 | export | Web ships desktop texture formats only; export/.gdignore so exports are never imported | index.pck was 69 MB with S3TC + ETC2 | phones on web get uncompressed fallback |

@@ -15,6 +15,6 @@ mkdir -p "$OUT"
 [ -d "$HERE/.godot" ] || timeout 600 "$GODOT" --headless --path "$HERE" --import >/dev/null 2>&1 || true
 for c in "${CAMS[@]}"; do
   CA=(); [ "$c" != player ] && CA=(--cam="$c")
-  timeout 600 xvfb-run -a -s "-screen 0 ${W}x${H}x24" "$GODOT" --path "$HERE" "${DRV[@]}" --resolution ${W}x${H} -- --shot --pause --out="$OUT" --name="$c" "${CA[@]}" "${PASS[@]}" 2>&1 | grep -E "^SHOT|SCRIPT ERROR|ERROR:" | grep -v "ERR_CANT_OPEN" | head -20 || true
+  timeout 600 xvfb-run -a -s "-screen 0 ${W}x${H}x24" "$GODOT" --path "$HERE" --audio-driver Dummy "${DRV[@]}" --resolution ${W}x${H} -- --shot --pause --out="$OUT" --name="$c" "${CA[@]}" "${PASS[@]}" 2>&1 | grep -E "^SHOT|SCRIPT ERROR|ERROR:" | grep -v "ERR_CANT_OPEN" | head -20 || true
 done
 echo "shots in $OUT"
