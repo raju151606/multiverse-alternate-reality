@@ -21,6 +21,7 @@ var tests: Array = []        # [name, Callable]
 var _fails: Array = []       # failure messages of the running test
 var ref: Dictionary          # the JS dump (test/layout_2000.json)
 
+var _hooks: Array = []
 func add(name: String, fn: Callable) -> void:
 	tests.append([name, fn])
 
@@ -41,7 +42,8 @@ func _init() -> void:
 	ref = JSON.parse_string(FileAccess.get_file_as_string("res://test/layout_2000.json"))
 	_register_core()
 	for h in HOOKS:
-		if ResourceLoader.exists(h): load(h).new().register(self)
+		if ResourceLoader.exists(h):
+			var hook = load(h).new(); _hooks.append(hook); hook.register(self)  # keep hooks alive: their bound tests run later
 		else: print("(skip hook %s: not written yet)" % h)
 	var failed := 0; var ran := 0
 	for t in tests:

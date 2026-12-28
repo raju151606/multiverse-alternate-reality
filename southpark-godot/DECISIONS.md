@@ -20,3 +20,6 @@
 | 2026-12-28 | textures | Recipe features are uniform switches: one shader per template, 11 total (was 31) | each compiled shader costs ~15 MB on the software driver | a few unused branches per pixel |
 | 2026-12-28 | textures | Compatibility: tint shaders convert sRGB↔linear themselves | the web renderer hands shaders sRGB values | a few ops per pixel, web only |
 | 2026-12-28 | textures | Puddle/water mirrors its own dim tone | Godot has no SSR on transparent surfaces | not view-accurate |
+| 2026-12-28 | cars sim | traffic.gd line-by-line port, same rng call order; 333 parked cars and a 20 s run match JS to 1e-6 (test/traffic_2000.json); exact pre-filters for speed | parity for the comparison; GDScript was 4.5 ms | step 1.4–1.9 ms (JS ~1 ms) |
+| 2026-12-28 | cars view | own paint/glass/plastic/plate shaders fed from tex.mat; MultiMesh buffers written in place with CPU frustum cull; rounded boxes become plain boxes | same look, no per-frame allocation | high 30–34 draws, ~3.5 MB |
+| 2026-12-28 | tests | run_tests.gd keeps hook objects alive | bound tests failed with a null instance | — |
