@@ -31,3 +31,7 @@
 | 2026-12-28 | buildings | Vertex colours stored ÷4 and read ×4 by every buildings material (library shaders cloned with COLOR×4) | Godot keeps COLOR at 8 bits, so tints up to 3.4 were clamped (flat walls, black roofs) | a few extra pipelines |
 | 2026-12-28 | buildings | Windows use the library windowLit atlas with the JS staging; roofs and far ring ported in full; far ring dissolves 430–560 m | exact JS look; no slab above the fog | +14k tris high |
 | 2026-12-28 | buildings | Sign atlas baked by view/bake_sign_atlas.gd to a committed PNG, VRAM-compressed with mipmaps | exports can't compress at run time (Judge B) | 1.4 MB (was ~11 MB uncompressed in exports) |
+| 2026-12-28 | finishing | Lamp OmniLight3D energy 1.0 (range 28, inverse square), calibrated to three.js luma; lamp-head glow ramps 0.15→6 | ÷π gave a 5× blow-out | — |
+| 2026-12-28 | finishing | Fog colour = horizon colour from the clock; sky-colour fog off; Compatibility sky does exposure/ACES/sRGB itself; ambient colours converted to sRGB | aerial slab, navy/black sky and 10× dark ambient on Compatibility | — |
+| 2026-12-28 | finishing | Soft sun shadows off; at 16:30 (sun 6.9°) the park and sp_street sit in building shadow, as in three.js | Judge A item 1 checked: same as the three.js reference | — |
+| 2026-12-28 | finishing | Quality manager only lowers the render scale (0.9/0.8/0.7) | toggling effects compiled new pipelines (+420 MB on Compatibility) | less headroom on slow GPUs |
