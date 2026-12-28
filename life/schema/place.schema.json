@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "place.schema.json",
+  "title": "Place",
+  "description": "Somewhere a person can be. lot ties it to a lot id in southpark/src/sim/layout.mjs.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "name",
+    "kind",
+    "walk"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^place:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "place"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "park",
+        "shop",
+        "home",
+        "office",
+        "street",
+        "station"
+      ]
+    },
+    "lot": {
+      "type": "string"
+    },
+    "walk": {
+      "description": "Minutes to walk from here to the park path.",
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false
+}

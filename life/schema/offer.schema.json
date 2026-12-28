@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "offer.schema.json",
+  "title": "Offer",
+  "description": "A proposal from one party to another that can be accepted until it expires.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "from",
+    "to",
+    "gives",
+    "wants",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^offer:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "offer"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "from": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "to": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "gives": {
+      "type": "string",
+      "minLength": 1
+    },
+    "wants": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cents": {
+      "$ref": "common.schema.json#/$defs/cents"
+    },
+    "expires": {
+      "$ref": "common.schema.json#/$defs/minutes"
+    },
+    "status": {
+      "enum": [
+        "open",
+        "accepted",
+        "declined",
+        "expired"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

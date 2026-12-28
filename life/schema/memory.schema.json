@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "memory.schema.json",
+  "title": "Memory",
+  "description": "What one person remembers of an event.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "owner",
+    "event",
+    "t",
+    "kind",
+    "summary",
+    "about",
+    "salience"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^mem:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "memory"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^person:[a-z0-9][a-z0-9._-]*$"
+    },
+    "event": {
+      "type": "string",
+      "pattern": "^ev:[a-z0-9][a-z0-9._-]*$"
+    },
+    "t": {
+      "$ref": "common.schema.json#/$defs/minutes"
+    },
+    "kind": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "about": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "uniqueItems": true
+    },
+    "salience": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    }
+  },
+  "additionalProperties": false
+}

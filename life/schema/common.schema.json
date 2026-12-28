@@ -1,0 +1,135 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "common.schema.json",
+  "title": "Shared definitions",
+  "description": "Ids, provenance, money and time used by every life-sim record.",
+  "$defs": {
+    "id": {
+      "description": "Stable string id \"<kind>:<name>\".",
+      "type": "string",
+      "pattern": "^[a-z]+:[a-z0-9][a-z0-9._-]*$"
+    },
+    "cents": {
+      "description": "Money in whole US cents.",
+      "type": "integer"
+    },
+    "minutes": {
+      "description": "Game time: whole minutes since 2000-01-01 00:00 local (Pacific).",
+      "type": "integer"
+    },
+    "localTime": {
+      "description": "Local date-time \"YYYY-MM-DDTHH:MM\", no zone.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$"
+    },
+    "version": {
+      "description": "Schema version of this file format.",
+      "const": 1
+    },
+    "provenance": {
+      "description": "Where a fact comes from. verified = checked against a source; fiction = plausible, authored; generated = made by the sim or an AI; alternate = made after this timeline diverged from history.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "verified",
+            "fiction",
+            "generated",
+            "alternate"
+          ]
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^src:[a-z0-9][a-z0-9._-]*$"
+        },
+        "note": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "verified"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "kind",
+          "source"
+        ]
+      }
+    },
+    "precondition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "id"
+          ],
+          "properties": {
+            "op": {
+              "const": "exists"
+            },
+            "id": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "item",
+            "holder"
+          ],
+          "properties": {
+            "op": {
+              "const": "heldBy"
+            },
+            "item": {
+              "type": "string",
+              "pattern": "^item:[a-z0-9][a-z0-9._-]*$"
+            },
+            "holder": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "effect": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "knowledge",
+            "place"
+          ],
+          "properties": {
+            "op": {
+              "const": "learn"
+            },
+            "knowledge": {
+              "type": "string",
+              "pattern": "^kn:[a-z0-9][a-z0-9._-]*$"
+            },
+            "place": {
+              "type": "string",
+              "pattern": "^place:[a-z0-9][a-z0-9._-]*$"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

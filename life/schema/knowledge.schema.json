@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "knowledge.schema.json",
+  "title": "Knowledge",
+  "description": "A claim someone can know and pass on. knownBy lists people and organisations who know it.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "claim",
+    "knownBy"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^kn:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "knowledge"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "claim": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subject": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "knownBy": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "uniqueItems": true
+    },
+    "shareable": {
+      "type": "boolean"
+    },
+    "evidenceOf": {
+      "type": "string",
+      "pattern": "^ev:[a-z0-9][a-z0-9._-]*$"
+    }
+  },
+  "additionalProperties": false
+}

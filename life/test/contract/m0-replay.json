@@ -1,0 +1,32 @@
+{
+  "schema": "life-contract",
+  "version": 1,
+  "name": "m0-replay",
+  "description": "Every M0 verb, refusals, an unlawful take with witnesses, wages from the till, and the clock running past the scheduled historical event. Every engine must reproduce expected exactly.",
+  "initial": "../../fixtures/m0-tiny.json",
+  "seed": 2002,
+  "inputs": [
+    {"action":{"verb":"move","actor":"person:ines-calder","to":"place:cafe","by":{"kind":"player"}}},
+    {"advance":5},
+    {"action":{"verb":"talk","actor":"person:dot-okafor-lind","to":"person:ines-calder"}},
+    {"action":{"verb":"pay","actor":"person:marla-quint","from":"org:oval-park-cafe","to":"person:dot-okafor-lind","cents":2300}},
+    {"advance":15},
+    {"action":{"verb":"pay","actor":"person:ines-calder","to":"org:oval-park-cafe","cents":125,"note":"a coffee"}},
+    {"action":{"verb":"fly","actor":"person:ines-calder"}},
+    {"action":{"verb":"pay","actor":"person:dot-okafor-lind","from":"org:oval-park-cafe","to":"person:ines-calder","cents":100}},
+    {"advance":10},
+    {"action":{"verb":"take","actor":"person:ines-calder","from":"person:dot-okafor-lind","cents":500}},
+    {"action":{"verb":"wait","actor":"person:teodor-vasko","minutes":60}},
+    {"action":{"verb":"move","actor":"person:rufus-penhallow","to":"place:cafe"}},
+    {"advance":30},
+    {"action":{"verb":"move","actor":"person:ines-calder","to":"place:park"}},
+    {"advance":60},
+    {"advance":2880}
+  ],
+  "expected": {
+    "hash": "0d4a439c4e32d407",
+    "events": 18,
+    "t": 22710,
+    "totalCents": 129935
+  }
+}

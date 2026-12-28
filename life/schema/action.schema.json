@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "action.schema.json",
+  "title": "Action",
+  "description": "A proposed change. Anyone may propose; the rules decide.",
+  "type": "object",
+  "required": [
+    "verb",
+    "actor"
+  ],
+  "properties": {
+    "verb": {
+      "type": "string"
+    },
+    "actor": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "to": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "from": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "cents": {
+      "$ref": "common.schema.json#/$defs/cents"
+    },
+    "item": {
+      "type": "string",
+      "pattern": "^item:[a-z0-9][a-z0-9._-]*$"
+    },
+    "knowledge": {
+      "type": "string",
+      "pattern": "^kn:[a-z0-9][a-z0-9._-]*$"
+    },
+    "minutes": {
+      "type": "integer"
+    },
+    "note": {
+      "type": "string"
+    },
+    "causes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^ev:[a-z0-9][a-z0-9._-]*$"
+      }
+    },
+    "by": {
+      "description": "Who proposed it; \"adviser\" means an AI suggested it on the actor's behalf.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "player",
+            "person",
+            "institution",
+            "world",
+            "adviser"
+          ]
+        },
+        "id": {
+          "$ref": "common.schema.json#/$defs/id"
+        }
+      },
+      "additionalProperties": false
+    },
+    "ai": {
+      "description": "A stored AI answer that produced this action, kept so replays never call the AI again.",
+      "type": "object",
+      "required": [
+        "model",
+        "answer"
+      ],
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "answer": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
