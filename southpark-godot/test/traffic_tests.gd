@@ -19,6 +19,7 @@ func register(T) -> void:
 	T.add("traffic: no two cars overlap, moving or parked (120 s)", test_overlap)
 	T.add("traffic: cars stay on lanes (road surface, smooth headings, one-way respected)", test_lanes)
 	T.add("traffic: cars brake for the player standing in a lane, never pass through", test_player)
+	T.add("traffic: a player standing in a lane stops the approaching car short of them; one beside a car's front holds it", test_player_short)
 	T.add("traffic: deterministic for the same seed and inputs", test_determinism)
 	T.add("traffic: parked cars fill the curbs with a period mix; state shape", test_parked)
 	T.add("traffic: cycled signals — no car crosses a red stop bar on either axis; yellow commits honoured", test_signals)
@@ -186,6 +187,47 @@ func test_player(T) -> void:
 	for c in frames.back():
 		if absf(c.x - player.x) < 1 and c.z < player.z and player.z - c.z < 8 and c.speed < 0.2: waiting += 1
 	T.ok(waiting >= 1, "a car waits behind the player")
+
+func test_player_short(T) -> void:
+	var lane = null
+	for l in _layout.lanes:
+		if l.get("street") == "second" and l.get("dir") == 1 and l.get("curbSide"): lane = l; break
+	if not T.ok(lane != null, "southbound curb lane of 2nd St"): return
+	# 1. standing in the lane: the first car to reach the player stops 0.3–6 m short (front bumper to the player's body)
+	var player := {"x": float(lane.p0.x), "z": 50.0}
+	var r := run(5, 90, func(_t, _s): return "ns-green", player)
+	var stopped = null; var hit := 0
+	for fr in r.frames:
+		for c in fr:
+			var k: Dictionary = TrafficLib.KINDS[c.kind]; var fx := sin(c.heading); var fz := cos(c.heading)
+			var dx: float = player.x - c.x; var dz: float = player.z - c.z
+			var along := dx * fx + dz * fz; var lat := dx * fz - dz * fx
+			if absf(along) < k.L / 2 + 0.32 and absf(lat) < k.W / 2 + 0.32: hit += 1
+			if stopped == null and absf(lat) < 0.5 and along > 0 and along < 12 and c.speed < 0.05: stopped = along - k.L / 2 - 0.32
+	T.ok(hit == 0, "no car reached the player (%d frames)" % hit)
+	if not T.ok(stopped != null, "a car stopped behind the player"): return
+	T.ok(stopped > 0.3 and stopped < 6, "stopped %.2f m short of the player" % stopped)
+	# 2. stepping in beside the front half of a moving car (behind its bumper, where the look-ahead starts): it holds
+	var far := {"x": 1e4, "z": 1e4}
+	var tr = TrafficLib.createTraffic(_layout, RngLib.makeRng(5))
+	var w := FakeWorld.new(_layout, func(_t, _s): return "ns-green", far)
+	var held := -1; var x0 := 0.0; var z0 := 0.0
+	for i in 90 * 60:
+		w.tick(DT); tr.step(DT, w)
+		var pick = null
+		for c in tr.cars:
+			if absf(c.x - lane.p0.x) < 0.3 and absf(c.z) < 40 and c.speed > 4: pick = c; break
+		if pick == null: continue
+		var k: Dictionary = TrafficLib.KINDS[pick.kind]; var fx := sin(pick.heading); var fz := cos(pick.heading); var side: float = k.W / 2 + 0.4
+		far.x = pick.x + fx * k.L / 4 - fz * side; far.z = pick.z + fz * k.L / 4 + fx * side   # street side of the car
+		held = pick.id
+		tr.step(DT, w)
+		x0 = tr.cars[held].x; z0 = tr.cars[held].z
+		for j in 10 * 60: w.tick(DT); tr.step(DT, w)
+		break
+	if not T.ok(held >= 0, "found a moving car in the lane"): return
+	var moved := hyp(tr.cars[held].x - x0, tr.cars[held].z - z0)
+	T.ok(moved < 0.3, "car %d moved %.2f m with the player at its front wheel" % [held, moved])
 
 func test_determinism(T) -> void:
 	var a := run(42, 40, cycled); var b := run(42, 40, cycled)

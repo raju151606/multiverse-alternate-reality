@@ -111,6 +111,7 @@ func _register_core() -> void:
 	add("sim code never uses nodes, rendering, the wall clock or unseeded random", test_sim_purity)
 	add("signalPhase matches JS (SIGNAL_CYCLE, offsets)", test_signal_phase)
 	add("world: state shape, raycast hits walls / ground and ignores the player, place_player clamps", test_world_api)
+	add("world: moving-car colliders follow the cars (rays hit them; the player cannot walk into a stopped car)", test_car_colliders)
 
 func test_rng(T) -> void:
 	var cases := {"makeRng2000": RngLib.makeRng(2000), "forkPeds": RngLib.makeRng(2000).fork("peds"),
@@ -232,6 +233,31 @@ func test_world_api(T) -> void:
 	T.ok(p.x == w.BOUND.x and p.z == -w.BOUND.z and p.heading == 0.5, "place_player clamps to the far property lines")
 	w.place_player(0, 0, null)
 	T.ok(p.y == 0.2 and p.heading == 0.5, "lawn height, heading kept")
+
+func test_car_colliders(T) -> void:
+	# The car bodies once stayed where the cars started (a kinematic body in a never-stepped space keeps its first
+	# transform), so the player walked through cars and cars drove through the player.
+	var w = makeWorld({"seed": 2000})
+	for i in 600: w.step(FIXED_DT, {})
+	var hits := 0
+	for c in w.state.cars:
+		var d: float = w.raycast(Vector3(c.x, 5.0, c.z), Vector3(0, -1, 0), 10.0)
+		if d >= 0.0 and d < 4.5: hits += 1   # car roofs are 1.4–2.1 m high; the road is at 0
+	T.ok(hits == w.state.cars.size(), "rays from above hit %d/%d moving cars" % [hits, w.state.cars.size()])
+	var c = null
+	for cc in w.state.cars:
+		if cc.speed < 0.05 and absf(cc.x) < 130 and absf(cc.z) < 90: c = cc; break
+	if not T.ok(c != null, "a stopped car"): return
+	var fx := sin(c.heading); var fz := cos(c.heading)
+	var k: Dictionary = w.KINDS.get(c.kind, w.DEFAULT_KIND)
+	w.place_player(c.x + fz * (k.W / 2 + 1.5), c.z - fx * (k.W / 2 + 1.5), 0.0)
+	var p: Dictionary = w.state.player
+	var minLat := 1e9
+	for i in 180:
+		w.step(FIXED_DT, {"moveX": -fz, "moveZ": fx})
+		var dx: float = p.x - c.x; var dz: float = p.z - c.z
+		if absf(dx * fx + dz * fz) < k.L / 2: minLat = minf(minLat, absf(dx * fz - dz * fx))
+	T.ok(minLat > k.W / 2 + 0.25, "player walking into a stopped car's side stops at its side (%.2f m from its axis, half width %.2f)" % [minLat, k.W / 2])
 
 func test_wall_diagonal(T) -> void:
 	# Judge C: sliding along a facade at 45° pushed the capsule ~0.1 m into it (z −30.29). Facade at −30.5,

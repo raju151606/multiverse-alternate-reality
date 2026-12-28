@@ -148,6 +148,44 @@ test('traffic: cars brake for the player standing in a lane, never pass through'
   assert.ok(waiting >= 1, 'a car waits behind the player');
 });
 
+test('traffic: a player standing in a lane stops the approaching car short of them; one beside a car\'s front holds it', () => {
+  const layout = createLayout(2000);
+  const lane = layout.lanes.find(l => l.street === 'second' && l.dir === 1 && l.curbSide);
+  // 1. standing in the lane: the first car to reach the player stops 0.3–6 m short (front bumper to the player's body)
+  const player = { x: lane.p0.x, z: 50 };
+  const { frames } = runTraffic(5, 90, () => 'ns-green', player);
+  let stopped = null;
+  for (const fr of frames) for (const c of fr) {
+    const k = KINDS[c.kind], fx = Math.sin(c.heading), fz = Math.cos(c.heading);
+    const dx = player.x - c.x, dz = player.z - c.z, along = dx * fx + dz * fz, lat = dx * fz - dz * fx;
+    assert.ok(!(Math.abs(along) < k.L / 2 + 0.32 && Math.abs(lat) < k.W / 2 + 0.32), `car ${c.id} reached the player`);
+    if (!stopped && Math.abs(lat) < 0.5 && along > 0 && along < 12 && c.speed < 0.05) stopped = along - k.L / 2 - 0.32;
+  }
+  assert.ok(stopped !== null, 'a car stopped behind the player');
+  assert.ok(stopped > 0.3 && stopped < 6, `stopped ${stopped.toFixed(2)} m short of the player`);
+  // 2. stepping in beside the front half of a moving car (behind its bumper, where the look-ahead starts): it holds
+  const far = { x: 1e4, z: 1e4 };
+  const tr = createTraffic(layout, makeRng(5)), w = fakeWorld(layout, () => 'ns-green', far);
+  let held = null, x0 = 0, z0 = 0;
+  for (let i = 0; i < 90 * 60; i++) {
+    w.tick(FIXED_DT); tr.step(FIXED_DT, w);
+    if (held === null) {
+      const c = tr.cars.find(c => Math.abs(c.x - lane.p0.x) < 0.3 && Math.abs(c.z) < 40 && c.speed > 4);
+      if (!c) continue;
+      const k = KINDS[c.kind], fx = Math.sin(c.heading), fz = Math.cos(c.heading), side = k.W / 2 + 0.4;
+      far.x = c.x + fx * k.L / 4 - fz * side; far.z = c.z + fz * k.L / 4 + fx * side;   // street side of the car
+      held = c.id;
+      tr.step(FIXED_DT, w);
+      x0 = tr.cars[held].x; z0 = tr.cars[held].z;
+      for (let j = 0; j < 10 * 60; j++) { w.tick(FIXED_DT); tr.step(FIXED_DT, w); }
+      break;
+    }
+  }
+  assert.ok(held !== null, 'found a moving car in the lane');
+  const moved = Math.hypot(tr.cars[held].x - x0, tr.cars[held].z - z0);
+  assert.ok(moved < 0.3, `car ${held} moved ${moved.toFixed(2)} m with the player at its front wheel`);
+});
+
 test('traffic: deterministic for the same seed and inputs', () => {
   const ph = (t, s) => signalPhase(t, s.offset).phase;
   const a = runTraffic(42, 40, ph), b = runTraffic(42, 40, ph);

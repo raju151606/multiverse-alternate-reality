@@ -63,7 +63,7 @@ Options go after `--` on the command line, for example `godot --path southpark-g
 
 | Command | What it does |
 |---|---|
-| `godot --headless --path southpark-godot -s res://test/run_tests.gd` | runs the 30 tests: sim parity, traffic, pedestrians, leaks |
+| `godot --headless --path southpark-godot -s res://test/run_tests.gd` | runs the 32 tests: sim parity, traffic, pedestrians, leaks |
 | `bash southpark-godot/tools/shots.sh [cams] [--t=19:30] [--q=low] [--gl]` | takes screenshots, with draw calls and memory in JSON |
 | `node southpark-godot/tools/memory.mjs --baseline` | runs the memory comparison against the browser version (same scripted walk, empty-scene baselines) |
 

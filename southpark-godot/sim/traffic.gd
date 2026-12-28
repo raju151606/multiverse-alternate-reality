@@ -49,7 +49,7 @@ const MOVING_MIX := {"sedan": 34, "compact": 22, "boxy": 12, "pickup": 12, "van"
 const P := {
 	"pool": 32, "spawnMargin": 60.0,
 	"aMax": 1.4, "bComf": 2.3, "bMax": 7.5, "T": 1.3, "s0": 2.0, "s0Stop": 0.4, "delta": 4.0,
-	"aLat": 2.0, "vStreet": 12.0, "vLoop": 7.0, "vStub": 6.0, "stopWait": 1.0, "look": 60.0, "gapTime": 4.5,
+	"aLat": 2.0, "vStreet": 12.0, "vLoop": 7.0, "vStub": 6.0, "stopWait": 1.0, "look": 60.0, "gapTime": 4.5, "playerLead": 1.0,
 	"dusk": 17 * 60 + 8, "dawn": 7 * 60 + 15,
 }
 const POOL := 32
@@ -62,6 +62,7 @@ const S0_STOP := 0.4
 const LOOK := 60.0
 const GAP_TIME := 4.5
 const STOP_WAIT := 1.0
+const PLAYER_LEAD := 1.0   # a walking/running player is also looked for where they will be this many seconds ahead (s)
 const ROUTE_REACH := LOOK + 20.0
 const R2 := (LOOK + 6.0) * (LOOK + 6.0)
 
@@ -668,6 +669,11 @@ func step(dt: float, world) -> void:
 	var player = st.get("player")
 	var signals: Array = st.get("signals", [])
 	if not placedAgainstPeds: clearInitial(peds, player)
+	# where a moving player will be in PLAYER_LEAD seconds: cars brake before the player steps into their lane
+	var plSpeed: float = float(player.get("speed", 0.0)) if player != null else 0.0
+	var plMove := plSpeed > 0.15
+	var plX: float = player.x + sin(player.heading) * plSpeed * PLAYER_LEAD if plMove else 0.0
+	var plZ: float = player.z + cos(player.heading) * plSpeed * PLAYER_LEAD if plMove else 0.0
 	var edges: Array = net.edges
 	# cars per edge, sorted by s (fixed-capacity arrays + count, insertion sort)
 	for e in edges: e.n = 0
@@ -779,6 +785,17 @@ func step(dt: float, world) -> void:
 		if player != null:
 			var g := corridor(player.x, player.z, 0.35, 1.2)
 			if g < 1e9: acc = minf(acc, freeAcc(v, v0) + idm(v, g, v, S0_STOP)); minGap = minf(minGap, g)
+			# the corridor starts at the front bumper: a player beside the front half (stepped in from the side) holds the car
+			var bx: float = player.x - curX; var bz: float = player.z - curZ; var br: float = c.hl + 1.0
+			if bx * bx + bz * bz < br * br:
+				var hfx := sin(float(car.heading)); var hfz := cos(float(car.heading)); var along := bx * hfx + bz * hfz
+				if along >= 0.0 and along <= c.hl and absf(bx * hfz - bz * hfx) < c.hw + 0.5:
+					var gb: float = along - c.hl - 1.55
+					acc = minf(acc, freeAcc(v, v0) + idm(v, gb, v, S0_STOP)); minGap = minf(minGap, gb)
+			# a player walking or running into the lane: brake for where they will be (no hard stop: they may turn back)
+			if plMove:
+				var gp := corridor(plX, plZ, 0.35, 1.2)
+				if gp < 1e9: acc = minf(acc, freeAcc(v, v0) + idm(v, gp, v, S0_STOP))
 		var qx0 := bx0 - 0.3; var qx1 := bx1 + 0.3; var qz0 := bz0 - 0.3; var qz1 := bz1 + 0.3
 		for p in peds:
 			var ppx: float = p.x

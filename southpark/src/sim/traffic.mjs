@@ -52,6 +52,7 @@ const P = {
   stopWait: 1.0,       // seconds stopped at a stop sign before proceeding
   look: 60,            // look-ahead (m)
   gapTime: 4.5,        // accepted gap at stop signs / left turns (s)
+  playerLead: 1.0,     // a walking/running player is also looked for where they will be this many seconds ahead (s)
   dusk: 17 * 60 + 8, dawn: 7 * 60 + 15, // headlights on (game minutes); per-car offset added
 };
 
@@ -459,6 +460,10 @@ export function createTraffic(layout, rng) {
     const minutes = st.time?.minutes ?? 990;
     const peds = st.peds || [], player = st.player;
     if (!placedAgainstPeds) clearInitial(peds, player);
+    // where a moving player will be in playerLead seconds: cars brake before the player steps into their lane
+    const plSpeed = player ? player.speed ?? 0 : 0, plMove = plSpeed > 0.15;
+    const plX = plMove ? player.x + Math.sin(player.heading) * plSpeed * P.playerLead : 0;
+    const plZ = plMove ? player.z + Math.cos(player.heading) * plSpeed * P.playerLead : 0;
     // cars per edge, sorted by s (fixed-capacity arrays + count, insertion sort: no allocation per step)
     for (let i = 0; i < net.edges.length; i++) net.edges[i].n = 0;
     for (let i = 0; i < sim.length; i++) { const c = sim[i], e = c.edge; e.cars[e.n++] = c; }
@@ -552,6 +557,20 @@ export function createTraffic(layout, rng) {
       if (player) {
         const g = corridor(player.x, player.z, 0.35, 1.2);
         if (g < 1e9) { acc = Math.min(acc, freeAcc(v, v0) + idm(v, g, v, P.s0Stop)); minGap = Math.min(minGap, g); }
+        // the corridor starts at the front bumper: a player beside the front half (stepped in from the side) holds the car
+        const bx = player.x - curX, bz = player.z - curZ, br = c.hl + 1;
+        if (bx * bx + bz * bz < br * br) {
+          const fx = Math.sin(car.heading), fz = Math.cos(car.heading), along = bx * fx + bz * fz;
+          if (along >= 0 && along <= c.hl && Math.abs(bx * fz - bz * fx) < c.hw + 0.5) {
+            const gb = along - c.hl - 1.55;
+            acc = Math.min(acc, freeAcc(v, v0) + idm(v, gb, v, P.s0Stop)); minGap = Math.min(minGap, gb);
+          }
+        }
+        // a player walking or running into the lane: brake for where they will be (no hard stop: they may turn back)
+        if (plMove) {
+          const gp = corridor(plX, plZ, 0.35, 1.2);
+          if (gp < 1e9) acc = Math.min(acc, freeAcc(v, v0) + idm(v, gp, v, P.s0Stop));
+        }
       }
       for (const p of peds) {
         const g = corridor(p.x, p.z, 0.3, 1.2);

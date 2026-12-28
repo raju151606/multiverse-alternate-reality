@@ -460,6 +460,14 @@ uniform bool dither_fade = true;   // Forward+ medium/high (TAA); elsewhere the 
 varying vec2 fb;
 varying vec3 wpos;
 void vertex() { fb = CUSTOM0.xy; wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+// Compatibility (web) takes ALBEDO / EMISSION as sRGB; this shader works in linear (COLOR is linear), so encode on the way
+// out there, as the texture library's sp_out does. Without it the far ring came out near black at night (dark linear
+// values read as sRGB).
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 far_out(vec3 c) { c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+#else
+vec3 far_out(vec3 c) { return c; }
+#endif
 float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 float vn2(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -502,12 +510,12 @@ void fragment() {
 	float silver = step(0.7, fract(seed * 23.1));
 	vec3 roofC = mix(base * 0.45 + vec3(0.05), vec3(0.42, 0.42, 0.4), silver * 0.8) * mix(0.8, 1.15, rn);
 	roofC = mix(roofC, vec3(0.5, 0.5, 0.48), unit * 0.85);
-	ALBEDO = roof ? roofC : mix(wallC, glass, winM);
+	ALBEDO = far_out(roof ? roofC : mix(wallC, glass, winM));
 	ROUGHNESS = mix(0.92, 0.2, winM);
 	float night = clamp((glow_k - 0.3) / 0.7, 0.0, 1.0);
 	float lit = step(h, window_level * 0.7);
 	vec3 lampC = mix(vec3(1.0, 0.74, 0.42), vec3(0.72, 0.82, 1.0), step(0.72, fract(h * 13.1)));
-	EMISSION = lampC * winM * lit * night * 0.1;
+	EMISSION = far_out(lampC * winM * lit * night * 0.1);
 	//ALPHA_FADE ALPHA = 1.0 - fade;
 }
 """

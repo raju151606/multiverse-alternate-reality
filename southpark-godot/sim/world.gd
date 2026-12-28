@@ -229,14 +229,16 @@ func _notification(what: int) -> void:
 		if s.is_valid(): PS.free_rid(s)
 	if _space.is_valid(): PS.free_rid(_space)
 
-## Moving cars: kinematic bodies the traffic sim positions each step (pool grows as needed).
+## Moving cars: bodies the traffic sim positions each step (pool grows as needed).
 func syncCars() -> void:
 	var PS := PhysicsServer3D
 	var cars: Array = state.cars
 	for i in cars.size():
 		var c: Dictionary = cars[i]
 		if i >= _carBodies.size():
-			_carBodies.append(_makeBody(PS.BODY_MODE_KINEMATIC, L_SOLID)); _carShapes.append(RID()); _carKinds.append(null)
+			# static, not kinematic: in a space that never steps, GodotPhysics3D applies a kinematic body's new transform
+			# only on the first set, so the car colliders stayed where the cars started and the player walked through cars
+			_carBodies.append(_makeBody(PS.BODY_MODE_STATIC, L_SOLID)); _carShapes.append(RID()); _carKinds.append(null)
 		var b := _carBodies[i]
 		if _carKinds[i] != c.kind:  # pooled car respawned as another kind: resize its collider to that kind
 			var k: Dictionary = KINDS.get(c.kind, KINDS.get("sedan", DEFAULT_KIND))
