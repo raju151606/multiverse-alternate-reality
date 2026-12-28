@@ -1,0 +1,312 @@
+{
+ "schema": "life-contract",
+ "version": 1,
+ "name": "cafe-lease-replay",
+ "description": "The café-lease slice (life-1 rules, all six systems): moving, reading, sleeping, a shift, every kind of conversation the player starts, a till theft, an off-block trip, refusals, and eight days of people acting on their own. Every engine must reproduce expected exactly.",
+ "initial": "../../scenarios/cafe-lease.json",
+ "seed": 1968,
+ "inputs": [
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:cafe"
+   }
+  },
+  {
+   "advance": 2
+  },
+  {
+   "action": {
+    "verb": "converse",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "person:rosa",
+    "act": "ask",
+    "topic": "lease"
+   }
+  },
+  {
+   "advance": 13
+  },
+  {
+   "action": {
+    "verb": "converse",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "person:rosa",
+    "act": "lie",
+    "claim": "claim:not-looking"
+   }
+  },
+  {
+   "advance": 55
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:delgado-flat"
+   }
+  },
+  {
+   "advance": 2
+  },
+  {
+   "action": {
+    "verb": "read",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "item": "holding:renewal-letter"
+   }
+  },
+  {
+   "advance": 258
+  },
+  {
+   "action": {
+    "verb": "sleep",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "until": 20550
+   }
+  },
+  {
+   "advance": 590
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:cafe"
+   }
+  },
+  {
+   "advance": 10
+  },
+  {
+   "action": {
+    "verb": "work",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "org:cafe",
+    "until": 21060
+   }
+  },
+  {
+   "advance": 15
+  },
+  {
+   "action": {
+    "verb": "converse",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "person:celia",
+    "act": "tell",
+    "knowledge": "kn:renewal-terms"
+   }
+  },
+  {
+   "advance": 15
+  },
+  {
+   "action": {
+    "verb": "converse",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "person:celia",
+    "act": "request",
+    "request": "invest",
+    "party": "org:cafe"
+   }
+  },
+  {
+   "advance": 40
+  },
+  {
+   "action": {
+    "verb": "converse",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "person:frank",
+    "act": "persuade",
+    "party": "tenant:org:cafe",
+    "sign": 1
+   }
+  },
+  {
+   "advance": 110
+  },
+  {
+   "action": {
+    "verb": "take-till",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "from": "org:cafe",
+    "cents": 2000
+   }
+  },
+  {
+   "advance": 120
+  },
+  {
+   "action": {
+    "verb": "stop-work",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    }
+   }
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:street"
+   }
+  },
+  {
+   "advance": 5
+  },
+  {
+   "action": {
+    "verb": "travel",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:errandly"
+   }
+  },
+  {
+   "advance": 15
+  },
+  {
+   "action": {
+    "verb": "converse",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "person:andre",
+    "act": "chat"
+   }
+  },
+  {
+   "action": {
+    "verb": "fly",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    }
+   }
+  },
+  {
+   "action": {
+    "verb": "travel",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:street"
+   }
+  },
+  {
+   "advance": 40
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:eleanor-flat"
+   }
+  },
+  {
+   "advance": 5
+  },
+  {
+   "action": {
+    "verb": "converse",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "person:eleanor",
+    "act": "ask",
+    "topic": "frank"
+   }
+  },
+  {
+   "advance": 25
+  },
+  {
+   "action": {
+    "verb": "take-item",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "item": "holding:frank-letter"
+   }
+  },
+  {
+   "advance": 30
+  },
+  {
+   "advance": 5580
+  },
+  {
+   "action": {
+    "verb": "respond",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "offer": "offer:renewal",
+    "answer": "accept"
+   }
+  },
+  {
+   "advance": 5580
+  }
+ ],
+ "expected": {
+  "hash": "7c685fbde8b5fd7f",
+  "events": 361,
+  "t": 32220,
+  "totalCents": 1103329080
+ }
+}

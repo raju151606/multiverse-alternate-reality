@@ -2,6 +2,7 @@
 // passes (returns null) or refuses with a code and a plain reason. Costs are integers or named formulas.
 // Legality is a separate step: breaking a law never refuses an action, it only records the breach.
 import { get, list, locationOf } from './store.mjs';
+import { LIFE_CHECKS } from './life-checks.mjs';
 
 const refuse = (code, reason) => ({ code, reason });
 const actorOf = (w, a) => get(w.state, a.actor);
@@ -82,7 +83,7 @@ export function ruleFor(world, verb) {
 export function checkAction(world, action, rule) {
   for (const req of rule.requires) {
     const name = typeof req === 'string' ? req : req.check;
-    const fn = CHECKS[name];
+    const fn = CHECKS[name] ?? LIFE_CHECKS[name];
     if (!fn) throw new Error('rules: unknown check ' + name + ' in ' + rule.id);
     const r = fn(world, action, rule, typeof req === 'string' ? {} : req);
     if (r) return { ...r, rule: rule.id, check: name };
@@ -95,6 +96,8 @@ export function minutesFor(world, action, rule) {
   const m = rule.costs.minutes;
   if (Number.isInteger(m)) return m;
   if (m === 'param:minutes') return action.minutes;
+  if (m === 'act') return rule.params?.minutes?.[action.act] ?? 10;
+  if (m === 'param:untilOrMinutes') return Number.isInteger(action.until) ? Math.max(1, action.until - world.state.t) : action.minutes;
   if (m === 'travel') {
     const from = get(world.state, actorOf(world, action).place), to = get(world.state, action.to);
     return Math.max(1, (from?.walk ?? 0) + (to?.walk ?? 0));
@@ -104,6 +107,10 @@ export function minutesFor(world, action, rule) {
 
 /** Does the actor have consent to take this? (M0: only their own things, or their own organisation's.) */
 function hasConsent(world, action) {
+  if (action.verb === 'take-till') {
+    const org = get(world.state, action.from);
+    return (org?.signatories ?? []).includes(action.actor);
+  }
   if (action.item !== undefined) {
     const it = get(world.state, action.item);
     if (it.owner === action.actor) return true;

@@ -2,7 +2,7 @@
 // Load = latest snapshot + replay of the inputs after it, checking every regenerated event against
 // the saved one. Branch = a new timeline from any event, sharing the history before it.
 import { canonicalJSON, clone } from './canon.mjs';
-import { createWorld, applyInput, SCHEMA_VERSION } from './world.mjs';
+import { createWorld, applyInput, hash, SCHEMA_VERSION } from './world.mjs';
 import { isInput } from './log.mjs';
 
 export function save(world) {
@@ -73,4 +73,24 @@ export function branch(source, at, timelineId) {
     snapshots: (data.snapshots ?? []).filter(s => s.logLength <= end),
   });
   return load(child);
+}
+
+/** A small save for browsers (localStorage): seed + initial data + the inputs, with the hash and event
+ *  count they must reproduce. Loading replays the inputs; nothing else is stored, so a save can never
+ *  hold a world the rules could not have produced. */
+export function saveCompact(world, extra = {}) {
+  return clone({
+    schema: 'life-save-compact', version: SCHEMA_VERSION, seed: world.seed, initial: world.initial, timeline: world.timeline,
+    inputs: world.log.filter(isInput).map(e => e.input), events: world.log.length, t: world.state.t, hash: hash(world), ...extra,
+  });
+}
+
+export function loadCompact(data, options = {}) {
+  if (!data || data.schema !== 'life-save-compact') throw new Error('loadCompact: not a compact life save');
+  if (data.version !== SCHEMA_VERSION) throw new Error('loadCompact: unsupported save version ' + data.version);
+  const world = createWorld(data.initial, data.seed, { timeline: data.timeline?.id, snapshotEvery: options.snapshotEvery ?? 0 });
+  if (data.timeline) world.timeline = clone(data.timeline);
+  for (const inp of data.inputs) applyInput(world, clone(inp));
+  if (options.verify !== false && (world.log.length !== data.events || hash(world) !== data.hash)) throw new Error('loadCompact: replay did not reproduce the saved world');
+  return world;
 }

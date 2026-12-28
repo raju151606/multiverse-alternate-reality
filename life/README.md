@@ -106,3 +106,29 @@ The same seed and the same inputs must give the same hash in every engine. To ke
 
 This milestone has no daily routines, no offers or contracts in action (their schemas exist), no
 enforcement beyond the report, no AI, and no connection to the 3D views.
+
+## Slice 1: the café lease (rule set `life-1`)
+
+`scenarios/cafe-lease.json` is the first playable slice (phase2/slice1-cafe/DESIGN.md): Luis Delgado, his
+mother's café, the lease renewal, Pixelvault's bid, the Errandly job, Celia, Frank and the rest. It is data
+only. A world with `"ruleset": "life-1"` gets the M0 rules plus the life verbs (`rules-life.mjs`,
+`life-actions.mjs`, `life-checks.mjs`), and `"systems"` turns on the general systems that run every
+5 game minutes (`systems.mjs`): mail, routines, bodies, business, offers, minds. People act through
+`enact()`, the same pipeline as the player, so a save is still just the inputs.
+
+| Module | What it does |
+|---|---|
+| `calendar.mjs` | weekdays, opening hours, time and money text |
+| `people.mjs` | trust and liking, mood, traits, pressure, knowledge, belief and lies, memories |
+| `routines.mjs` | where people mean to be (appointments, shifts, routine, home) and walking there |
+| `business.mjs` | hourly trade, tips, till, cash-up, wages, rent, loans, the monthly books |
+| `offers.mjs` | leases, jobs, loans: weighing, countering, accepting, deadlines, an overseer stepping in |
+| `mail.mjs` | letters by the next morning post |
+| `talk.mjs`, `lines.mjs` | conversation acts and the replies built from templates |
+| `minds.mjs`, `adviser.mjs` | what people do on their own; the seam for an optional AI adviser |
+| `play.mjs` | the player's acts, the journal, `perform` and `goTo` (used by the HUD and the tests) |
+
+`node life/tools/playthrough.mjs [seed] [days]` prints how the slice ends under seven player strategies
+(`test/strategies.mjs`). `node life/tools/make-slice-contract.mjs` rewrites the slice's contract replay;
+run it only when the rules change on purpose. `saveCompact` / `loadCompact` (save.mjs) are the small
+browser save: seed + initial data + inputs, checked by hash on load.

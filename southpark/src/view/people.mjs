@@ -581,7 +581,8 @@ export async function build(ctx) {
 
   function update(state, dt) {
     if (!shadowMode && !off?.has('shadow')) enableShadowLayer();
-    const peds = state.peds, n = Math.min(peds.length, MAXI);
+    // named people of the life simulation (game layer, state.named) take the last places in the pool
+    const peds = state.named?.length ? state.peds.slice(0, MAXI - Math.min(state.named.length, 10)).concat(state.named.slice(0, 10)) : state.peds, n = Math.min(peds.length, MAXI);
     camera.updateMatrixWorld();
     pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pv);
     const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;

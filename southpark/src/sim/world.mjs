@@ -8,6 +8,20 @@ import { createPedestrians } from './pedestrians.mjs';
 
 export const FIXED_DT = 1 / 60;
 const WEEKDAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']; // Jan 1 2000 was a Saturday
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // 2000 is a leap year
+
+/** Calendar date for a whole day count since 1 Jan 2000 (day 0). */
+export function dateOfDay(d) {
+  let m = 0, left = d, year = 2000;
+  while (left >= MONTH_DAYS[m]) { left -= MONTH_DAYS[m]; m++; if (m === 12) { m = 0; year++; } }
+  return { day: left + 1, month: m + 1, year, weekday: WEEKDAYS[((d % 7) + 7) % 7] };
+}
+/** Whole days since 1 Jan 2000 for a calendar date in the clock. */
+export function dayOfDate(t) {
+  let d = t.day - 1;
+  for (let m = 0; m < (t.month ?? 1) - 1; m++) d += MONTH_DAYS[m];
+  return d + ((t.year ?? 2000) - 2000) * 366;
+}
 const CYCLE_LEN = SIGNAL_CYCLE.reduce((a, [, s]) => a + s, 0);
 
 export function signalPhase(t, offset) {
@@ -162,10 +176,19 @@ export async function createWorld(opts = {}) {
     pBody.setTranslation({ x: p.x, y: p.y + 0.9, z: p.z }, true); pBody.setNextKinematicTranslation({ x: p.x, y: p.y + 0.9, z: p.z });
   };
 
+  /** Game minutes since 1 Jan 2000 00:00 (the life simulation's clock), as a float. */
+  world.clockMinutes = () => dayOfDate(state.time) * 1440 + state.time.minutes;
+  /** Jump the clock (a time skip): the street catches up by itself (crowd size and lights follow the clock). */
+  world.setClock = function (abs) {
+    const d = Math.floor(abs / 1440);
+    Object.assign(state.time, dateOfDay(d), { minutes: abs - d * 1440 });
+  };
+  world.pedGraph = pedsSim.graph;
+
   world.step = function step(dt, input = {}) {
     state.t += dt;
     state.time.minutes += dt * state.timeScale * (input.fastTime ? 20 : 1) / 60;
-    if (state.time.minutes >= 1440) { state.time.minutes -= 1440; state.time.day += 1; state.time.weekday = WEEKDAYS[(state.time.day - 1) % 7]; }
+    if (state.time.minutes >= 1440) { state.time.minutes -= 1440; Object.assign(state.time, dateOfDay(dayOfDate(state.time) + 1)); }
     layout.signals.forEach((s, i) => { const r = signalPhase(state.t, s.offset); state.signals[i].phase = r.phase; state.signals[i].remaining = r.remaining; });
     stepPlayer(dt, input);
     traffic.step(dt, world);

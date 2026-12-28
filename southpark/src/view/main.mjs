@@ -55,6 +55,13 @@ for (const [name, mod] of [['roads', roads], ['buildings', buildings], ['cars', 
   (window.__buildTimes ||= {})[name] = Math.round(performance.now() - t0);
 }
 const fin = modules.find(m => m.name === 'finishing') || {};
+// the game layer (Luis Delgado's life, phase2/slice1-cafe) is its own file, loaded once the street is up
+let game = null;
+if (!params.has('shot') && !params.has('nogame')) {
+  try { game = await (await import(new URL('game.js', location.href).href)).startGame({ world, camera, THREE, toast: m => toast(m), resumed: !!resume }); }
+  catch (e) { console.error('[game]', e); }
+}
+window.__game = game; window.__world = world; // read by tools and browser tests
 // camera-only boxes: parts that stick out of the lot boxes (bays, stoops, awnings) have no physics collider,
 // but the camera must not swing into them. Buildings exports them as world AABBs.
 const camBoxes = modules.find(m => m.name === 'buildings')?.group?.userData.camBoxes || [];
@@ -77,6 +84,7 @@ function rayBoxes(ox, oy, oz, dx, dy, dz, max) {
 const keys = new Set();
 const input = { moveX: 0, moveZ: 0, run: false, fastTime: false };
 addEventListener('keydown', e => {
+  if (game?.key(e)) { e.preventDefault(); keys.clear(); return; }
   keys.add(e.code);
   if (e.code === 'KeyT') { input.fastTime = !input.fastTime; toast(input.fastTime ? 'FAST TIME ×20' : 'NORMAL TIME'); }
   if (e.code === 'KeyQ') {
@@ -99,6 +107,7 @@ if (resume) help.classList.add('faded'); // controls hint: fades 12 s after the 
 let helpT = 0, helpMoved = false;
 let resumeToast = !!resume; // shown once the first frames are up, so it isn't lost during the reload
 const cam = { yaw: resume?.yaw ?? world.state.player.heading + Math.PI, pitch: 0.28, dist: 5.2, x: 0, y: 0, z: 0, init: false };
+window.__cam = cam;
 let dragging = false, lastX = 0, lastY = 0;
 canvas.addEventListener('pointerdown', e => {
   if (e.pointerType === 'touch') return;
@@ -148,6 +157,7 @@ function readInput() {
   if (keys.has('KeyD') || keys.has('ArrowRight')) s += 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) s -= 1;
   f -= touch.sz; s += touch.sx;
+  if (game?.blocked) { f = 0; s = 0; } // a panel is open, or Luis is off the block
   // camera-relative → world direction. Camera looks along (−sin yaw, −cos yaw).
   const fx = -Math.sin(cam.yaw), fz = -Math.cos(cam.yaw);
   const rx = -fz, rz = fx; // right = forward × up
@@ -221,6 +231,7 @@ function frame(now = performance.now()) {
     while (acc >= FIXED_DT && n++ < 6) { world.step(FIXED_DT, input); acc -= FIXED_DT; }
     if (n >= 6) acc = 0;
   }
+  if (game) { try { game.update(dt); } catch (e) { if (!game._err) console.error('[game]', e); game._err = true; } }
   updateCamera(dt);
   for (const m of modules) { try { m.update?.(world.state, dt, ctx); } catch (e) { if (!m._err) console.error('[update]', m.name, e); m._err = true; } }
   if (fin.render) fin.render(renderer, scene, camera, dt); else renderer.render(scene, camera);

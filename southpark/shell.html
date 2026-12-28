@@ -19,12 +19,69 @@ body.nohud #hud{display:none}
 #hud-toast{position:absolute;left:50%;top:18px;transform:translateX(-50%);font-size:14px;letter-spacing:.08em;color:#fff;text-shadow:0 1px 3px #000a;transition:opacity .6s;opacity:0}
 #hud-toast.on{opacity:1}
 body.shot #hud-help,body.shot #hud-toast{display:none}
+/* game layer (src/game/hud.mjs): Luis's status, key prompt, notices, labels, one side panel */
+#g-status{position:absolute;top:18px;left:22px;max-width:420px;font-size:12px;line-height:1.55;letter-spacing:.04em;text-shadow:0 1px 3px #000a}
+#g-status .who{font-size:11px;letter-spacing:.22em;text-transform:uppercase;opacity:.85}
+#g-status .money{font-size:20px;letter-spacing:.04em;margin:1px 0 2px}
+#g-status .money span{font-size:12px;opacity:.75}
+#g-status .where{opacity:.92}
+#g-status .where span{display:block;opacity:.75;font-size:11px}
+#g-status .work{margin-top:3px;color:#ffd9a0}
+#g-prompt{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font-size:13px;letter-spacing:.05em;color:#fffd;text-shadow:0 1px 3px #000a;opacity:0;transition:opacity .3s;white-space:nowrap}
+#g-prompt.on{opacity:1}
+#g-prompt b{display:inline-block;min-width:1.4em;padding:0 .3em;margin-right:.3em;border:1px solid #fff6;border-radius:3px;font-weight:600;text-align:center}
+#g-notice{position:absolute;left:50%;top:64px;transform:translateX(-50%);width:min(560px,80vw);padding:12px 16px;background:#1a1612d9;border-left:2px solid #d9b26a;font-size:13px;line-height:1.5;opacity:0;transition:opacity .45s;box-shadow:0 6px 24px #0006}
+#g-notice.on{opacity:1}
+#g-notice b{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#e8c98c;margin-bottom:3px}
+#g-notice span{display:block}
+#g-notice i,#g-panel i{display:block;font-style:normal;font-size:12px;margin-top:4px}
+#g-notice i.up,#g-panel i.up{color:#a9d39a}
+#g-notice i.down,#g-panel i.down{color:#e59a8a}
+#g-notice i.learn,#g-panel i.learn{color:#cfe0f0}
+#g-notice .dim{opacity:.65;font-size:12px;margin-top:4px}
+#g-labels{position:absolute;inset:0;overflow:hidden}
+.g-label{position:absolute;left:0;top:0;text-align:center;white-space:nowrap;font-size:11px;letter-spacing:.06em;text-shadow:0 1px 2px #000,0 0 6px #000a}
+.g-label b{display:block;font-weight:600;font-size:12px}
+.g-label span{display:block;opacity:.75;font-size:10px}
+.g-label.door b{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#e8c98c}
+#g-panel{position:absolute;top:70px;right:22px;bottom:70px;width:min(420px,44vw);display:none;flex-direction:column;background:#1a1612eb;border:1px solid #f3eadb22;box-shadow:0 10px 40px #0008;pointer-events:auto;font-size:13px;line-height:1.5}
+#g-panel.on{display:flex}
+#g-panel.confirm{bottom:auto}
+#g-panel .g-head{padding:14px 18px 10px;border-bottom:1px solid #f3eadb1a}
+#g-panel .g-title{font-size:16px;letter-spacing:.04em}
+#g-panel .g-sub{font-size:11px;letter-spacing:.04em;opacity:.75;margin-top:2px}
+#g-panel .g-sub .feel{color:#e8c98c;opacity:1}
+#g-panel .g-tabs{display:flex;gap:14px;padding:8px 18px 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+#g-panel .g-tabs span{cursor:pointer;opacity:.55;padding-bottom:6px;border-bottom:1px solid transparent}
+#g-panel .g-tabs span.on{opacity:1;border-color:#d9b26a}
+#g-panel .g-body{padding:10px 18px;overflow-y:auto;flex:0 1 auto;max-height:52%}
+#g-panel.journal .g-body{max-height:none;flex:1 1 auto}
+#g-panel .g-body p{margin:0 0 6px}
+#g-panel .g-body p.me{opacity:.6;font-size:12px;margin-top:8px}
+#g-panel .g-body p.them{font-size:14px}
+#g-panel .g-body .dim{opacity:.6}
+#g-panel .g-body h4{margin:10px 0 3px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#e8c98c;font-weight:600}
+#g-panel .g-body ul{margin:0;padding-left:16px}
+#g-panel .g-body li{margin-bottom:4px}
+#g-panel .g-body em{opacity:.6;font-style:normal}
+#g-panel .g-body table{border-collapse:collapse;width:100%}
+#g-panel .g-body td{vertical-align:top;padding:5px 6px 5px 0;border-bottom:1px solid #f3eadb12;font-size:12px}
+#g-panel .g-opts{list-style:none;margin:0;padding:6px 8px 10px;overflow-y:auto;flex:1 1 auto;border-top:1px solid #f3eadb1a}
+#g-panel .g-opts li{padding:5px 10px;border-radius:3px;cursor:pointer;display:flex;gap:8px;align-items:baseline}
+#g-panel .g-opts li .k{flex:0 0 1.2em;font-size:11px;opacity:.5;text-align:right}
+#g-panel .g-opts li em{margin-left:auto;opacity:.5;font-style:normal;font-size:11px}
+#g-panel .g-opts li.sel{background:#f3eadb17}
+#g-panel .g-opts li.off{opacity:.35;cursor:default}
+#g-panel .g-opts li.g-group{cursor:default;padding:8px 10px 2px;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#e8c98c;opacity:.85}
+#g-panel .g-foot{padding:8px 18px;border-top:1px solid #f3eadb1a;font-size:11px;display:flex;justify-content:space-between;align-items:center}
+#g-panel .g-foot button{font:inherit;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#f3eadb;background:none;border:1px solid #f3eadb44;border-radius:3px;padding:3px 9px;cursor:pointer}
+body.shot #g-status,body.shot #g-prompt,body.shot #g-notice,body.shot #g-panel,body.shot #g-labels{display:none}
 /* FINISHING_STYLES */
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="South Park, San Francisco. WASD to walk, drag to look."></canvas>
-<div id="hud"><div id="hud-clock"></div><div id="hud-toast"></div><div id="hud-help"><div><b>W A S D</b>walk &nbsp; <b>Shift</b>run &nbsp; <b>drag</b>look &nbsp; <b>wheel</b>zoom</div><div><b>T</b>fast time &nbsp; <b>Q</b>quality &nbsp; <b>H</b>hide HUD &nbsp; <b>F1</b>help</div></div><!-- FINISHING_HUD --></div>
+<div id="hud"><div id="hud-clock"></div><div id="hud-toast"></div><div id="hud-help"><div><b>W A S D</b>walk &nbsp; <b>Shift</b>run &nbsp; <b>drag</b>look &nbsp; <b>wheel</b>zoom</div><div><b>E</b>talk &nbsp; <b>F</b>things to do &nbsp; <b>J</b>journal &nbsp; <b>Esc</b>close</div><div><b>T</b>fast time &nbsp; <b>Q</b>quality &nbsp; <b>H</b>hide HUD &nbsp; <b>F1</b>help</div></div><!-- FINISHING_HUD --></div>
 <div id="loading">SOUTH PARK · SAN FRANCISCO · 2000</div>
 <script>/* GAME_CODE */</script>
 </body>

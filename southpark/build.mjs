@@ -35,6 +35,13 @@ const res = await build({
   legalComments: 'none', metafile: true, define: { 'process.env.NODE_ENV': '"production"' },
   logLevel: 'warning',
 });
+// the game layer (src/game, with the life simulation from ../life) ships as its own file, loaded by main.js
+const gameRes = await build({
+  entryPoints: [join(here, 'src/game/index.mjs')],
+  bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: join(out, 'game.js'),
+  legalComments: 'none', metafile: true, logLevel: 'warning',
+});
+void gameRes;
 const shell = await readFile(join(here, 'shell.html'), 'utf8');
 await writeFile(join(out, 'index.html'), shell.replace('<script>/* GAME_CODE */</script>', '<script type="module" src="main.js"></script>'));
 await cp(join(here, 'public'), out, { recursive: true });
@@ -43,5 +50,6 @@ const js = (await stat(join(out, 'main.js'))).size;
 const { gzipSync } = await import('node:zlib');
 const jsGz = gzipSync(await readFile(join(out, 'main.js'))).length;
 const total = await size(out);
-console.log(`built ${out}: main.js ${(js / 1024).toFixed(0)} KB (${(jsGz / 1024).toFixed(0)} KB gz), total ${(total / 1024 / 1024).toFixed(2)} MB`);
+const gameGz = gzipSync(await readFile(join(out, 'game.js'))).length;
+console.log(`built ${out}: main.js ${(js / 1024).toFixed(0)} KB (${(jsGz / 1024).toFixed(0)} KB gz), game.js ${(gameGz / 1024).toFixed(0)} KB gz, total ${(total / 1024 / 1024).toFixed(2)} MB`);
 if (process.env.SP_META) await writeFile(process.env.SP_META, JSON.stringify(res.metafile));

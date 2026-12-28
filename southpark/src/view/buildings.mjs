@@ -22,6 +22,7 @@
 //  * windowFlat context LOD: the windowLit atlas sampled flat (no interior mapping), same lit staging
 //  * ghost      the sign atlas at reduced opacity: old painted wall signs faded into the brick
 import * as TSL from 'three/tsl';
+import { namedLots } from '../sim/landmarks.mjs';
 
 const { attribute, uniform, float, vec3, texture, uv, smoothstep, mix, dot, materialEmissive, mx_noise_float, positionWorld, normalView, positionViewDirection, normalWorld, cameraPosition, vec2, fract, select, min, floor, step, sin, max } = TSL;
 
@@ -908,32 +909,8 @@ export async function build(ctx) {
   const FRONT_N = { '+z': [0, 1], '-z': [0, -1], '+x': [1, 0], '-x': [-1, 0] };
   const pickW = (r, obj) => { let t = 0; for (const k in obj) t += obj[k]; let x = r.next() * t; for (const k in obj) { x -= obj[k]; if (x <= 0) return k; } return Object.keys(obj).pop(); };
 
-  // named businesses: deterministic from the layout (no lot ids hard-coded)
-  const named = new Map();
-  {
-    const blockCom = built.filter(l => !l.context && l.arch === 'commercial');
-    const cxz = l => [(l.x0 + l.x1) / 2, (l.z0 + l.z1) / 2];
-    const corners = blockCom.filter(l => l.corner);
-    const take = (l, k) => { if (l && !named.has(l.id)) named.set(l.id, k); };
-    const cornerAt = (sx, sz) => corners.filter(l => Math.sign(cxz(l)[0]) === sx && Math.sign(cxz(l)[1]) === sz)[0];
-    take(cornerAt(1, 1), 'deli');           // liquor & deli on the 2nd St corner of Bryant
-    take(cornerAt(-1, -1), 'cafe2');        // café on the 3rd St corner of Brannan
-    take(cornerAt(1, -1), 'market');
-    take(cornerAt(-1, 1), 'lunch');
-    const park = blockCom.filter(l => l.street === 'southpark' && !named.has(l.id));
-    const parkN = park.filter(l => cxz(l)[1] < 0)[0];
-    take(parkN, 'cafe');                    // the café facing the park on the north side
-    const brannanCom = blockCom.filter(l => l.street === 'brannan' && !named.has(l.id));
-    take(brannanCom[Math.floor(brannanCom.length / 2)], 'print');
-    const ind = built.filter(l => !l.context && l.arch === 'industrial');
-    const indB = ind.filter(l => l.street === 'bryant')[0] || ind[0];
-    take(indB, 'auto');
-    const lofts = built.filter(l => !l.context && l.arch === 'loft' && l.stories >= 3);
-    const ban = ['stA', 'stB', 'stC'];
-    // spread the startups: one park-facing loft, one on an outer street, one more
-    const parkL = lofts.filter(l => l.street === 'southpark'), outerL = lofts.filter(l => l.street !== 'southpark');
-    [parkL[0], outerL[Math.floor(outerL.length / 2)], parkL[parkL.length - 1]].forEach((l, i) => { if (l && !named.has(l.id)) named.set(l.id, ban[i]); });
-  }
+  // named businesses: deterministic from the layout (src/sim/landmarks.mjs, shared with the game layer)
+  const named = namedLots(L);
   const GENERIC_SHOPS = ['shoe', 'clean', 'hardware', 'frames', 'tailor', 'copies', 'market', 'lunch'];
   const GHOSTS = ['ghost3', 'ghost5', 'ghost1', 'ghost6', 'ghost2', 'ghost4'];
   let ghostN = 0;
