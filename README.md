@@ -2,7 +2,11 @@
 
 ## South Park, San Francisco, January 2000 (3D, in progress)
 
-One city block of SoMa, playable in the browser with WebGPU/three.js: traffic, pedestrians, the real sun, and dusk turning into night. See [southpark/README.md](southpark/README.md) to build and run it. The shared rulebook for every Multiverse scene is [RULEBOOK.md](RULEBOOK.md).
+One city block of SoMa, playable in the browser with WebGPU/three.js: traffic, pedestrians, the real sun, and dusk turning into night. See [southpark/README.md](southpark/README.md) to build and run it.
+
+The same block is also rebuilt in Godot 4.8, for desktop and web, to compare memory with the browser version. See [southpark-godot/README.md](southpark-godot/README.md), and [southpark-godot/MEMORY-COMPARISON.md](southpark-godot/MEMORY-COMPARISON.md) for the comparison in plain words.
+
+The shared rulebook for every Multiverse scene is [RULEBOOK.md](RULEBOOK.md).
 
 ---
 
