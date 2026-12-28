@@ -163,7 +163,7 @@ func _update_camera(dt: float) -> void:
 	cam.pitch = clampf(cam.pitch, -0.15, 1.2)
 	var p = world.state.player
 	# only forward motion swings the camera behind the player (S/A/D would otherwise spin the player)
-	var fwd := in_f / (in_f + absf(in_s)) if in_f > 0 else 0.0
+	var fwd := 1.0 if in_f > 0 and absf(in_s) < 0.01 else 0.0  # swing only on pure forward: W+A/W+D strafes along walls instead of circling (Judge C)
 	if p.moving and fwd > 0 and not dragging:
 		var d := wrapf(p.heading + PI - cam.yaw, -PI, PI)
 		cam.yaw += d * minf(1.0, dt * 1.2 * fwd * fwd)
@@ -317,5 +317,5 @@ func _update_hud(dt: float) -> void:
 	if frames == 8: help_t = 0.0
 	if help_t >= 0 and hud_help.visible:
 		help_moved = help_moved or world.state.player.moving
-		help_t += dt
+		help_t += minf(get_process_delta_time(), 0.5)  # real time, not the capped game step (slow machines kept the hint for minutes)
 		if help_moved and help_t > 12.0: hud_help.visible = false; help_t = -1.0
