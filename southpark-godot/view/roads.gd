@@ -19,6 +19,8 @@ const RngLib = preload("res://sim/rng.gd")
 ## How far (m from the origin) the street grid and ground are drawn. Finishing should make its fog opaque by here.
 const FAR_EXTENT := 600.0
 const WORLD_EDGE := FAR_EXTENT
+## far ground plane half-size (m): beyond the camera far plane (2000) from anywhere in the play area
+const GROUND_EDGE := 2600.0
 const CURB_W := 0.3
 const GUTTER_W := 0.4
 const CR := 3.0
@@ -953,7 +955,10 @@ func _section_south_park() -> void:
 		if l.get("context", false): continue
 		if l.arch == "parking": parkingLots.append(l); rectXZ(B("lotPaving"), l.x0, l.x1, l.z0, l.z1, L.H.lot)
 		else: rectXZ(B("lotPaving"), l.x0, l.x1, l.z0, l.z1, L.H.lot - 0.02, 0.8)
-	rectXZ(B("lotPaving"), -FAR_EXTENT, FAR_EXTENT, -FAR_EXTENT, FAR_EXTENT, -0.3)  # far ground under the fog
+	# far ground under the fog: well past the camera far plane (2000 m), so no edge shows however thin the fog is
+	for xs in [[-GROUND_EDGE, -FAR_EXTENT], [-FAR_EXTENT, FAR_EXTENT], [FAR_EXTENT, GROUND_EDGE]]:
+		for zs in [[-GROUND_EDGE, -FAR_EXTENT], [-FAR_EXTENT, FAR_EXTENT], [FAR_EXTENT, GROUND_EDGE]]:
+			rectXZ(B("lotPaving"), xs[0], xs[1], zs[0], zs[1], -0.3)
 
 # ============================================================================ 3. markings
 var YELLOW := Color(0.9, 0.55, 0.07)
