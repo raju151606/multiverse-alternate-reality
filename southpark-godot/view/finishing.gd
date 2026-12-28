@@ -423,7 +423,8 @@ func update(state: Dictionary, dt: float, camera: Camera3D) -> void:
 		var fill := (0.32 if low else 0.27) * sstep(-3.0, -10.0, el)
 		sky_mat.set_shader_parameter("fill", fill)
 		if not forward_plus:
-			var amb: Vector3 = ((ka[1] as Vector3).lerp(kb[1], kt) * 0.6 + (ka[3] as Vector3).lerp(kb[3], kt) * 0.4) * lerpf(0.12, 1.15, sstep(-9.0, 2.0, el)) + Vector3(0.6, 0.66, 0.8) * fill
+			# dusk (judge C): include the warm horizon (hs) the Forward+ radiance map integrates, and fall later (−11°, not −9°)
+			var amb: Vector3 = ((ka[1] as Vector3).lerp(kb[1], kt) * 0.45 + (ka[3] as Vector3).lerp(kb[3], kt) * 0.3 + (ka[2] as Vector3).lerp(kb[2], kt) * 0.25) * lerpf(0.12, 1.15, sstep(-11.0, 2.0, el)) + Vector3(0.6, 0.66, 0.8) * fill
 			env.ambient_light_color = Color(amb.x, amb.y, amb.z).linear_to_srgb(); env.ambient_light_energy = 1.0
 
 	# fog: thicker toward dusk, thinner by night and from above

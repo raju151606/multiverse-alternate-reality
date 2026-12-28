@@ -37,3 +37,4 @@
 | 2026-12-28 | finishing | Quality manager only lowers the render scale (0.9/0.8/0.7) | toggling effects compiled new pipelines (+420 MB on Compatibility) | less headroom on slow GPUs |
 | 2026-12-28 | cars view | Compatibility: car shaders decode/encode sRGB; paint folds the missing clear coat into a Fresnel reflectance term | dark paint was black on Compatibility at night (luma 2 vs 19) | approximation, Compatibility only |
 | 2026-12-28 | buildings | Shop interiors: open-by-day emission 0.12 (JS 0.02); Compatibility 0.6 day / 0.35 closed night light; glass specular 0.3; glass UV height from shop floor as JS | Compatibility lights shaded facades far more weakly, so shop glass went black | look departs from JS |
+| 2026-12-28 | finishing | Compatibility ambient includes the warm horizon and fades at −11° | dusk was too dark by 17:20 on the web build (Judge C) | — |
