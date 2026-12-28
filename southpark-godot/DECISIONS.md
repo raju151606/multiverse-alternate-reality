@@ -42,3 +42,4 @@
 | 2026-12-28 | memory tool | The WebGL backend has a constant ~4 MB of buffer overhead (web empty scene 10.2 MB vs desktop 6.1 MB); per-part buffers are identical on web and desktop | read web vs desktop buffer figures correctly | — |
 | 2026-12-28 | finishing | Depth fog thins with camera height (8→120 m): start +250 m, end 1100 m, max 0.75 | aerial washed to cream; matches three.js height keying (cap 0.72) | — |
 | 2026-12-28 | roads | Far ground runs to ±2600 m (past the 2000 m far plane), same draw; streets still end at 600 m | no ground edge whatever the fog density | — |
+| 2026-12-28 | buildings | Shop interiors use the 3D room on low too; closed shops' albedo ×0.12 at night; far-ring roof noise in 3 octaves | the low flat card read as a huge poster (Judge A); smeared aerial roofs | a few shader ops on low shop glass |

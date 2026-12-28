@@ -434,7 +434,8 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dz, 0.0, 1.0), 4.0);
 	vec3 refl = vec3(0.46, 0.46, 0.44) * (fres * 0.45 + 0.06) * clamp(1.25 - glow_k, 0.25, 1.0);
 	float seen = flat_room ? 1.0 : 1.0 - fres * 0.7;
-	ALBEDO = room * 0.42 * (flat_room ? 1.0 - fres * 0.7 : seen) + (flat_room ? vec3(0.0) : vec3(0.42, 0.40, 0.36) * grime * 0.12);
+	float dark_room = 1.0 - 0.88 * night * (1.0 - on);   // a closed shop is a dark room: street light barely reaches its back wall
+	ALBEDO = room * 0.42 * dark_room * (flat_room ? 1.0 - fres * 0.7 : seen) + (flat_room ? vec3(0.0) : vec3(0.42, 0.40, 0.36) * grime * 0.12);
 	EMISSION = room * warm * hours * seen * (flat_room ? 1.0 : 1.0 - grime * 0.18) + refl;
 	ROUGHNESS = 0.12; METALLIC = 0.0; SPECULAR = 0.3;   // the street reflection is the refl term above
 }
@@ -493,7 +494,7 @@ void fragment() {
 	vec3 wallC = base * (1.0 + step(bh - 0.95, v) * 0.18) * mix(0.92, 1.04, fract(floor(cv * 0.5) * 0.37)) * mix(0.86, 1.06, streak) * (1.0 - course);
 	wallC = mix(wallC, vec3(0.62, 0.6, 0.56), sill * 0.7);
 	// roof: tar or gravel field with re-roofing patches, rooftop units, a light coping rim
-	float rn = vn2(wpos.xz * 0.18 + seed * 17.0);
+	float rn = vn2(wpos.xz * 0.18 + seed * 17.0) * 0.55 + vn2(wpos.xz * 1.1 + seed * 5.0) * 0.3 + vn2(wpos.xz * 4.3) * 0.15 * (1.0 - smoothstep(0.0, 0.6, fwidth(wpos.x) * 4.3));
 	vec2 rc = floor(wpos.xz / 5.0); vec2 rf = fract(wpos.xz / 5.0 + vec2(h3(vec3(floor(wpos.xz / 5.0), 7.0)), h3(vec3(floor(wpos.xz / 5.0), 9.0))) * 0.35);
 	float unit = step(0.72, h3(vec3(rc, seed * 13.0))) * step(0.25, rf.x) * step(rf.x, 0.62) * step(0.3, rf.y) * step(rf.y, 0.6);
 	float silver = step(0.7, fract(seed * 23.1));
@@ -569,7 +570,7 @@ func _make_materials() -> void:
 		if not win_kinds.has(k) or win_kinds[k].is_empty(): win_kinds[k] = win_kinds.get("dark", [0])
 	shop_mat = ShaderMaterial.new(); shop_mat.shader = Shader.new(); shop_mat.shader.code = SHOP_SHADER
 	shop_mat.set_shader_parameter("room_size", SHOP_ROOM)
-	shop_mat.set_shader_parameter("flat_room", Q == 0)
+	shop_mat.set_shader_parameter("flat_room", false)   # low too: the flat JS card read as a huge poster (Judge A); the raycast is a few ALU
 	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
 		shop_mat.set_shader_parameter("day_emit", 0.6); shop_mat.set_shader_parameter("night_light", 0.35)
 	var st = null
