@@ -61,6 +61,11 @@ var steam: Array = []
 var drains: Array = []
 var lamps: Array = []
 var lens_mm: MultiMesh
+var cam_node: Camera3D
+var grass_mi: MeshInstance3D
+var grass_maxR := 0.0
+var drng
+var DA := {}
 var lamp_state := PackedInt32Array()
 var flash := 0.0
 var sig_offsets := PackedFloat32Array()
@@ -350,6 +355,8 @@ render_mode cull_back, %s;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_tex = false;
 uniform vec4 tint : source_color = vec4(1.0);
+uniform vec3 tint_lin = vec3(1.0);   // linear tint from the library recipe (texture × tint, as its PBR shader)
+uniform bool lin_tint = false;
 uniform float uv_scale = 1.0;
 uniform float rough = 0.85;
 uniform float bias = 0.0006;   // pulls the surface toward the eye by this fraction of its distance (Godot has no polygon offset)
@@ -357,6 +364,14 @@ uniform int mode = 0;          // 0 opaque (colour = AO), 1 contact AO (radial; 
                                // (colour.r = AO, colour.g = alpha, noisy rim), 3 gutter film (colour.r = across, colour.g = strength)
                                // 4 puddle (UV-radial noisy edge)
 varying vec3 wpos;
+// Compatibility hands over sRGB texels / source_color uniforms and takes ALBEDO as sRGB: work linear on both (as the library)
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 sp_lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 sp_out(vec3 c) { c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+#else
+vec3 sp_lin(vec3 c) { return c; }
+vec3 sp_out(vec3 c) { return c; }
+#endif
 float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
@@ -367,8 +382,8 @@ void vertex() {
 	POSITION = PROJECTION_MATRIX * v;
 }
 void fragment() {
-	vec3 c = tint.rgb;
-	if (use_tex) c *= texture(albedo_tex, vec2(UV.x, -UV.y) * uv_scale).rgb;
+	vec3 c = lin_tint ? tint_lin : sp_lin(tint.rgb);
+	if (use_tex) c *= sp_lin(texture(albedo_tex, vec2(UV.x, -UV.y) * uv_scale).rgb);
 	float a = 1.0;
 	float r = rough;
 	if (mode == 0) { c *= COLOR.rgb; }
@@ -378,14 +393,14 @@ void fragment() {
 	else if (mode == 3) { a = clamp(tint.a * COLOR.g, 0.0, 1.0) * (1.0 - smoothstep(0.75, 1.0, COLOR.r)); r = mix(0.14, 0.35, COLOR.r); }
 	else { float n = vnoise(wpos.xz * 2.3) * 0.6 + vnoise(wpos.xz * 7.0) * 0.4 - 0.5;
 		a = tint.a * (1.0 - smoothstep(0.25, 0.5, length(UV - 0.5) + n * 0.12)); r = 0.05; }
-	ALBEDO = c;
+	ALBEDO = sp_out(c);
 	ROUGHNESS = r;
 	if (mode >= 3) SPECULAR = 0.6;
 	if (mode != 0) ALPHA = a;
 }
 """
 var _shaders := {}
-func decal_mat(key: String, setid := "", color := Color.WHITE, rough := 0.85, bias := 0.0006, mode := 0, uv_scale := 0.0) -> Material:
+func decal_mat(key: String, setid := "", color := Color.WHITE, rough := 0.85, bias := 0.0006, mode := 0, uv_scale := 0.0, libname := "") -> Material:
 	if mats.has("decal:" + key): return mats["decal:" + key]
 	var transparent := mode != 0
 	var skey := "t" if transparent else "o"
@@ -395,6 +410,13 @@ func decal_mat(key: String, setid := "", color := Color.WHITE, rough := 0.85, bi
 		_shaders[skey] = sh
 	var m := ShaderMaterial.new()
 	m.shader = _shaders[skey]; m.resource_name = key
+	var lib = _lib(libname) if libname != "" else null
+	if lib is ShaderMaterial and lib.get_shader_parameter("albedo_tex") != null and lib.get_shader_parameter("tint") is Vector3:
+		m.set_shader_parameter("albedo_tex", lib.get_shader_parameter("albedo_tex")); m.set_shader_parameter("use_tex", true)
+		m.set_shader_parameter("tint_lin", lib.get_shader_parameter("tint")); m.set_shader_parameter("lin_tint", true)
+		var it = lib.get_shader_parameter("inv_tile")
+		uv_scale = float(it) if it != null else uv_scale
+		setid = ""
 	if setid != "":
 		var t := _set_tex(setid, "c.jpg")
 		if t != null:
@@ -413,10 +435,10 @@ func decal_mat(key: String, setid := "", color := Color.WHITE, rough := 0.85, bi
 
 func material_for(name: String, v: Dictionary) -> Material:
 	match name:
-		"gutter": return decal_mat("gutter", "brushed_concrete_03", Color("#77726a"), 0.75, 0.0004)
-		"path": return decal_mat("path", "stadium_limestone_gravel_floor", Color("#b8a27c"), 0.95, 0.0006)
+		"gutter": return decal_mat("gutter", "brushed_concrete_03", Color("#77726a"), 0.75, 0.0004, 0, 0.0, "gutter")
+		"path": return decal_mat("path", "stadium_limestone_gravel_floor", Color("#b8a27c"), 0.95, 0.0006, 0, 0.0, "path")
 		"contact": return decal_mat("contact", "", Color(0.025, 0.022, 0.018), 1.0, 0.0016, 1)
-		"lawnDrySoft": return decal_mat("lawnDrySoft", "leafy_grass", Color("#8a8a52"), 1.0, 0.0005, 2, 1.0 / 2.3)
+		"lawnDrySoft": return decal_mat("lawnDrySoft", "leafy_grass", Color("#8a8a52"), 1.0, 0.0005, 2, 1.0 / 2.3, "lawnDry")
 		"gutterFilm": return decal_mat("gutterFilm", "", Color(0.051, 0.063, 0.071, 0.8), 0.2, 0.0009, 3)
 		"puddle":
 			var lp = _lib("puddle")
@@ -435,6 +457,8 @@ func build(ctx: Dictionary) -> void:
 	tex = ctx.get("tex")
 	q = {"low": 0, "medium": 1}.get(ctx.get("quality", "high"), 2)
 	OFF = ctx.get("off", {})
+	cam_node = ctx.get("camera")
+	drng = RngLib.makeRng("roads-decal" + str(L.seed))
 	NO_WATER = OFF.has("water"); NO_DECALS = OFF.has("decals"); NO_TREES = OFF.has("trees")
 	rng = RngLib.makeRng("roads" + str(L.seed))
 	var mf := FileAccess.open("res://assets/textures/manifest.json", FileAccess.READ)
@@ -463,8 +487,10 @@ func build(ctx: Dictionary) -> void:
 	_section_markings()
 	_section_wear()
 	_section_parking_lots()
+	_section_dressing()
 	_section_park()
 	if not NO_TREES: _section_trees()
+	if q > 0 and not OFF.has("grass"): _build_grass()
 	else: trees = L.park.trees
 	_section_furniture()
 	_section_signals()
@@ -949,7 +975,7 @@ func signalled(x: float, z: float) -> bool:
 	return false
 func rightSign(s: Dictionary, t: float) -> float: return -t if s.axis == "z" else t
 func _section_markings() -> void:
-	var mW := B("markWhite"); var mX := B("crosswalk")
+	var mW := B("markWhite"); var mX := mW  # crosswalk bars share the markings draw (call budget)
 	for s in all_streets:
 		var f := frame(s.axis, s.at, 1); var cs := crossings(s)
 		var segs := []; var a := -WORLD_EDGE; var prevC = null
@@ -1562,6 +1588,12 @@ func _section_trees() -> void:
 		rectXZ(B("path"), f.x - W, f.x + W, f.z - W, f.z + W, L.H.sidewalk + 0.002, 0.45)
 		place(grate, f.x, L.H.sidewalk, f.z, f.get("heading", 0.0))
 		contact(f.x, f.z, 1.0, 0.45)
+	var lv := B("lawnDrySoft")  # fallen leaves under the plane trees (static flecks; r = AO, g = alpha)
+	for t in trees:
+		if t.kind != "plane": continue
+		for k in (40 if q else 12):
+			var a: float = rng.range(0, 6.3); var d: float = sqrt(rng.next()) * t.height * 0.45
+			oquad(lv, t.x + cos(a) * d, t.z + sin(a) * d, cos(a * 3), sin(a * 3), 0.09, 0.07, L.H.lawn + 0.0015, false, Color(0.82, 1.0, 0.0))
 	for name in clusters:  # leaf clusters: one MultiMesh per kind, per-instance colour
 		var list: Array = clusters[name]
 		if list.is_empty(): continue
@@ -1716,7 +1748,7 @@ func _section_furniture() -> void:
 		var cr = CONTACT_R.get(f.kind)
 		if cr != null: contact(f.x, f.z, cr[0], cr[1], -h, cr[2] if cr.size() > 2 else 1.0)
 	# wires between consecutive SP poles + service drops to the facades (own non-casting bucket)
-	var wb := B("metalDark", {"wire": 1})
+	var wb := B("metalDark")  # wires: same non-casting draw as the other dark steel
 	var order := []
 	for f in spPoles: order.append({"f": f, "t": _stadT(f.x, f.z)})
 	order.sort_custom(func(a, b): return a.t < b.t)
@@ -1828,7 +1860,11 @@ func _phase(state, si: int) -> String:
 		s -= c[1]
 	return "all-red"
 
-func update(state, dt: float, _camera = null) -> void:
+func update(state, dt: float, camera = null) -> void:
+	var c3 = camera if camera != null else cam_node
+	if grass_mi != null and c3 != null:
+		var cp: Vector3 = c3.global_position
+		grass_mi.visible = L.stadiumDist(cp.x, cp.z) < LAWN + grass_maxR and cp.y < grass_maxR * 1.5
 	if lens_mm == null: return
 	flash += dt
 	var blinkOff := fmod(flash, 1.0) > 0.5
@@ -1847,6 +1883,339 @@ func update(state, dt: float, _camera = null) -> void:
 		lamp_state[i] = st
 		if c == null: c = Color(0.03, 0.02, 0.015) if l.kind == "ped" else lampColor[l.kind] * 0.03
 		lens_mm.set_instance_color(i, c)
+
+# ============================================================================ 4b. ageing, litter and leaf dressing (A4 / A10)
+## ground decal from the library atlas (oil, tyre, gum, crack, stain, leaves, stencil, patch): 0–1 UV inside a cell
+func decal(kind: String, x: float, z: float, ang: float, hl: float, hw: float, y: float) -> void:
+	if DA.is_empty() or NO_DECALS: return
+	if q == 0 and (drng.next() < 0.5 or absf(x) > CTX_X or absf(z) > CTX_Z): return  # low tier: half, block only
+	var ids = DA.get("kinds", {}).get(kind)
+	if ids == null or ids.is_empty(): return
+	var c: Array = DA.cells[int(ids[floori(drng.next() * ids.size())])]
+	var tx := cos(ang); var tz := sin(ang); var nx := -tz; var nz := tx; var v := []
+	var b := B("groundDecals")
+	for st in [[-1, -1], [1, -1], [1, 1], [-1, 1]]:
+		v.append(b.vert(x + tx * hl * st[0] + nx * hw * st[1], y, z + tz * hl * st[0] + nz * hw * st[1], 0, 1, 0, c[0] if st[0] < 0 else c[2], c[1] if st[1] < 0 else c[3]))
+	b.quad(v[0], v[1], v[2], v[3])
+func walkOK(x: float, z: float) -> bool: return dep(x, z) < 0.002 and L.surfaceAt(x, z) == "sidewalk"
+## contact ribbon: the contact material darkens from the edge line (uv 0.5) to w out (uv 1). samples: [x, z, nx, nz, y]
+func contactRibbon(samples: Array, w0: float, w1: float, k0: float, seed_: float) -> void:
+	if NO_DECALS or samples.size() < 2: return
+	var b := B("contact"); var prev := []
+	for i in samples.size():
+		var sm_: Array = samples[i]
+		var t := seed_ + i * 0.23; var w := w0 + (w1 - w0) * (0.5 + 0.5 * noise1(t)); var k := k0 * (0.7 + 0.3 * noise1(t * 1.9 + 7))
+		var row := [b.vert(sm_[0], sm_[4], sm_[1], 0, 1, 0, 0.5, 0.5, k), b.vert(sm_[0] + sm_[2] * w, sm_[4], sm_[1] + sm_[3] * w, 0, 1, 0, 0.5, 1.0, k)]
+		if not prev.is_empty(): b.quad(prev[0], row[0], row[1], prev[1])
+		prev = row
+static func gocta() -> Dictionary:
+	var g := _g()
+	var P := [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 1, 0), Vector3(0, -1, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]
+	for sx in [0, 1]:
+		for sy in [2, 3]:
+			for sz in [4, 5]:
+				var a: Vector3 = P[sx]; var b: Vector3 = P[sy]; var c: Vector3 = P[sz]
+				var n := (a + b + c).normalized(); var base: int = g.p.size()
+				for p in [a, b, c]: g.p.append(p); g.n.append(n); g.u.append(Vector2(p.x, p.z))
+				if (b - a).cross(c - a).dot(n) > 0: g.i.append_array([base, base + 1, base + 2])
+				else: g.i.append_array([base, base + 2, base + 1])
+	return g
+func _section_dressing() -> void:
+	if tex != null:
+		var at = tex.get("atlas")
+		if at is Dictionary: DA = at.get("groundDecals", {})
+	var r = drng
+	var yRoad := Y_MARK + 0.0025; var yWalk: float = L.H.sidewalk + 0.003
+	for p in L.parking:  # drips where cars sit
+		if not r.chance(0.45): continue
+		decal("oil", p.x + sin(p.heading) * r.range(-1.2, 1.2), p.z + cos(p.heading) * r.range(-1.2, 1.2), r.range(0, 6.3), r.range(0.35, 0.8), r.range(0.3, 0.6), yRoad)
+	for s in near:
+		var f := frame(s.axis, s.at, 1)
+		for c in crossings(s):
+			if absf(c) >= L.STREET_EXTENT: continue
+			for dir in [-1, 1]:
+				for o in [-1.5, -0.5, 0.5, 1.5]:  # oil and tyre polish in the queue before each stop bar
+					var a: float = c + dir * (HW + 8 + r.range(0, 10))
+					var p := fpt(f, a, o * LANE + r.range(-0.3, 0.3))
+					var ang := 0.0 if s.axis == "x" else PI / 2
+					if r.chance(0.7): decal("oil", p.x, p.y, r.range(0, 6.3), r.range(0.4, 0.9), r.range(0.4, 0.7), yRoad)
+					if r.chance(0.5): decal("tyre", p.x, p.y, ang + r.range(-0.1, 0.1), r.range(2, 4), 0.45, yRoad)
+		for side in [-1, 1]:  # sidewalk wear on both sides of the street
+			var a: float = -L.STREET_EXTENT
+			while a < L.STREET_EXTENT:
+				var p := fpt(f, a, side * (HW + r.range(0.6, SWALK - 0.4)))
+				a += r.range(4, 12)
+				if not walkOK(p.x, p.y): continue
+				var k: float = r.next()
+				if k < 0.45: decal("gum", p.x, p.y, r.range(0, 6.3), r.range(0.5, 0.9), r.range(0.5, 0.9), yWalk)
+				elif k < 0.7: decal("crack", p.x, p.y, r.range(0, 6.3), r.range(0.6, 1.3), r.range(0.3, 0.6), yWalk)
+				elif k < 0.85: decal("stain", p.x, p.y, r.range(0, 6.3), r.range(0.5, 1.1), r.range(0.5, 1), yWalk)
+				elif k < 0.92: decal("patch", p.x, p.y, 0.0 if s.axis == "x" else PI / 2, r.range(0.6, 1.2), r.range(0.5, 0.9), yWalk)
+	for d in drains:
+		var tx := 1.0 if d.f.nrm.y != 0 else 0.0
+		var along := 0.0 if tx else PI / 2
+		for lf in [[0.55, 0.22, 0.45], [1.2, 0.18, 0.7], [-0.6, 0.15, 0.35]]:  # leaf litter banked against the grate
+			var lp := fpt(d.f, d.a + d.up * lf[0], lf[1]); decal("leaves", lp.x, lp.y, along + r.range(-0.2, 0.2), lf[2], 0.2, yRoad)
+		if r.chance(0.7):  # "NO DUMPING" stencil on the walk behind the inlet
+			var sp := fpt(d.f, d.a, -1.0)
+			if walkOK(sp.x, sp.y): decal("stencil", sp.x, sp.y, PI / 2 if d.f.nrm.x != 0 else 0.0, 0.45, 0.3, yWalk)
+			var gp := fpt(d.f, d.a + d.up * 1.2, 0.3)
+			decal("stain", gp.x, gp.y, PI / 2 if d.f.nrm.x != 0 else 0.0, 1.0, 0.35, yRoad)
+	for i in 60:  # South Park sidewalks: leaves, gum and stains
+		var rr: float = r.range(ROUT + 0.6, RP - 0.4) if r.chance(0.5) else r.range(LAWN + 0.4, RIN - 0.6)
+		var p: Dictionary = L.stadiumPoint(rr, r.next())
+		if not walkOK(p.x, p.z): continue
+		decal(r.pick(["leaves", "leaves", "gum", "stain", "crack"]), p.x, p.z, r.range(0, 6.3), r.range(0.5, 1), r.range(0.4, 0.9), yWalk)
+	# damp gutter band, grime at building bases, litter and leaves against the edges
+	var litter := []
+	var LITTER_N: float = [0.25, 0.6, 1.0][q]
+	for s in near:
+		for side in [-1, 1]:
+			var fc := frame(s.axis, s.at + side * HW, -side)
+			var fb := frame(s.axis, s.at + side * (HW + SWALK), -side)
+			var nrm: Vector2 = fc.nrm
+			var run := []; var runB := []
+			var aMax: float = (CTX_Z if s.axis == "z" else CTX_X) + HW
+			var a := -aMax
+			while a <= aMax:
+				if not inRoad(s, a) or (s.axis == "z" and side == -signf(s.at) and absf(a) < SWW):
+					contactRibbon(run, 0.3, 0.5, 0.55, s.at + side * 3); contactRibbon(runB, 0.35, 0.6, 0.5, s.at * 2 + side); run = []; runB = []
+					a += 2; continue
+				var p := fpt(fc, a, 0.01); var pb := fpt(fb, a, 0.02)
+				run.append([p.x, p.y, nrm.x, nrm.y, Y_GUTTER + 0.004])
+				if walkOK(pb.x, pb.y): runB.append([pb.x, pb.y, nrm.x, nrm.y, L.H.sidewalk + 0.006])
+				elif not runB.is_empty(): contactRibbon(runB, 0.35, 0.6, 0.5, a); runB = []
+				if r.chance(0.12):
+					var lp := fpt(fc, a, r.range(0.15, 0.3))
+					decal("leaves", lp.x, lp.y, r.range(-0.2, 0.2) if s.axis == "x" else PI / 2 + r.range(-0.2, 0.2), r.range(0.5, 1.2), r.range(0.18, 0.28), yRoad)
+				if r.chance(0.05) and walkOK(pb.x, pb.y):
+					var lp := fpt(fb, a, r.range(0.15, 0.3))
+					decal("leaves", lp.x, lp.y, 0.0 if s.axis == "x" else PI / 2, r.range(0.5, 1), r.range(0.2, 0.3), yWalk)
+				if r.chance(0.07 * LITTER_N):
+					var lp := fpt(fc, a + r.range(-0.7, 0.7), r.range(0.05, 0.3)); litter.append(Vector3(lp.x, L.H.road, lp.y))
+				if r.chance(0.04 * LITTER_N) and walkOK(pb.x, pb.y):
+					var lp := fpt(fb, a + r.range(-0.7, 0.7), r.range(0.05, 0.25)); litter.append(Vector3(lp.x, L.H.sidewalk, lp.y))
+				a += 2
+			contactRibbon(run, 0.3, 0.5, 0.55, s.at + side * 3); contactRibbon(runB, 0.35, 0.6, 0.5, s.at * 2 + side)
+	# South Park St: damp band at both curbs, grime at the outer property line, leaves and litter
+	var n := ceili(L.stadiumLength(ROUT) / 1.5); var outerG := []; var innerG := []; var baseG := []
+	for i in n + 1:
+		var t := float(i) / n
+		var po: Dictionary = L.stadiumPoint(ROUT - 0.01, t); var pi_: Dictionary = L.stadiumPoint(RIN + 0.01, t); var pb: Dictionary = L.stadiumPoint(RP - 0.02, t)
+		var ox: float = po.x - (signf(po.x) * S if absf(po.x) > S else po.x)
+		var lo := Vector2(ox, po.z).length()
+		if lo == 0: lo = 1
+		var ux: float = ox / lo; var uz: float = po.z / lo
+		outerG.append([po.x, po.z, -ux, -uz, Y_GUTTER + 0.004])
+		innerG.append([pi_.x, pi_.z, ux, uz, Y_GUTTER + 0.004])
+		if walkOK(pb.x - ux * 0.1, pb.z - uz * 0.1): baseG.append([pb.x, pb.z, -ux, -uz, L.H.sidewalk + 0.006])
+		elif not baseG.is_empty(): contactRibbon(baseG, 0.35, 0.6, 0.5, i); baseG = []
+		if r.chance(0.1): decal("leaves", po.x - ux * 0.25, po.z - uz * 0.25, atan2(uz, ux) + PI / 2, r.range(0.5, 1.1), 0.22, yRoad)
+		if r.chance(0.07 * LITTER_N): litter.append(Vector3(po.x - ux * r.range(0.05, 0.3), L.H.road, po.z - uz * r.range(0.05, 0.3)))
+		if r.chance(0.05 * LITTER_N): litter.append(Vector3(pi_.x + ux * r.range(0.05, 0.3), L.H.road, pi_.z + uz * r.range(0.05, 0.3)))
+	var okOut := []
+	for g in outerG:
+		if L.surfaceAt(g[0] - signf(g[0]) * 0.3, g[1]) != "road" or absf(g[1]) > SHW + 0.5: okOut.append(g)
+	contactRibbon(okOut, 0.3, 0.5, 0.55, 11); contactRibbon(innerG, 0.3, 0.5, 0.55, 23); contactRibbon(baseG, 0.35, 0.6, 0.5, 31)
+	if not litter.is_empty() and not NO_DECALS:  # crumpled paper, a brown bag, a cup lid: merged into the trim draw (no extra call)
+		var lr = RngLib.makeRng("roads-litter" + str(L.seed))
+		var cols := [Color(0.95, 0.93, 0.88), Color(0.62, 0.48, 0.32), Color(0.85, 0.85, 0.9), Color(0.7, 0.2, 0.15), Color(0.9, 0.9, 0.82)]
+		var g := gocta(); var lb := B("paintVC") if q == 0 else B("trim")
+		for p in litter:
+			lb.geom(g, M(p.x, p.y + 0.015, p.z, lr.range(0, 6.3), lr.range(0.04, 0.1), lr.range(0.02, 0.035), lr.range(0.03, 0.07), lr.range(-0.3, 0.3), lr.range(-0.3, 0.3)), lr.pick(cols))
+		stats["litter"] = litter.size()
+	for l in parkingLots:
+		for k in 14: decal(r.pick(["oil", "oil", "stain", "crack"]), r.range(l.x0 + 1, l.x1 - 1), r.range(l.z0 + 1, l.z1 - 1), r.range(0, 6.3), r.range(0.5, 1.1), r.range(0.4, 0.9), L.H.lot + 0.003)
+	for g in stubInfo:
+		for k in 6:
+			var x: float = g.sx * r.range(S + 20, wedgeEdge - 2); var z: float = g.sz * r.range(ZC + 2, RP - 2)
+			if L.stadiumDist(x, z) > RP + 1: decal(r.pick(["oil", "stain", "crack", "patch"]), x, z, r.range(0, 6.3), r.range(0.6, 1.4), r.range(0.5, 1), L.H.lot + 0.003)
+
+# ============================================================================ 10. grass blades
+## R = blade coverage, G = wear, B = clumps; baked once on the CPU at 0.2 m (one fetch per blade in the shader)
+func grassMask() -> Dictionary:
+	var RES := 0.2; var x0 := -(S + LAWN); var z0 := -LAWN; var w := 2 * (S + LAWN); var h := 2 * LAWN
+	var nx := ceili(w / RES); var nz := ceili(h / RES)
+	var cov := PackedFloat32Array(); cov.resize(nx * nz); var wear := PackedFloat32Array(); wear.resize(nx * nz)
+	var ss := func(a: float, b: float, x: float) -> float:
+		var t := clampf((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
+	var pg: Dictionary = L.park.playground
+	for j in nz:
+		var z := z0 + (j + 0.5) * RES
+		for i in nx:
+			var x := x0 + (i + 0.5) * RES; var o := j * nx + i
+			var sd: float = L.stadiumDist(x, z)
+			if sd > LAWN: continue
+			var c: float = 1.0 - ss.call(LAWN - 0.8 + 0.15 * noise2(x * 0.7, z * 0.7), LAWN - 0.3, sd); var we := 0.0
+			for p in L.park.paths:
+				var horiz: bool = p.z0 == p.z1
+				var t: float = x if horiz else z; var a: float = z - p.z0 if horiz else x - p.x0
+				var t0: float = p.x0 if horiz else p.z0; var t1: float = p.x1 if horiz else p.z1
+				var d := INF
+				if t >= t0 and t <= t1: d = absf(a) - pathEdge(p, t, signf(a) if a != 0 else 1.0)
+				if horiz:
+					for ex in [p.x0, p.x1]: d = minf(d, Vector2(x - ex, z - p.z0).length() - p.width * 0.75)
+				if d > 2.0: continue
+				c *= ss.call(-0.08, 0.05, d + 0.03 * noise2(x * 6, z * 6))
+				we = maxf(we, 1.0 - ss.call(0.05, 0.55 + 0.35 * (noise2(x * 0.9, z * 0.9) * 0.5 + 0.5), d))
+			if x > pg.x0 - 0.3 and x < pg.x1 + 0.3 and z > pg.z0 - 0.3 and z < pg.z1 + 0.3: c = 0.0
+			cov[o] = c; wear[o] = we
+	var stamps := []  # [cx, cz, rx, rz, kind] trunks and bench feet: only the pixels near each
+	for t in trees: stamps.append([t.x, t.z, 1.7, 1.7, 0])
+	for bn in L.park.benches: stamps.append([bn.x, bn.z, 2.2, 1.4, 1])
+	for st in stamps:
+		var cx: float = st[0]; var cz: float = st[1]
+		for j in range(maxi(0, floori((cz - st[3] - z0) / RES)), mini(nz, ceili((cz + st[3] - z0) / RES))):
+			for i in range(maxi(0, floori((cx - st[2] - x0) / RES)), mini(nx, ceili((cx + st[2] - x0) / RES))):
+				var o := j * nx + i; var dx := x0 + (i + 0.5) * RES - cx; var dz := z0 + (j + 0.5) * RES - cz
+				if st[4] == 0:
+					var d := Vector2(dx, dz).length()
+					cov[o] *= ss.call(0.3, 0.75, d); wear[o] = maxf(wear[o], 1.0 - ss.call(0.5, 1.6, d))
+				else:
+					var d := Vector2(dx / 1.4, dz / 0.85).length()
+					cov[o] *= 0.25 + 0.75 * ss.call(0.35, 0.9, d); wear[o] = maxf(wear[o], 1.0 - ss.call(0.6, 1.5, d))
+	var data := PackedByteArray(); data.resize(nx * nz * 4)
+	for j in nz:
+		var z := z0 + (j + 0.5) * RES
+		for i in nx:
+			var x := x0 + (i + 0.5) * RES; var o := j * nx + i
+			var clump := clampf(0.5 + 0.35 * noise2(x * 1.6, z * 1.6) + 0.15 * noise2(x * 5.3, z * 5.3), 0, 1)
+			data[o * 4] = roundi(clampf(cov[o], 0, 1) * 255)
+			data[o * 4 + 1] = roundi(minf(1.0, wear[o] * (0.8 + 0.2 * noise2(x * 3, z * 3))) * 255) if wear[o] > 0 else 0
+			data[o * 4 + 2] = roundi(clump * 255); data[o * 4 + 3] = 255
+	var img := Image.create_from_data(nx, nz, false, Image.FORMAT_RGBA8, data)
+	return {"tex": ImageTexture.create_from_image(img), "rect": Vector4(x0, z0, w, h)}
+
+const GRASS_SHADER := """
+shader_type spatial;
+render_mode cull_disabled, world_vertex_coords, depth_draw_opaque;
+uniform sampler2D mask_tex : filter_linear, repeat_disable;
+uniform vec4 mask_rect;
+uniform sampler2D ground_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform bool has_ground = false;
+uniform vec3 ground_tint = vec3(1.0);
+uniform float ground_inv_tile = 0.5;
+uniform vec3 grass_color : source_color = vec3(0.37, 0.48, 0.23);
+uniform vec3 dry_color : source_color = vec3(0.54, 0.54, 0.32);
+uniform vec2 fade = vec2(9.0, 15.0);
+uniform float lawn_y = 0.0;
+uniform vec3 radii = vec3(4.0, 8.0, 15.0);
+uniform vec3 widths = vec3(0.85, 1.2, 1.8);
+varying float v_r2;
+varying float v_wear;
+varying float v_far;
+varying float v_ty;
+varying vec2 v_w;
+#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+vec3 sp_lin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+vec3 sp_out(vec3 c) { c = max(c, vec3(0.0)); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+#else
+vec3 sp_lin(vec3 c) { return c; }
+vec3 sp_out(vec3 c) { return c; }
+#endif
+float h21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+void vertex() {
+	vec3 cam = INV_VIEW_MATRIX[3].xyz;
+	int lvl = int(VERTEX.z + 0.5);
+	float R = lvl == 0 ? radii.x : (lvl == 1 ? radii.y : radii.z);
+	float prevR = lvl == 0 ? 0.0 : (lvl == 1 ? radii.x : radii.y);
+	float wsc = lvl == 0 ? widths.x : (lvl == 1 ? widths.y : widths.z);
+	float T = R * 2.0;
+	vec2 camMin = cam.xz - R;
+	vec2 w = camMin + mod(UV * T - camMin, T);   // fixed in the world as the tile wraps with the camera
+	float d = length(w - cam.xz);
+	float fadeIn = prevR < 0.5 ? 1.0 : smoothstep(prevR * 0.8, prevR * 1.1, d);
+	float fadeOut = 1.0 - smoothstep(R * 0.82, R, d);
+	vec4 mk = textureLod(mask_tex, (w - mask_rect.xy) / mask_rect.zw, 0.0);
+	float s = mk.r * fadeIn * fadeOut * (1.0 - smoothstep(fade.x, fade.y, d));
+	float r1 = UV2.x, r2 = fract(UV2.x * 57.31), r3 = fract(UV2.x * 131.7);
+	float hgt = (r2 * 0.14 + 0.07) * s * mix(0.55, 1.45, mk.b) * mix(1.0, 0.4, mk.g) * mix(0.8, 1.15, fract(sin(w.x * 0.31 + w.y * 0.47) * 4373.1));
+	float wid = wsc * 0.036 * sqrt(s);
+	float ang = r1 * 81.7; float ca = cos(ang), sa = sin(ang);
+	float ly = VERTEX.y, lx = VERTEX.x;
+	float ph = TIME * 1.9 + w.x * 0.33 + w.y * 0.21;
+	float gust = sin(TIME * 0.55 + w.x * 0.045 + w.y * 0.03) * 0.5 + 0.5;
+	float bend = ly * ly * hgt * (sin(ph) * 0.18 + gust * 0.45 + (r3 - 0.5) * 0.5);
+	float lean = (r3 - 0.5) * 0.6 * ly * ly * hgt;
+	VERTEX = vec3(w.x + lx * wid * ca + bend * 0.82 + lean * sa, lawn_y + ly * hgt - abs(bend) * 0.15, w.y + lx * wid * sa + bend * 0.57 - lean * ca);
+	NORMAL = normalize(vec3(-sa * 0.55, 0.8, ca * 0.55));   // blade-facing, tilted up: lit from the side, not flooded by the sky
+	v_r2 = r2; v_wear = mk.g; v_far = smoothstep(fade.x * 0.6, fade.y, d); v_ty = ly; v_w = w;
+}
+void fragment() {
+	float vP = vnoise(v_w * 0.18);
+	vec3 grass_c = sp_lin(grass_color), dry_c = sp_lin(dry_color);
+	vec3 base = mix(grass_c * vec3(0.78, 0.8, 0.7), grass_c * vec3(1.02, 0.96, 0.82), vP);
+	vec3 dryB = mix(base, dry_c, smoothstep(0.7, 1.0, v_r2) * 0.6);   // JS 0.9: the warmer Godot sun turns straw orange
+	vec3 blade = mix(dryB, mix(dry_c, dry_c * vec3(0.85, 0.75, 0.6), v_r2), smoothstep(0.15, 0.85, v_wear) * 0.8);
+	vec3 ground = blade;
+	if (has_ground) {
+		ground = sp_lin(texture(ground_tex, vec2(v_w.x, -v_w.y) * ground_inv_tile).rgb) * ground_tint;
+		float wn = vnoise(v_w * 0.09) * 2.0 - 1.0 + (vnoise(v_w * 0.45) * 2.0 - 1.0) * 0.3;
+		ground = mix(ground, ground * dry_c / max(grass_c, vec3(0.02)), smoothstep(0.25, 0.6, wn) * 0.8);
+	}
+	// root in the blades' own shade; Godot's sun / sky light the thin blades harder than the JS build, so the
+	// tip boost is dropped and the root kept darker (calibrated to the JS lawn luma)
+	vec3 root = mix(ground * 0.55, blade * 0.35, 0.3);
+	vec3 tip = mix(blade * vec3(0.95, 0.95, 0.8), ground, 0.5);
+	ALBEDO = sp_out(mix(mix(root, tip, pow(v_ty, 0.8)), ground, v_far));
+	ROUGHNESS = 0.8;
+	SPECULAR = 0.2;
+}
+"""
+## nested rings around the camera: [outer radius m, blades, width scale]; high 48k, medium 27k, low none (as JS).
+## One triangle per blade, all in one mesh (one draw); the shader wraps each ring's tile around the camera.
+func _build_grass() -> void:
+	var LEVELS: Array = [[], [[4.0, 10000, 0.95], [8.0, 9000, 1.3], [13.0, 8000, 2.0]], [[4.0, 18000, 0.85], [8.0, 15000, 1.2], [15.0, 15000, 1.8]]][q]
+	var FADE: Vector2 = [Vector2.ZERO, Vector2(8, 13), Vector2(9, 15)][q]
+	var N := 0
+	for l in LEVELS: N += l[1]
+	var P := PackedVector3Array(); P.resize(N * 3)
+	var U := PackedVector2Array(); U.resize(N * 3)
+	var U2 := PackedVector2Array(); U2.resize(N * 3)
+	var gr = RngLib.makeRng("roads-grass" + str(L.seed))
+	var i := 0
+	for li in LEVELS.size():
+		for k in LEVELS[li][1]:
+			var uv := Vector2(gr.next(), gr.next()); var r1 := Vector2(gr.next(), 0)
+			P[i * 3] = Vector3(-0.5, 0, li); P[i * 3 + 1] = Vector3(0, 1, li); P[i * 3 + 2] = Vector3(0.5, 0, li)
+			for c in 3: U[i * 3 + c] = uv; U2[i * 3 + c] = r1
+			i += 1
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = P; arr[Mesh.ARRAY_TEX_UV] = U; arr[Mesh.ARRAY_TEX_UV2] = U2
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mesh.custom_aabb = AABB(Vector3(-2000, -50, -2000), Vector3(4000, 100, 4000))
+	var gm := grassMask()
+	var sh := Shader.new(); sh.code = GRASS_SHADER
+	var m := ShaderMaterial.new(); m.shader = sh; m.resource_name = "grass"
+	m.set_shader_parameter("mask_tex", gm.tex); m.set_shader_parameter("mask_rect", gm.rect)
+	m.set_shader_parameter("fade", FADE); m.set_shader_parameter("lawn_y", float(L.H.lawn))
+	var rs := Vector3(LEVELS[0][0], LEVELS[1][0], LEVELS[2][0]); var ws := Vector3(LEVELS[0][2], LEVELS[1][2], LEVELS[2][2])
+	m.set_shader_parameter("radii", rs); m.set_shader_parameter("widths", ws)
+	if tex != null and tex.get("uniforms") is Dictionary:
+		var un: Dictionary = tex.uniforms
+		if un.has("grassColor"): m.set_shader_parameter("grass_color", un.grassColor.value)
+		if un.has("grassDryColor"): m.set_shader_parameter("dry_color", un.grassDryColor.value)
+	var lawnM = _lib("lawn")
+	if lawnM is ShaderMaterial and lawnM.get_shader_parameter("albedo_tex") != null:
+		m.set_shader_parameter("has_ground", true)
+		m.set_shader_parameter("ground_tex", lawnM.get_shader_parameter("albedo_tex"))
+		var tn = lawnM.get_shader_parameter("tint")
+		if tn is Color: tn = Vector3(tn.r, tn.g, tn.b)
+		if tn is Vector3: m.set_shader_parameter("ground_tint", tn)
+		var it = lawnM.get_shader_parameter("inv_tile")
+		if it != null: m.set_shader_parameter("ground_inv_tile", float(it))
+	grass_mi = MeshInstance3D.new()
+	grass_mi.name = "grass"; grass_mi.mesh = mesh; grass_mi.material_override = m
+	grass_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(grass_mi)
+	grass_maxR = LEVELS[-1][0]
+	if cam_node != null:
+		var cp := cam_node.global_position
+		grass_mi.visible = L.stadiumDist(cp.x, cp.z) < LAWN + grass_maxR and cp.y < grass_maxR * 1.5
+	stats["grass"] = {"blades": N, "tris": N}
 
 # ============================================================================ upload
 func _upload(P: PackedVector3Array, N: PackedVector3Array, U: PackedVector2Array, C: PackedColorArray, I: PackedInt32Array, m: Material) -> ArrayMesh:

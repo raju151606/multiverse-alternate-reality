@@ -26,3 +26,5 @@
 | 2026-12-28 | sim (cost) | Full GDScript sim step is 3.2 ms avg / 3.7 ms p95 (traffic 1.6 + peds 1.5) against ~1.2 ms in JS: about 19% of a 60 Hz frame | recorded openly (Judge B); GDScript is slower than V8 for this kind of loop | CPU time |
 | 2026-12-28 | memory tool | Headline "ours" = engine static + video memory; empty-scene baselines per renderer; quality manager off (--off=qm); pipeline counts logged; audio Dummy | a like-for-like comparison: on software drivers ~15–19 MB per compiled pipeline is the driver's, not the game's | — |
 | 2026-12-28 | export | Web ships desktop texture formats only; export/.gdignore so exports are never imported | index.pck was 69 MB with S3TC + ETC2 | phones on web get uncompressed fallback |
+| 2026-12-28 | roads | Grass: one mesh, one triangle per blade, wrapped around the camera in the shader (48k high, 27k medium, none on low), hidden off the lawn, no shadows; blades calibrated darker for Godot's sun | same method as roads.mjs, one draw | +~5 MB buffers on high |
+| 2026-12-28 | roads | Ageing, litter and leaf dressing ported; litter, crosswalk bars and wires share existing draws | stay inside 48/74 calls | — |
