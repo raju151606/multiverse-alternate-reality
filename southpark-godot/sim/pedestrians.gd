@@ -839,3 +839,11 @@ func step(dt: float, world) -> void:
 		var dh := want - HD[i]; dh = atan2(sin(dh), cos(dh))
 		var maxT := 5 * dt; HD[i] += clampf(dh, -maxT, maxT)
 		syncOut(i)
+
+## Drops every reference this object holds (layout, rng, graph, spots, peds). There are no RefCounted cycles here
+## (graph links are int indices, nothing points back at this object), so this is not needed to free it; it exists
+## so world.gd can call it on teardown like traffic.dispose(). Safe to call twice; the object is unusable after it.
+func dispose() -> void:
+	layout = null; rng = null; busStop = null
+	nodes.clear(); edges.clear(); spots.clear(); doors.clear(); doorNodes.clear(); portalNodes.clear(); ob.clear(); obCells.clear()
+	peds.clear(); graph = {}
