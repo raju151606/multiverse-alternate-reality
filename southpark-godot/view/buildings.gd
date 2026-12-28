@@ -526,7 +526,7 @@ func _bake_signs() -> void:
 	var fmt := -1
 	if RenderingServer.has_os_feature("s3tc"): fmt = Image.COMPRESS_S3TC
 	elif RenderingServer.has_os_feature("etc2"): fmt = Image.COMPRESS_ETC2
-	if fmt >= 0: img.compress(fmt, Image.COMPRESS_SOURCE_SRGB)
+	if fmt >= 0 and OS.has_feature("editor"): img.compress(fmt, Image.COMPRESS_SOURCE_SRGB)
 	sign_bytes = img.get_data_size()
 	sign_mat.set_shader_parameter("atlas", ImageTexture.create_from_image(img))
 	print("BUILDINGS_ATLAS ", img.get_width(), "x", img.get_height(), " fmt ", img.get_format(), " bytes ", sign_bytes)
