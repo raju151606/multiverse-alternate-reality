@@ -1,0 +1,111 @@
+// Memory comparison: the three.js browser build vs the Godot build (desktop and, when exported, web).
+// Same machine, same window size, same scripted play: load, walk and run for --secs seconds, sample every second.
+// Usage: node tools/memory.mjs [--secs=40] [--q=high] [--w=1280 --h=720] [--only=three,godot,godotweb] [--out=/abs/file.json]
+//
+// What is measured (all in MB):
+//   rss     resident memory of every process the game uses, summed (browser: browser + page + GPU process + helpers)
+//   pss     the same, but memory shared between processes is split fairly (Linux /proc/<pid>/smaps_rollup)
+//   jsHeap  (browser) JavaScript heap in use, from the DevTools protocol
+//   engine  (Godot) Godot's own counters: static memory, video memory, textures, buffers
+// On this machine there is no graphics card: the software driver keeps "GPU memory" in ordinary RAM, so it is
+// counted in rss for both builds. On a real PC part of it moves to the graphics card instead.
+import { createRequire } from 'node:module';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { spawn, execSync } from 'node:child_process';
+const require = createRequire('/home/user/multiverse-alternate-reality/southpark/');
+const { chromium } = require('playwright');
+
+const opt = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('--')).map(a => { const [k, v] = a.slice(2).split('='); return [k, v ?? '1']; }));
+const SECS = +(opt.secs || 40), Q = opt.q || 'high', W = +(opt.w || 1280), H = +(opt.h || 720);
+const ONLY = new Set((opt.only || 'three,godot,godotweb').split(','));
+const ROOT = '/home/user/multiverse-alternate-reality';
+const GODOT = process.env.GODOT || '/usr/local/bin/godot';
+const MB = kb => +(kb / 1024).toFixed(1);
+
+// ---- /proc helpers
+const children = pid => { try { return readFileSync(`/proc/${pid}/task/${pid}/children`, 'utf8').trim().split(/\s+/).filter(Boolean).map(Number); } catch { return []; } };
+const tree = pid => { const out = [pid]; for (const c of children(pid)) out.push(...tree(c)); return out; };
+function memOf(pids) {
+  let rss = 0, pss = 0;
+  for (const p of pids) {
+    try { const s = readFileSync(`/proc/${p}/status`, 'utf8'); rss += +(s.match(/VmRSS:\s+(\d+)/)?.[1] || 0); } catch {}
+    try { const s = readFileSync(`/proc/${p}/smaps_rollup`, 'utf8'); pss += +(s.match(/^Pss:\s+(\d+)/m)?.[1] || 0); } catch {}
+  }
+  return { rss: MB(rss), pss: MB(pss), procs: pids.length };
+}
+const summarize = samples => {
+  const k = ['rss', 'pss'], o = {};
+  for (const key of k) { const v = samples.map(s => s[key]); o[key + 'Peak'] = Math.max(...v); o[key + 'Avg'] = +(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1); o[key + 'End'] = v[v.length - 1]; }
+  return o;
+};
+// a fixed play script: walk forward, turn right, run, walk back toward spawn. Same for every build.
+const PLAN = [['KeyW', 6], ['KeyD', 3], ['ShiftLeft+KeyW', 6], ['KeyA', 3], ['KeyW', 6], ['KeyS', 4], ['KeyT', 0], ['KeyW', 6]];
+
+async function playBrowser(page, secs, samplePids) {
+  const samples = []; const t0 = Date.now(); let step = 0, next = 0;
+  while ((Date.now() - t0) / 1000 < secs) {
+    const el = (Date.now() - t0) / 1000;
+    if (el >= next && step < PLAN.length) {
+      const [keys, dur] = PLAN[step++]; const ks = keys.split('+');
+      if (dur === 0) await page.keyboard.press(ks[0]);
+      else { for (const k of ks) await page.keyboard.down(k); setTimeout(async () => { for (const k of ks) await page.keyboard.up(k).catch(() => {}); }, dur * 1000); }
+      next = el + dur;
+    }
+    samples.push({ t: +el.toFixed(1), ...memOf(samplePids()) });
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  return samples;
+}
+
+async function browserRun(label, dir, query) {
+  const { serve } = await import(`${ROOT}/southpark/tools/serve.mjs`);
+  const { server, url } = await serve(dir);
+  const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu', '--enable-precise-memory-info'] });
+  // all chromium processes started for this run: descendants of this node process that are chrome
+  const pids = () => tree(process.pid).filter(p => p !== process.pid && (() => { try { return /chrom/i.test(readFileSync(`/proc/${p}/cmdline`, 'utf8')); } catch { return false; } })());
+  const base = memOf(pids());
+  const page = await browser.newPage({ viewport: { width: W, height: H } });
+  const cdp = await page.context().newCDPSession(page);
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const t0 = Date.now();
+  await page.goto(url + query);
+  await page.waitForFunction(() => window.__ready || window.__godotReady, null, { timeout: 300000 }).catch(() => errors.push('never ready'));
+  const loadS = +((Date.now() - t0) / 1000).toFixed(1);
+  const afterLoad = memOf(pids());
+  await page.mouse.click(W / 2, H / 2).catch(() => {});
+  const samples = await playBrowser(page, SECS, pids);
+  const heap = await cdp.send('Runtime.getHeapUsage').catch(() => null);
+  const info = await page.evaluate(() => window.__stats || null).catch(() => null);
+  await browser.close(); server.close();
+  return { label, loadS, browserEmpty: base, afterLoad, ...summarize(samples), jsHeapUsedMB: heap ? MB(heap.usedSize / 1024) : null, jsHeapTotalMB: heap ? MB(heap.totalSize / 1024) : null, gameStats: info, samples, errors };
+}
+
+async function godotDesktopRun() {
+  const proj = `${ROOT}/southpark-godot`;
+  const child = spawn('xvfb-run', ['-a', '-s', `-screen 0 ${W}x${H}x24`, GODOT, '--path', proj, '--rendering-driver', 'vulkan', '--resolution', `${W}x${H}`, '--', `--q=${Q}`, '--autoplay', `--memlog=${SECS}`], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = ''; child.stdout.on('data', d => out += d); child.stderr.on('data', d => out += d);
+  const t0 = Date.now(); const samples = []; let loadS = null;
+  const godotPid = () => tree(child.pid).find(p => { try { return /godot/i.test(readFileSync(`/proc/${p}/comm`, 'utf8')) || /Godot_v/.test(readFileSync(`/proc/${p}/cmdline`, 'utf8')); } catch { return false; } });
+  while (Date.now() - t0 < (SECS + 300) * 1000 && child.exitCode === null) {
+    if (loadS === null && /READY/.test(out)) loadS = +((Date.now() - t0) / 1000).toFixed(1);
+    const gp = godotPid();
+    if (gp && loadS !== null) samples.push({ t: +((Date.now() - t0) / 1000).toFixed(1), ...memOf(tree(gp)) });
+    await new Promise(r => setTimeout(r, 1000));
+  }
+  if (child.exitCode === null) child.kill('SIGKILL');
+  const engine = [...out.matchAll(/^MEM (.*)$/gm)].map(m => JSON.parse(m[1]));
+  return { label: 'Godot desktop (Forward+)', loadS, ...(samples.length ? summarize(samples) : {}), engine: engine.at(-1) || null, samples, log: out.split('\n').filter(l => /ERROR|SCRIPT/.test(l)).slice(0, 10) };
+}
+
+const results = [];
+if (ONLY.has('three')) {
+  execSync('node build.mjs', { cwd: `${ROOT}/southpark`, stdio: 'ignore', env: { ...process.env, SP_OUT: '/tmp/claude-0/s/968863670142/scratchpad/mem/three/' } });
+  results.push(await browserRun('three.js in Chromium (WebGL2)', '/tmp/claude-0/s/968863670142/scratchpad/mem/three/', `?gl=1&q=${Q}`));
+}
+if (ONLY.has('godot')) results.push(await godotDesktopRun());
+if (ONLY.has('godotweb') && existsSync(`${ROOT}/southpark-godot/export/web/index.html`)) results.push(await browserRun('Godot web export in Chromium (Compatibility)', `${ROOT}/southpark-godot/export/web/`, `?q=${Q}`));
+const out = opt.out || '/tmp/claude-0/s/968863670142/scratchpad/mem/memory.json';
+mkdirSync(out.replace(/\/[^/]*$/, ''), { recursive: true });
+writeFileSync(out, JSON.stringify({ when: new Date().toISOString(), secs: SECS, quality: Q, size: `${W}x${H}`, results }, null, 2));
+for (const r of results) console.log(`${r.label}: load ${r.loadS}s · RSS peak ${r.rssPeak} MB avg ${r.rssAvg} · PSS peak ${r.pssPeak} MB avg ${r.pssAvg}` + (r.jsHeapUsedMB != null ? ` · JS heap ${r.jsHeapUsedMB} MB` : '') + (r.errors?.length ? ` · errors: ${r.errors.slice(0, 2).join(' | ')}` : ''));
+console.log('written', out);

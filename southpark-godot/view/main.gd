@@ -3,7 +3,7 @@
 ##
 ## Command line (after `--`): --q=low|medium|high  --t=HH:MM  --seed=N  --cam=<name>  --pause  --off=a,b
 ##   --shot --out=/abs/dir [--name=file] [--seq=N --every=ms] [--frames=N]   (save PNG + stats JSON, then quit)
-##   --play=<script.json>  (scripted key input for tests; see tools/)
+##   --autoplay  (the fixed play script tools/memory.mjs also uses for the browser build)  --memlog=SECS (print MEM json each second, quit after SECS)
 extends Node3D
 
 const FIXED_DT := 1.0 / 60.0
@@ -36,6 +36,10 @@ var toast_t := 0.0
 var help_t := -1.0
 var help_moved := false
 var shot := {}
+const PLAN := [["W", 6], ["D", 3], ["RW", 6], ["A", 3], ["W", 6], ["S", 4], ["T", 0], ["W", 6]]  # same as tools/memory.mjs
+var autoplay_t := -1.0
+var memlog_t := 0.0
+var memlog_secs := 0.0
 static var resume = null       # survives the scene reload on Q (keeps place and clock)
 
 func _ready() -> void:
@@ -119,6 +123,20 @@ func _unhandled_input(e: InputEvent) -> void:
 
 func _read_input() -> void:
 	var f := 0.0; var s := 0.0
+	if autoplay_t >= 0.0:
+		var cum := 0.0; var key := ""
+		for step in PLAN:
+			if step[1] == 0:  # a key press (T) at this point of the timeline
+				if autoplay_t >= cum and not input.get("_tdone", false): input.fastTime = true; input["_tdone"] = true
+				continue
+			if autoplay_t < cum + step[1]: key = step[0]; break
+			cum += step[1]
+		f = 1.0 if key in ["W", "RW"] else (-1.0 if key == "S" else 0.0)
+		s = 1.0 if key == "D" else (-1.0 if key == "A" else 0.0)
+		var fx0 := -sin(cam.yaw); var fz0 := -cos(cam.yaw)
+		input.moveX = fx0 * f - fz0 * s; input.moveZ = fz0 * f + fx0 * s
+		input.run = key == "RW"; in_f = f; in_s = s
+		return
 	if Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP): f += 1
 	if Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN): f -= 1
 	if Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT): s += 1
@@ -193,6 +211,19 @@ func _process(delta: float) -> void:
 	frames += 1
 	_collect_stats()
 	if not shot.is_empty(): _shot_step(dt)
+	if frames == 8:
+		print("READY")
+		if args.has("autoplay"): autoplay_t = 0.0
+		if args.has("memlog"): memlog_secs = float(args.memlog)
+	if autoplay_t >= 0.0: autoplay_t += dt
+	if memlog_secs > 0.0:
+		memlog_t += dt
+		if memlog_t >= 1.0 or memlog_secs <= 0.0:
+			memlog_t = 0.0
+			var rep := memory_report(); rep["calls"] = stats.calls; rep["fps"] = stats.fps
+			print("MEM ", JSON.stringify(rep))
+		memlog_secs -= dt
+		if memlog_secs <= 0.0: get_tree().quit()
 
 func _collect_stats() -> void:
 	stats["frames"] = frames
