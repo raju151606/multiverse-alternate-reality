@@ -1,0 +1,10 @@
+ext/vendor/
+ext/build/
+ext/**/*.os
+ext/**/*.o
+export/
+godot/.godot/
+godot/bin/*.so
+godot/bin/*.dll
+godot/bin/*.framework/lib*
+godot/bin/*.framework/_CodeSignature/
