@@ -58,7 +58,7 @@ const fin = modules.find(m => m.name === 'finishing') || {};
 // the game layer (Luis Delgado's life, phase2/slice1-cafe) is its own file, loaded once the street is up
 let game = null;
 if (!params.has('shot') && !params.has('nogame')) {
-  try { game = await (await import(new URL('game.js', location.href).href)).startGame({ world, camera, THREE, toast: m => toast(m), resumed: !!resume }); }
+  try { game = await (await import(new URL('game.js', location.href).href)).startGame({ world, camera, THREE, scene, renderer, tex, buildings: modules.find(m => m.name === 'buildings')?.group, toast: m => toast(m), resumed: !!resume }); }
   catch (e) { console.error('[game]', e); }
 }
 window.__game = game; window.__world = world; // read by tools and browser tests
@@ -190,20 +190,24 @@ function updateCamera(dt) {
   const k = Math.min(1, dt * 10);
   cam.x += (tx - cam.x) * k; cam.y += (ty - cam.y) * k; cam.z += (tz - cam.z) * k;
   let dist = cam.dist;
+  // indoors (game layer): rooms are small, so the camera comes in closer and stays under the ceiling
+  const lim = game?.camLimit?.() ?? null;
+  const near = lim ? 0.45 : 1.2; // indoors a wall may pull the camera right up to the shoulder
   // pull the camera in rather than through walls (physics ray from the head toward the camera)
   const dx = Math.sin(cam.yaw) * Math.cos(cam.pitch), dy = Math.sin(cam.pitch), dz = Math.cos(cam.yaw) * Math.cos(cam.pitch);
   // three rays (centre and ±0.35 m to the sides) so the camera doesn't graze a pole or a bay edge
   for (const side of [0, 0.35, -0.35]) {
     const ox = cam.x + Math.cos(cam.yaw) * side, oz = cam.z - Math.sin(cam.yaw) * side;
     const h1 = world.raycast(ox, cam.y, oz, dx, dy, dz, cam.dist + 0.3), h2 = rayBoxes(ox, cam.y, oz, dx, dy, dz, cam.dist + 0.3);
-    for (const hit of [h1, h2]) if (hit !== null) dist = Math.min(dist, Math.max(1.2, hit - 0.3));
+    for (const hit of [h1, h2]) if (hit !== null) dist = Math.min(dist, Math.max(near, hit - 0.3));
   }
+  if (lim) dist = Math.min(dist, lim.dist);
   camDist += (dist - camDist) * Math.min(1, dt * (dist < camDist ? 20 : 3));
   dist = camDist;
   const lift = Math.max(0, (cam.dist - dist) / cam.dist) * 0.45; // up to +0.45 m when the wall pulls the camera in
   camera.position.set(
     cam.x + Math.sin(cam.yaw) * Math.cos(cam.pitch) * dist,
-    Math.max(world.layout.groundHeight(cam.x, cam.z) + 0.4, cam.y + lift + Math.sin(cam.pitch) * dist),
+    Math.min(lim ? lim.ceil : 1e9, Math.max(world.layout.groundHeight(cam.x, cam.z) + 0.4, cam.y + lift + Math.sin(cam.pitch) * dist)),
     cam.z + Math.cos(cam.yaw) * Math.cos(cam.pitch) * dist);
   camera.lookAt(cam.x, cam.y + 0.1, cam.z);
   if (camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); }

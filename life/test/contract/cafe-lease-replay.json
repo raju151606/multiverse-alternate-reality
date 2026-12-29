@@ -2,7 +2,7 @@
  "schema": "life-contract",
  "version": 1,
  "name": "cafe-lease-replay",
- "description": "The café-lease slice (life-1 rules, all six systems): moving, reading, sleeping, a shift, every kind of conversation the player starts, a till theft, an off-block trip, refusals, and eight days of people acting on their own. Every engine must reproduce expected exactly.",
+ "description": "The café-lease slice (life-1 rules, all six systems): moving, reading, sleeping, a shift, every kind of conversation the player starts, a till theft, an off-block trip, refusals, buying, serving, sitting, furniture, doors forced (interiors), and eight days of people acting on their own. Every engine must reproduce expected exactly.",
  "initial": "../../scenarios/cafe-lease.json",
  "seed": 1968,
  "inputs": [
@@ -56,7 +56,8 @@
     "by": {
      "kind": "player"
     },
-    "to": "place:delgado-flat"
+    "to": "place:cafe",
+    "room": "f0.back"
    }
   },
   {
@@ -73,7 +74,85 @@
    }
   },
   {
-   "advance": 258
+   "advance": 8
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:cafe",
+    "room": "f0.front"
+   }
+  },
+  {
+   "action": {
+    "verb": "force",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:cafe",
+    "door": "d.back"
+   }
+  },
+  {
+   "action": {
+    "verb": "open",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "fixture": "f0.front.chair1"
+   }
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:delgado-flat"
+   }
+  },
+  {
+   "advance": 10
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:delgado-flat",
+    "room": "f1.rear"
+   }
+  },
+  {
+   "action": {
+    "verb": "sit",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "fixture": "f1.rear.single-bed1"
+   }
+  },
+  {
+   "action": {
+    "verb": "stand",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    }
+   }
+  },
+  {
+   "advance": 240
   },
   {
    "action": {
@@ -99,7 +178,51 @@
    }
   },
   {
+   "action": {
+    "verb": "buy",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "ware": "latte"
+   }
+  },
+  {
    "advance": 10
+  },
+  {
+   "action": {
+    "verb": "buy",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "ware": "latte"
+   }
+  },
+  {
+   "action": {
+    "verb": "sit",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "fixture": "f0.front.chair2"
+   }
+  },
+  {
+   "advance": 4
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:cafe",
+    "room": "f0.counter"
+   }
   },
   {
    "action": {
@@ -113,7 +236,58 @@
    }
   },
   {
-   "advance": 15
+   "advance": 1
+  },
+  {
+   "action": {
+    "verb": "serve",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    }
+   }
+  },
+  {
+   "advance": 4
+  },
+  {
+   "action": {
+    "verb": "use",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "fixture": "f0.counter.espresso1"
+   }
+  },
+  {
+   "advance": 3
+  },
+  {
+   "action": {
+    "verb": "open",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "fixture": "f0.counter.till1"
+   }
+  },
+  {
+   "advance": 2
+  },
+  {
+   "action": {
+    "verb": "close",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "fixture": "f0.counter.till1"
+   }
+  },
+  {
+   "advance": 1
   },
   {
    "action": {
@@ -283,10 +457,103 @@
    }
   },
   {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:eleanor-flat",
+    "room": "f0.bedroom"
+   }
+  },
+  {
+   "action": {
+    "verb": "take-item",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "item": "holding:frank-letter"
+   }
+  },
+  {
    "advance": 30
   },
   {
-   "advance": 5580
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:street"
+   }
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:halloran-office"
+   }
+  },
+  {
+   "action": {
+    "verb": "force",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:halloran-office",
+    "door": "d.street"
+   }
+  },
+  {
+   "advance": 4
+  },
+  {
+   "action": {
+    "verb": "go",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "to": "place:halloran-office"
+   }
+  },
+  {
+   "action": {
+    "verb": "take-item",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "fixture": "f0.reception.chair1"
+   }
+  },
+  {
+   "advance": 3
+  },
+  {
+   "action": {
+    "verb": "put",
+    "actor": "person:luis",
+    "by": {
+     "kind": "player"
+    },
+    "item": "holding:fx-lot-sp-s-5-f0.reception.chair1",
+    "x": 300,
+    "z": 300
+   }
+  },
+  {
+   "advance": 23
+  },
+  {
+   "advance": 5550
   },
   {
    "action": {
@@ -304,9 +571,9 @@
   }
  ],
  "expected": {
-  "hash": "7c685fbde8b5fd7f",
-  "events": 361,
+  "hash": "a30bc88ddd49b160",
+  "events": 393,
   "t": 32220,
-  "totalCents": 1103329080
+  "totalCents": 1103329590
  }
 }

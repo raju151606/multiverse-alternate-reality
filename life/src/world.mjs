@@ -15,10 +15,11 @@ import { runScheduled } from './history.mjs';
 import { M0_RULES } from './rules-m0.mjs';
 import { LIFE_RULES, LIFE_PARAMS } from './rules-life.mjs';
 import { LIFE_OUTCOMES } from './life-actions.mjs';
+import { INTERIOR_OUTCOMES } from './interiors/verbs.mjs';
 import { runSystems, initSystems } from './systems.mjs';
 
 // looked up at call time: the life modules import this one back (no top-level use across the cycle)
-const outcomeFn = name => OUTCOMES[name] ?? LIFE_OUTCOMES[name];
+const outcomeFn = name => OUTCOMES[name] ?? LIFE_OUTCOMES[name] ?? INTERIOR_OUTCOMES[name];
 import { parseISO } from './clock.mjs';
 
 export const SCHEMA_VERSION = 1;
@@ -31,7 +32,9 @@ const COLLECTIONS = {
 };
 const ACTION_FIELDS = ['verb', 'actor', 'to', 'from', 'cents', 'item', 'knowledge', 'minutes', 'by', 'ai', 'causes', 'note',
   // life-1 (slice) fields: conversation acts and context actions
-  'act', 'topic', 'claim', 'request', 'party', 'sign', 'offer', 'answer', 'approach', 'until'];
+  'act', 'topic', 'claim', 'request', 'party', 'sign', 'offer', 'answer', 'approach', 'until',
+  // interiors: rooms, furniture, doors, what is bought
+  'room', 'fixture', 'spot', 'door', 'ware', 'x', 'z', 'rot'];
 
 function fail(msg) { throw new Error('createWorld: ' + msg); }
 

@@ -582,7 +582,7 @@ export async function build(ctx) {
   function update(state, dt) {
     if (!shadowMode && !off?.has('shadow')) enableShadowLayer();
     // named people of the life simulation (game layer, state.named) take the last places in the pool
-    const peds = state.named?.length ? state.peds.slice(0, MAXI - Math.min(state.named.length, 10)).concat(state.named.slice(0, 10)) : state.peds, n = Math.min(peds.length, MAXI);
+    const peds = state.named?.length ? state.peds.slice(0, MAXI - Math.min(state.named.length, 36)).concat(state.named.slice(0, 36)) : state.peds, n = Math.min(peds.length, MAXI);
     camera.updateMatrixWorld();
     pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pv);
     const cx = camera.position.x, cz = camera.position.z, cy = camera.position.y;
@@ -613,7 +613,7 @@ export async function build(ctx) {
     ord.sort((a, b) => dists[a] - dists[b]);
     let nNear = 0, nMid = 0, nFar = 0; nBlob = 0;
     // the player is always drawn with the near body
-    write(lods[0], nNear++, playerPed, pl.x, pl.y, pl.z, pl.heading, pl.moving ? 'walk' : 'stand', pl.moving ? pl.speed : 0, phase[MAXI]);
+    write(lods[0], nNear++, playerPed, pl.x, pl.y, pl.z, pl.heading, pl.moving ? 'walk' : (pl.pose ?? 'stand'), pl.moving ? pl.speed : 0, phase[MAXI]);
     for (let k = 0; k < m; k++) {
       const i = ord[k], p = peds[i], d = Math.sqrt(dists[i]);
       if (d < TIERS.near && nNear < lods[0].max) write(lods[0], nNear++, p, p.x, p.y, p.z, p.heading, p.pose, p.speed, phase[i]);
@@ -625,7 +625,7 @@ export async function build(ctx) {
     // shadow proxy: everyone near the player/camera, visible or not (shadows fall into view from off-screen)
     let nSh = 0;
     if (shadowMode === 1) {
-      write(shadowLod, nSh++, playerPed, pl.x, pl.y, pl.z, pl.heading, pl.moving ? 'walk' : 'stand', pl.moving ? pl.speed : 0, phase[MAXI]);
+      write(shadowLod, nSh++, playerPed, pl.x, pl.y, pl.z, pl.heading, pl.moving ? 'walk' : (pl.pose ?? 'stand'), pl.moving ? pl.speed : 0, phase[MAXI]);
       for (let i = 0; i < n && nSh < shadowLod.max; i++) {
         const p = peds[i];
         if (!p.active) continue;

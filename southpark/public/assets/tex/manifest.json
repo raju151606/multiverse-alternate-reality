@@ -723,6 +723,153 @@
     "orh": 33725
    }
   },
+  "painted_plaster_wall": {
+   "name": "Painted Plaster Wall",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 256,
+   "rsize": 256,
+   "files": {
+    "c": "painted_plaster_wall_c.ktx2",
+    "n": "painted_plaster_wall_n.ktx2",
+    "orh": "painted_plaster_wall_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/painted_plaster_wall",
+   "licence": "CC0",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "use": "interior walls and ceilings: painted plaster (tinted per room)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "15ba8c1f63a5ab412b1eabe31728540a"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "43fff290583dbdfc9bfa088a2750e840"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "a4c1ff7470669daec9e274d915471246"
+    }
+   },
+   "mean": [
+    0.67,
+    0.6385,
+    0.6264
+   ],
+   "meanPacked": [
+    0.6542,
+    0.6234,
+    0.6116
+   ],
+   "settings": "13f71559edef",
+   "bytes": {
+    "c": 130561,
+    "n": 10518,
+    "orh": 2956
+   }
+  },
+  "wood_floor_worn": {
+   "name": "Wood Floor Worn",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 256,
+   "rsize": 256,
+   "files": {
+    "c": "wood_floor_worn_c.ktx2",
+    "n": "wood_floor_worn_n.ktx2",
+    "orh": "wood_floor_worn_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/wood_floor_worn",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "use": "interior floorboards (Victorian flats, back rooms)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "160b2c683907f592dee214a23d8dfa1e"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "b273afec89ec38d3b8e9f9790635f3eb"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "bd33ebe5d18422d19af388b5a9f84f2b"
+    }
+   },
+   "mean": [
+    0.5379,
+    0.3457,
+    0.1831
+   ],
+   "meanPacked": [
+    0.4987,
+    0.3202,
+    0.1694
+   ],
+   "settings": "c3fc4a34f88f",
+   "bytes": {
+    "c": 138659,
+    "n": 7911,
+    "orh": 8283
+   }
+  },
+  "dirty_carpet": {
+   "name": "Dirty Carpet",
+   "tile": 0.6,
+   "size": 512,
+   "nsize": 256,
+   "rsize": 256,
+   "files": {
+    "c": "dirty_carpet_c.ktx2",
+    "n": "dirty_carpet_n.ktx2",
+    "orh": "dirty_carpet_orh.ktx2"
+   },
+   "height": false,
+   "url": "https://polyhaven.com/a/dirty_carpet",
+   "licence": "CC0",
+   "authors": [
+    "Rohit Seervi"
+   ],
+   "use": "interior office carpet (tinted grey-blue)",
+   "source": {
+    "diff": {
+     "res": "1k",
+     "md5": "97c0a4b94e5660c117cc511b240aa3b3"
+    },
+    "nor_gl": {
+     "res": "1k",
+     "md5": "f6835454628831b0d8feceba6202e7a1"
+    },
+    "arm": {
+     "res": "1k",
+     "md5": "fbe1d0c316caca13fccb36a92b5a0f75"
+    }
+   },
+   "mean": [
+    0.2072,
+    0.1838,
+    0.1445
+   ],
+   "meanPacked": [
+    0.1502,
+    0.1333,
+    0.1048
+   ],
+   "settings": "51c2b4a7dee1",
+   "bytes": {
+    "c": 44621,
+    "n": 19829,
+    "orh": 9869
+   }
+  },
   "stadium_limestone_gravel_floor": {
    "name": "Stadium Limestone Gravel Floor",
    "tile": 2,
@@ -773,5 +920,5 @@
    }
   }
  },
- "totalBytes": 4992232
+ "totalBytes": 5365439
 }

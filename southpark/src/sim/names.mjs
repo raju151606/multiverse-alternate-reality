@@ -5,7 +5,8 @@ export const USE_REAL_NAMES = true;
 
 export const names = {
   // Businesses on and around South Park. `real` = name in Jan 2000, `alt` = made-up stand-in for later versions.
-  cafe:        { real: 'South Park Cafe', alt: 'Oval Park Café', kind: 'cafe', verified: false },
+  // the story's café is Rosa Delgado's (fiction), so it always shows its own name, never the real café's
+  cafe:        { real: 'South Park Cafe', alt: 'Oval Park Café', kind: 'cafe', verified: false, story: true },
   cafe2:       { real: 'Caffe Centro', alt: 'Centrale Coffee', kind: 'cafe', verified: false },
   deli:        { real: null, alt: 'Second Street Liquor & Deli', kind: 'corner-store' },
   printshop:   { real: null, alt: 'Brannan Copy & Print', kind: 'print' },
@@ -26,5 +27,5 @@ export const names = {
 export function nameOf(key) {
   const n = names[key];
   if (!n) return key;
-  return USE_REAL_NAMES && n.real ? n.real : n.alt;
+  return USE_REAL_NAMES && n.real && !n.story ? n.real : n.alt;
 }

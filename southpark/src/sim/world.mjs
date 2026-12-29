@@ -50,10 +50,12 @@ export async function createWorld(opts = {}) {
   // curbs/sidewalks are handled as smooth height in groundHeight(); the controller uses autostep for them.
   const BOUND = { x: 125 + STREET.propertyOffset, z: 84 + STREET.propertyOffset }; // far property lines of the outer streets
   const grid = createColliders(); // cheap 2D mirror for sim-internal queries (traffic, peds)
+  const solidOf = new Map(); let lastLot = null; // lot and stoop colliders, so a building whose inside is drawn can open up
   const colliders = {
     get count() { return grid.count; },
     addBox(x0, z0, x1, z1, tag, height = 20) {
-      phys.createCollider(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, height / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, height / 2, (z0 + z1) / 2), ground);
+      const c = phys.createCollider(RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, height / 2, (z1 - z0) / 2).setTranslation((x0 + x1) / 2, height / 2, (z0 + z1) / 2), ground);
+      if (tag && (tag.startsWith('lot:') || tag === 'stoop')) solidOf.set(tag === 'stoop' ? 'stoop:' + lastLot : tag, c);
       return grid.addBox(x0, z0, x1, z1, tag);
     },
     addCircle(x, z, r, tag, height = 3) {
@@ -82,7 +84,7 @@ export async function createWorld(opts = {}) {
   for (const t of layout.park.trees) colliders.addCircle(t.x, t.z, 0.45, 'tree', 7);
   // Victorian stoops stand 0.58 m out past the property line, 1.56 m wide, centred on lot.entry (buildings draws them there)
   for (const l of layout.lots) if (l.arch === 'victorian' && l.entry) {
-    const out = 0.58, hw = 0.78, e = l.entry;
+    const out = 0.58, hw = 0.78, e = l.entry; lastLot = l.id;
     if (l.front === '+z') colliders.addBox(e.x - hw, e.z, e.x + hw, e.z + out, 'stoop', 1.5);
     else if (l.front === '-z') colliders.addBox(e.x - hw, e.z - out, e.x + hw, e.z, 'stoop', 1.5);
     else if (l.front === '+x') colliders.addBox(e.x, e.z - hw, e.x + out, e.z + hw, 'stoop', 1.5);
@@ -133,11 +135,29 @@ export async function createWorld(opts = {}) {
     }
     for (let i = state.cars.length; i < carBodies.length; i++) carBodies[i].setNextKinematicTranslation({ x: 0, y: -50, z: 0 });
   }
-  /** Ray cast against static + dynamic shapes. Returns hit distance or null. */
+  /** Ray cast against static + dynamic shapes. Returns hit distance or null. Indoor furniture and rails don't stop it. */
+  const camSkip = new Set();
+  const notSkipped = c => !camSkip.has(c.handle);
   world.raycast = (ox, oy, oz, dx, dy, dz, max) => {
-    const hit = phys.castRay(new RAPIER.Ray({ x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz }), max, true, undefined, undefined, pCol);
+    const hit = phys.castRay(new RAPIER.Ray({ x: ox, y: oy, z: oz }, { x: dx, y: dy, z: dz }), max, true, undefined, undefined, pCol, undefined, camSkip.size ? notSkipped : undefined);
     return hit ? hit.timeOfImpact : null;
   };
+
+  // ---- interiors (game layer): a building whose inside is drawn swaps its solid lot box for its own walls,
+  // floors and stairs. The view-side game code supplies boxes and a standing height; the street sim is unchanged.
+  /** Make a lot's box (and its stoop) solid again, or not. */
+  world.setLotSolid = (lotId, on) => { for (const k of ['lot:' + lotId, 'stoop:' + lotId]) solidOf.get(k)?.setEnabled(on); };
+  /** Add world AABBs { x0, x1, y0, y1, z0, z1, kind } as fixed colliders; returns a handle list for removeBoxes. */
+  world.addBoxes = (boxes) => boxes.map(b => {
+    const c = phys.createCollider(RAPIER.ColliderDesc.cuboid(Math.max(0.01, (b.x1 - b.x0) / 2), Math.max(0.01, (b.y1 - b.y0) / 2), Math.max(0.01, (b.z1 - b.z0) / 2)).setTranslation((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2), ground);
+    if (b.kind === 'fixture' || b.kind === 'rail') camSkip.add(c.handle);
+    return c;
+  });
+  world.removeBoxes = (cols) => { for (const c of cols) { camSkip.delete(c.handle); phys.removeCollider(c, false); } };
+  /** A standing-height override: fn(x, z, y) → metres, or null where the street's own ground applies. */
+  let groundOver = null;
+  world.setGroundOverride = fn => { groundOver = fn; };
+  const groundAt = (x, z, y) => (groundOver && groundOver(x, z, y)) ?? layout.groundHeight(x, z);
 
   function stepPlayer(dt, input) {
     const p = state.player;
@@ -155,13 +175,15 @@ export async function createWorld(opts = {}) {
     }
     const vx = Math.sin(p.heading) * p.speed, vz = Math.cos(p.heading) * p.speed;
     // desired motion incl. following the ground height (curbs, lawn) and a little gravity
-    const gy = layout.groundHeight(p.x + vx * dt, p.z + vz * dt);
+    const gy = groundAt(p.x + vx * dt, p.z + vz * dt, p.y);
     const dy = (gy - p.y) * Math.min(1, dt * 20) - 0.002;
     controller.computeColliderMovement(pCol, { x: vx * dt, y: dy, z: vz * dt });
     const m = controller.computedMovement();
     const t = pBody.translation();
     // play area: the block and its four outer streets, out to the far property lines (beyond is context only)
-    const nx = Math.max(-BOUND.x, Math.min(BOUND.x, t.x + m.x)), nz = Math.max(-BOUND.z, Math.min(BOUND.z, t.z + m.z));
+    let nx = Math.max(-BOUND.x, Math.min(BOUND.x, t.x + m.x)), nz = Math.max(-BOUND.z, Math.min(BOUND.z, t.z + m.z));
+    // inside a drawn building across the outer street (a context building the story uses) the bound gives way
+    if ((nx !== t.x + m.x || nz !== t.z + m.z) && groundOver && groundOver(t.x + m.x, t.z + m.z, p.y) !== null) { nx = t.x + m.x; nz = t.z + m.z; }
     const ny = Math.max(gy, t.y - 0.9 + m.y);
     pBody.setNextKinematicTranslation({ x: nx, y: ny + 0.9, z: nz });
     p.x = nx; p.z = nz; p.y = ny;
@@ -169,10 +191,11 @@ export async function createWorld(opts = {}) {
   }
 
   /** Put the player somewhere (quality reload keeps the player's place). */
-  world.placePlayer = function (x, z, heading) {
+  world.placePlayer = function (x, z, heading, y) {
     const p = state.player;
     p.x = Math.max(-BOUND.x, Math.min(BOUND.x, x)); p.z = Math.max(-BOUND.z, Math.min(BOUND.z, z));
-    p.y = layout.groundHeight(p.x, p.z); if (heading !== undefined) p.heading = heading;
+    if ((p.x !== x || p.z !== z) && groundOver && groundOver(x, z, y ?? p.y) !== null) { p.x = x; p.z = z; }
+    p.y = groundAt(p.x, p.z, y ?? p.y); if (heading !== undefined) p.heading = heading;
     pBody.setTranslation({ x: p.x, y: p.y + 0.9, z: p.z }, true); pBody.setNextKinematicTranslation({ x: p.x, y: p.y + 0.9, z: p.z });
   };
 

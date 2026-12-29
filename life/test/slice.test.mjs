@@ -159,10 +159,12 @@ test('play: the acts offered come from what Luis knows, and the journal shows de
   assert.ok(!acts.some(a => a.action.knowledge === 'kn:pixelvault-offer'), 'cannot tell what he does not know');
   const ctx = contextActs(w);
   assert.ok(ctx.some(a => a.action?.verb === 'take-till') || get(w.state, 'org:cafe').till < 2000);
-  perform(w, goTo(w, 'place:delgado-flat'));
+  assert.ok(!contextActs(w).some(a => a.action?.verb === 'read'), 'the letter is in the back room, not out front');
+  perform(w, goTo(w, 'place:cafe', LUIS, 'f0.back'));
   const read = contextActs(w).find(a => a.action?.verb === 'read');
-  assert.ok(read, 'the letter on the table can be read');
+  assert.ok(read, 'the letter on the back-room desk can be read');
   perform(w, read);
+  perform(w, goTo(w, 'place:delgado-flat'));
   const j = journal(w);
   assert.ok(j.situations.some(s => s.facts.some(f => f.id === 'kn:renewal-terms')));
   assert.ok(j.deadlines.some(d => /31 Jan/.test(d.text)));

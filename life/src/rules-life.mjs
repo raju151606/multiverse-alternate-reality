@@ -5,7 +5,8 @@ const p = { kind: 'fiction', note: 'Life-1 core rule (authored game rule, not a 
 const base = ['actorIsPerson', 'actorPresent'];
 
 export const LIFE_RULES = [
-  { id: 'rule:go', type: 'rule', verb: 'go', requires: [...base, 'placeExists', 'placeOnBlock', 'notAlreadyThere', 'canEnter'], costs: { minutes: 0, energy: 0 }, outcome: 'go', provenance: p,
+  { id: 'rule:go', type: 'rule', verb: 'go', requires: [...base, 'placeExists', 'placeOnBlock', 'notAlreadyInRoom', 'canEnterRoom'], costs: { minutes: 0, energy: 0 }, outcome: 'go', provenance: p,
+    params: { staffNotices: [2, 3], residentNotices: [3, 4], otherNotices: [1, 4] },
     note: 'The player walked there in the street view; the walk itself took real (street) time.' },
   { id: 'rule:travel', type: 'rule', verb: 'travel', requires: [...base, 'actorFree', 'placeExists', 'notAlreadyThere', 'canEnter'], costs: { minutes: 'travel', energy: 1 }, outcome: 'travel', provenance: p },
   { id: 'rule:sleep', type: 'rule', verb: 'sleep', requires: [...base, 'actorFree', 'untilInRange'], costs: { minutes: 'param:untilOrMinutes', energy: 0 }, outcome: 'sleep', provenance: p },
@@ -17,10 +18,27 @@ export const LIFE_RULES = [
     params: { minutes: { chat: 5, ask: 10, tell: 10, persuade: 15, request: 15, give: 5, lie: 10, threaten: 10, show: 10, interview: 45, confront: 15 } }, provenance: p },
   { id: 'rule:take-till', type: 'rule', verb: 'take-till', requires: [...base, 'actorFree', 'hasEnergy', 'tillHere'], costs: { minutes: 1, energy: 1 }, outcome: 'take-till',
     params: { ownerNotices: [1, 3], staffNotices: [1, 4], customerNotices: [1, 10], offShiftExtra: 1, severityBase: 12, severityPerCents: 500 }, provenance: p },
-  { id: 'rule:take-item', type: 'rule', verb: 'take-item', requires: [...base, 'actorFree', 'hasEnergy', 'itemHere'], costs: { minutes: 2, energy: 1 }, outcome: 'take-item',
+  { id: 'rule:take-item', type: 'rule', verb: 'take-item', requires: [...base, 'actorFree', 'hasEnergy', 'itemHere', 'portableHere'], costs: { minutes: 2, energy: 1 }, outcome: 'take-item',
     params: { ownerNotices: [1, 3], bystanderNotices: [1, 3], severity: 30 }, provenance: p },
   { id: 'rule:read', type: 'rule', verb: 'read', requires: [...base, 'actorFree', 'itemHere'], costs: { minutes: 5, energy: 0 }, outcome: 'read', provenance: p },
   { id: 'rule:respond', type: 'rule', verb: 'respond', requires: [...base, 'actorFree', 'offerForActor'], costs: { minutes: 2, energy: 0 }, outcome: 'respond', provenance: p },
+  // ---- interiors (life/src/interiors): buying, serving, furniture, doors. General rules: no place is named.
+  { id: 'rule:buy', type: 'rule', verb: 'buy', requires: [...base, 'actorFree', 'sellerHere', 'wareListed', 'buyerHasCents'], costs: { minutes: 3, energy: 0 }, outcome: 'buy', provenance: p,
+    note: 'Money moves from the buyer to the seller; a business with a till takes it into the till and its day\'s takings.' },
+  { id: 'rule:serve', type: 'rule', verb: 'serve', requires: [...base, 'actorFree', 'onShift', 'servingHere'], costs: { minutes: 4, energy: 1 }, outcome: 'serve', provenance: p,
+    params: { tipPct: 100 }, note: 'Serving a customer in person: one of the hour\'s customers, served by this person (tips to them).' },
+  { id: 'rule:sit', type: 'rule', verb: 'sit', requires: [...base, 'fixtureHere', 'spotFree'], costs: { minutes: 0, energy: 0 }, outcome: 'sit', provenance: p },
+  { id: 'rule:stand', type: 'rule', verb: 'stand', requires: [...base], costs: { minutes: 0, energy: 0 }, outcome: 'stand', provenance: p },
+  { id: 'rule:use', type: 'rule', verb: 'use', requires: [...base, 'actorFree', 'fixtureHere', 'fixtureUsable'], costs: { minutes: 'fixture', energy: 0 }, outcome: 'use', provenance: p,
+    params: { espresso: { minutes: 3, energy: 4 }, tv: { minutes: 30, energy: 2 }, sink: { minutes: 2 }, basin: { minutes: 2 }, toilet: { minutes: 3 }, 'water-cooler': { minutes: 1, energy: 1 }, crt: { minutes: 15 }, desk: { minutes: 15 }, copier: { minutes: 3 }, foosball: { minutes: 10, energy: 1 } } },
+  { id: 'rule:open', type: 'rule', verb: 'open', requires: [...base, 'actorFree', 'openableHere'], costs: { minutes: 1, energy: 0 }, outcome: 'open', provenance: p,
+    params: { ownerNotices: [3, 4], staffNotices: [1, 2], otherNotices: [1, 4] } },
+  { id: 'rule:close', type: 'rule', verb: 'close', requires: [...base, 'openableHere'], costs: { minutes: 0, energy: 0 }, outcome: 'close', provenance: p },
+  { id: 'rule:lock', type: 'rule', verb: 'lock', requires: [...base, 'doorHere', 'keyHolder', 'notForced'], costs: { minutes: 1, energy: 0 }, outcome: 'lock', provenance: p },
+  { id: 'rule:unlock', type: 'rule', verb: 'unlock', requires: [...base, 'doorHere', 'keyHolder'], costs: { minutes: 1, energy: 0 }, outcome: 'unlock', provenance: p },
+  { id: 'rule:force', type: 'rule', verb: 'force', requires: [...base, 'actorFree', 'hasEnergy', 'doorHere', 'doorLocked'], costs: { minutes: 3, energy: 6 }, outcome: 'force', provenance: p,
+    params: { neighbourNotices: [1, 3], insideNotices: [3, 4], severity: 35 }, note: 'Breaking a lock is always possible; it is unlawful without a key, and it leaves a broken lock behind.' },
+  { id: 'rule:put', type: 'rule', verb: 'put', requires: [...base, 'actorFree', 'holdsItem', 'putTargetHere'], costs: { minutes: 1, energy: 0 }, outcome: 'put', provenance: p },
 ];
 
 /** General parameters of the life systems. A scenario may override any of them (merged at creation). */

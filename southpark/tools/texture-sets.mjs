@@ -24,6 +24,10 @@ export const SETS = [
   { id: 'painted_metal_shutter',          res: '1k', size: 1024, nsize: 512,  rsize: 512, use: 'rollupDoor, metalPaint' },
   { id: 'leafy_grass',                    res: '1k', size: 1024, nsize: 512,  rsize: 512, use: 'lawn, lawnDry (tinted)' },
   { id: 'bark_platanus',                  res: '1k', size: 1024, nsize: 512,  rsize: 512, disp: true, use: 'bark: London plane (Platanus) mottled bark' },
+  // interiors (phase2): walls, floorboards and office carpet inside the buildings that can be entered
+  { id: 'painted_plaster_wall',           res: '1k', size: 1024, nsize: 256,  rsize: 256, use: 'interior walls and ceilings: painted plaster (tinted per room)' },
+  { id: 'wood_floor_worn',                res: '1k', size: 1024, nsize: 256,  rsize: 256, use: 'interior floorboards (Victorian flats, back rooms)' },
+  { id: 'dirty_carpet',                   res: '1k', size: 512,  nsize: 256,  rsize: 256, use: 'interior office carpet (tinted grey-blue)' },
   { id: 'stadium_limestone_gravel_floor', res: '1k', size: 1024, nsize: 512,  rsize: 512, use: 'path: decomposed granite' },
 ];
 // Poly Haven map names per local file key.

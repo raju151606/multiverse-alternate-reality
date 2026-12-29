@@ -132,3 +132,16 @@ only. A world with `"ruleset": "life-1"` gets the M0 rules plus the life verbs (
 (`test/strategies.mjs`). `node life/tools/make-slice-contract.mjs` rewrites the slice's contract replay;
 run it only when the rules change on purpose. `saveCompact` / `loadCompact` (save.mjs) are the small
 browser save: seed + initial data + inputs, checked by hash on load.
+
+## Interiors (phase2, DECISIONS rows 61–85)
+
+Places can have insides: `site: { building, unit, facts, hints }` on a place. `interiors/generate.mjs` makes rooms,
+doors, stairs and furniture from the building's facts (seeded, integer, cached, never stored); hints tag or own
+generated fixtures. The catalog (`interiors/catalog.mjs`) holds working kinds (with uses and spots: chairs, the banquette,
+beds, desks, counters) and `decor` kinds (lights, pictures, boards, props) that the generator's dressing passes add by
+room purpose and that play never sees. Generated interiors carry `provenance: 'generated'`. `interiors/index.mjs` answers who may go where (`access`, `doorState`, plain refusal reasons,
+`strangerDoor` for buildings with no place), who is where (`placements`), and who can see whom (`witnessesOf`, by room,
+doorway and shop window). `interiors/verbs.mjs` adds buy, serve, sit, stand, use, open, close, lock, unlock, force and
+put; `go` takes a `room`. Only changes are kept (`state.interiors`), all made by events, so saves and replays carry them.
+`interiors/nav.mjs` gives indoor paths for any view. `play.mjs` adds `fixtureActs` and `doorActs` for views that walk.
+`node life/tools/bench-step.mjs` times the life step with and without sites. See phase2/slice1-cafe/INTERIORS.md.

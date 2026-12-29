@@ -27,10 +27,11 @@ Open http://localhost:8080 in a current desktop browser. Chrome or Edge use WebG
 | Q | cycle quality: low, medium, high (reloads; you keep your place and the time) |
 | H | hide the HUD |
 | F1 | show or hide the controls hint |
+| E / F / J | talk, things to do here (or use what is in reach, or try a door), journal |
 
 Touch: the left half of the screen is a stick, the right half turns the camera.
 
-Useful URL options: `?q=low|medium|high`, `?t=19:30` (start time), `?seed=77`, `?gl=1`, `?off=ssr,bloom` (switch features off; see RULEBOOK §9).
+Useful URL options: `?q=low|medium|high`, `?t=19:30` (start time), `?seed=77`, `?gl=1`, `?off=ssr,bloom` (switch features off; see RULEBOOK §9), `?newgame`, `?interiors=all` (debug: walk into any non-real building's generated inside).
 
 ## What is in it
 
@@ -40,6 +41,8 @@ Useful URL options: `?q=low|medium|high`, `?t=19:30` (start time), `?seed=77`, `
   - textures are CC0 sets from Poly Haven, compressed to KTX2;
   - sky, sun, shadows, fog and post effects are in `finishing.mjs`.
 - **Budgets** (RULEBOOK §2): main.js is about 553 KB gzipped (cap 600). On low the whole frame is about 110–140 draw calls (cap 200); on high about 230–290 (cap 400). A quality manager lowers resolution and then effects if the frame time stays above 20 ms.
+
+- **Interiors** (`src/game/interiors-*.mjs`, phase2/slice1-cafe/INTERIORS.md): the café, the Delgados' flat, Halloran Properties, Pixelvault and Errandly can be walked into through their doors, with no loading screen. Up to 3 insides near the player are drawn from the life world's generated interiors; furniture is one instanced mesh and every picture, board and sign is one more, from a canvas atlas. Surfaces reuse the Poly Haven sets already loaded (plaster, worn boards, carpet, brick, concrete). Every other building stays shut with a plain reason. `node tools/sync-sites.mjs` keeps the scenario's building facts in step with the layout, and `node tools/perf-interiors.mjs` measures before and after (results: phase2/slice1-cafe/PERF-INTERIORS.md).
 
 ## How it was built
 

@@ -45,6 +45,7 @@ export function createWalkers(layout, graph, anchors) {
     else pts.unshift({ x: b.x, z: b.z });
     const s = standAt(a, b.who);
     if (s) pts.push({ x: s.x, z: s.z });
+    if (pts.length < 2) { placeDirect(b, a); return; } // already there (or no route): nothing to walk
     b.path = pts; b.k = 1; b.dest = a; b.visible = true; b.pose = 'walk';
   }
 

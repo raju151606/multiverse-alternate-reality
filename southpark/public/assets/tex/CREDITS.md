@@ -19,4 +19,7 @@ They are re-encoded to KTX2 by `tools/pack-textures.mjs` (sources fetched by `to
 | `painted_metal_shutter` | Painted Metal Shutter | Dario Barresi, Rico Cilliers, Charlotte Baglioni | rollupDoor, metalPaint | https://polyhaven.com/a/painted_metal_shutter | CC0 |
 | `leafy_grass` | Leafy Grass | Charlotte Baglioni | lawn, lawnDry (tinted) | https://polyhaven.com/a/leafy_grass | CC0 |
 | `bark_platanus` | Bark Platanus | Dimitrios Savva | bark: London plane (Platanus) mottled bark | https://polyhaven.com/a/bark_platanus | CC0 |
+| `painted_plaster_wall` | Painted Plaster Wall | Amal Kumar | interior walls and ceilings: painted plaster (tinted per room) | https://polyhaven.com/a/painted_plaster_wall | CC0 |
+| `wood_floor_worn` | Wood Floor Worn | Dimitrios Savva | interior floorboards (Victorian flats, back rooms) | https://polyhaven.com/a/wood_floor_worn | CC0 |
+| `dirty_carpet` | Dirty Carpet | Rohit Seervi | interior office carpet (tinted grey-blue) | https://polyhaven.com/a/dirty_carpet | CC0 |
 | `stadium_limestone_gravel_floor` | Stadium Limestone Gravel Floor | Dimitrios Savva | path: decomposed granite | https://polyhaven.com/a/stadium_limestone_gravel_floor | CC0 |

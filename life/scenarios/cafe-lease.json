@@ -37,12 +37,12 @@
   "places": [
     { "id": "place:street", "type": "place", "name": "South Park Street", "kind": "street", "walk": 0, "outdoor": true, "provenance": { "kind": "fiction", "note": "The block's sidewalks, as one place" } },
     { "id": "place:park", "type": "place", "name": "South Park (the oval)", "kind": "park", "walk": 0, "outdoor": true, "provenance": { "kind": "fiction", "note": "The real park, used as a setting" } },
-    { "id": "place:cafe", "type": "place", "name": "Oval Park Café", "short": "the café", "kind": "shop", "walk": 1, "staySay": "fight to keep the café on South Park", "view": { "lotKey": "cafe" }, "provenance": { "kind": "fiction" } },
-    { "id": "place:delgado-flat", "type": "place", "name": "the Delgados' flat", "short": "home", "kind": "home", "walk": 1, "private": true, "residents": ["person:rosa", "person:luis"], "view": { "lot": { "arch": "victorian", "street": "southpark", "side": "+z", "pick": 2 } }, "provenance": { "kind": "fiction" } },
-    { "id": "place:eleanor-flat", "type": "place", "name": "Eleanor Fitch's flat", "short": "Eleanor's flat", "kind": "home", "walk": 1, "private": true, "residents": ["person:eleanor"], "view": { "lot": { "arch": "victorian", "street": "southpark", "side": "-z", "pick": 1 } }, "provenance": { "kind": "fiction" } },
-    { "id": "place:pixelvault", "type": "place", "name": "Pixelvault.com", "kind": "office", "walk": 1, "view": { "lotKey": "stA" }, "provenance": { "kind": "fiction" } },
-    { "id": "place:halloran-office", "type": "place", "name": "Halloran Properties", "short": "the Halloran office", "kind": "office", "walk": 1, "view": { "lot": { "arch": "commercial", "street": "southpark", "side": "+z", "pick": 0 } }, "provenance": { "kind": "fiction" } },
-    { "id": "place:errandly", "type": "place", "name": "Errandly.com, 2nd & Townsend", "short": "Errandly", "kind": "office", "walk": 7, "offstage": true, "gateway": "south", "provenance": { "kind": "fiction" } },
+    { "id": "place:cafe", "type": "place", "name": "Oval Park Café", "short": "the café", "kind": "shop", "walk": 1, "staySay": "fight to keep the café on South Park", "view": { "lotKey": "cafe" }, "site": { "unit": "u0", "hints": { "fixtures": [{ "match": { "room": "f0.back", "kind": "desk" }, "tags": ["letter-desk"], "owner": "person:rosa" }] }, "building": "lot:sp-n-7", "facts": { "key": "lot:sp-n-7", "w": 956, "d": 2050, "floors": 2, "seed": 2117724441, "period": 2000, "style": "shop", "purpose": "cafe", "storeys": [440, 340], "base": 0, "entry": { "a": 459, "w": 180, "recess": 110 }, "named": "cafe" } }, "provenance": { "kind": "fiction" } },
+    { "id": "place:delgado-flat", "type": "place", "name": "the Delgados' flat", "short": "home", "kind": "home", "walk": 1, "private": true, "residents": ["person:rosa", "person:luis"], "view": { "lot": { "arch": "victorian", "street": "southpark", "side": "+z", "pick": 2 } }, "site": { "unit": "u1", "purpose": "flats", "hints": { "fixtures": [{ "match": { "room": "f1.bedroom", "kind": "bed" }, "owner": "person:rosa" }, { "match": { "room": "f1.rear", "kind": "single-bed" }, "owner": "person:luis" }] }, "building": "lot:sp-s-1", "facts": { "key": "lot:sp-s-1", "w": 760, "d": 2050, "floors": 2, "seed": 4096358260, "period": 2000, "style": "victorian", "purpose": "flats", "storeys": [330, 330], "base": 260, "garage": true, "entry": { "a": 600, "w": 160, "recess": 350 } } }, "provenance": { "kind": "fiction" } },
+    { "id": "place:eleanor-flat", "type": "place", "name": "Eleanor Fitch's flat", "short": "Eleanor's flat", "kind": "home", "walk": 1, "private": true, "residents": ["person:eleanor"], "view": { "lot": { "arch": "victorian", "street": "southpark", "side": "-z", "pick": 1 } }, "site": { "unit": "u0", "purpose": "flats", "hints": { "fixtures": [{ "match": { "room": "f0.bedroom", "kind": "dresser" }, "tags": ["frank-letter"] }, { "match": { "room": "f0.bedroom", "kind": "bed" }, "owner": "person:eleanor" }] }, "building": "lot:wedge-nw-1", "facts": { "key": "lot:wedge-nw-1", "w": 760, "d": 2050, "floors": 2, "seed": 1406571406, "period": 2000, "style": "victorian", "purpose": "flats", "storeys": [330, 330], "base": 120, "garage": false, "entry": { "a": 160, "w": 160, "recess": 190 } } }, "provenance": { "kind": "fiction" } },
+    { "id": "place:pixelvault", "type": "place", "name": "Pixelvault.com", "kind": "office", "walk": 1, "view": { "lotKey": "stA" }, "site": { "unit": "u1", "purpose": "startup", "building": "lot:sp-n-1", "facts": { "key": "lot:sp-n-1", "w": 2989, "d": 2050, "floors": 3, "seed": 3279820574, "period": 2000, "style": "loft", "purpose": "startup", "storeys": [420, 380, 380], "base": 0, "entry": { "a": 1279, "w": 180, "recess": 0 }, "named": "stA" } }, "provenance": { "kind": "fiction" } },
+    { "id": "place:halloran-office", "type": "place", "name": "Halloran Properties", "short": "the Halloran office", "kind": "office", "walk": 1, "view": { "lot": { "arch": "commercial", "street": "southpark", "side": "+z", "pick": 0 } }, "site": { "unit": "u0", "purpose": "office", "style": "office", "building": "lot:sp-s-5", "facts": { "key": "lot:sp-s-5", "w": 1409, "d": 2050, "floors": 2, "seed": 4241227898, "period": 2000, "style": "office", "purpose": "office", "storeys": [440, 340], "base": 0, "entry": { "a": 908, "w": 180, "recess": 110 } } }, "provenance": { "kind": "fiction" } },
+    { "id": "place:errandly", "type": "place", "name": "Errandly.com, 2nd & Townsend", "short": "Errandly", "kind": "office", "walk": 7, "offstage": true, "gateway": "south", "site": { "unit": "u0", "purpose": "startup", "arch": "loft", "building": "lot:ctx-bryant-6", "facts": { "key": "lot:ctx-bryant-6", "w": 2206, "d": 2000, "floors": 3, "seed": 2613439876, "period": 2000, "style": "loft", "purpose": "startup", "storeys": [420, 380, 380], "base": 0, "entry": { "a": 1391, "w": 180, "recess": 0 }, "context": true } }, "provenance": { "kind": "fiction" } },
     { "id": "place:mission-space", "type": "place", "name": "the empty shop on 24th Street", "short": "the Mission space", "kind": "shop", "walk": 22, "offstage": true, "gateway": "bus", "staySay": "take the smaller shop in the Mission", "provenance": { "kind": "fiction" } },
     { "id": "place:frank-house", "type": "place", "name": "Frank Halloran's house, Pacific Heights", "short": "Frank's house", "kind": "home", "walk": 32, "offstage": true, "gateway": "bus", "private": true, "residents": ["person:frank"], "provenance": { "kind": "fiction" } },
     { "id": "place:monica-home", "type": "place", "name": "Monica Halloran's flat, the Marina", "kind": "home", "walk": 28, "offstage": true, "private": true, "residents": ["person:monica"], "provenance": { "kind": "fiction" } },
@@ -66,6 +66,13 @@
         "staffing": { "front": 2, "frontByHour": { "7": 3, "8": 3, "9": 3, "10": 3, "11": 3, "12": 3 }, "kitchen": 1, "missingFrontPct": 22, "noKitchenPct": 30 },
         "payday": "Fri", "paydayAt": "17:30", "typicalMonthTakingsCents": 4600000
       },
+      "sells": [
+        { "id": "coffee", "name": "a cup of coffee", "cents": 125, "energy": 6 },
+        { "id": "latte", "name": "a latte", "cents": 250, "energy": 6, "mood": 2 },
+        { "id": "muffin", "name": "a blueberry muffin", "cents": 175, "energy": 4, "mood": 1 },
+        { "id": "sandwich", "name": "a turkey sandwich", "cents": 550, "energy": 12 }
+      ],
+      "sellsNote": "Plausible San Francisco café prices for January 2000, not researched against menus",
       "provenance": { "kind": "fiction", "note": "Stand-in café on the park (southpark names.mjs alt name)" } },
     { "id": "org:halloran", "type": "organisation", "name": "Halloran Properties", "short": "Halloran", "kind": "landlord", "place": "place:halloran-office", "owner": "person:frank",
       "signatories": ["person:monica", "person:frank"], "decider": "person:monica", "authority": { "person:frank": 2, "person:monica": 1 }, "cents": 31000000, "provenance": { "kind": "fiction" } },
@@ -104,7 +111,7 @@
       "routine": [], "sleep": { "days": "daily", "from": "22:00", "to": "05:30" },
       "feel": { "person:rosa": { "trust": 72, "like": 70 }, "person:luis": { "trust": 55, "like": 66 } },
       "body": { "kind": "worker", "sex": "m", "cm": 180, "look": 7302 }, "provenance": { "kind": "fiction" } },
-    { "id": "person:celia", "type": "person", "name": "Celia Huang", "short": "Celia", "age": 52, "role": "Private investor; at the café every morning", "place": "place:celia-home", "home": "place:celia-home",
+    { "id": "person:celia", "type": "person", "name": "Celia Huang", "short": "Celia", "age": 52, "role": "Private investor; at the café every morning", "prefers": ["window"], "place": "place:celia-home", "home": "place:celia-home",
       "cents": 340000000, "energy": 80, "mood": 62, "wants": "Back founders and people she believes in", "fears": "That prices are a bubble", "hides": "She is quietly selling her shares",
       "traits": { "investor": 80, "pride": 50, "caution": 60, "chatty": 50, "stubborn": 45 },
       "routine": [{ "days": "Mon-Sat", "from": "07:45", "to": "08:50", "place": "place:cafe", "doing": "customer" }, { "days": "Sat", "from": "11:00", "to": "12:00", "place": "place:park", "doing": "leisure" }],
@@ -187,13 +194,24 @@
     { "id": "goal:luis-job", "type": "goal", "owner": "person:luis", "kind": "startup-job", "target": "org:errandly", "weight": 70, "provenance": { "kind": "fiction" } }
   ],
 
+  "laws": [
+    { "id": "law:trespass", "type": "law", "name": "Trespass (stand-in)", "verb": "go", "breachedWhen": "withoutPermission", "offence": "trespass",
+      "provenance": { "kind": "fiction", "note": "Stand-in for California trespass law (Penal Code 602); wording not checked" } },
+    { "id": "law:break-in", "type": "law", "name": "Breaking and entering (stand-in)", "verb": "force", "breachedWhen": "withoutPermission", "offence": "burglary",
+      "provenance": { "kind": "fiction", "note": "Stand-in for California burglary and vandalism law (Penal Code 459, 594); wording not checked" } },
+    { "id": "law:theft", "type": "law", "name": "Theft (stand-in)", "verb": "take-item", "breachedWhen": "withoutConsent", "offence": "theft",
+      "provenance": { "kind": "fiction", "note": "Stand-in for California theft law (Penal Code 484); wording not checked" } },
+    { "id": "law:till-theft", "type": "law", "name": "Theft from an employer (stand-in)", "verb": "take-till", "breachedWhen": "withoutConsent", "offence": "theft",
+      "provenance": { "kind": "fiction", "note": "Stand-in for California theft law (Penal Code 484); wording not checked" } }
+  ],
+
   "holdings": [
-    { "id": "holding:renewal-letter", "type": "holding", "name": "Monica's renewal letter", "holder": "place:delgado-flat", "owner": "person:rosa", "contains": ["kn:renewal-terms"], "topic": "lease",
-      "notice": "Monica's letter is on the kitchen table, under the fruit bowl.", "provenance": { "kind": "fiction" } },
-    { "id": "holding:frank-letter", "type": "holding", "name": "Frank's 1987 letter to Eleanor", "holder": "place:eleanor-flat", "owner": "person:eleanor", "contains": ["kn:frank-promise"], "topic": "eleanor", "guard": 70,
+    { "id": "holding:renewal-letter", "type": "holding", "name": "Monica's renewal letter", "holder": "place:cafe", "at": { "tag": "letter-desk" }, "owner": "person:rosa", "contains": ["kn:renewal-terms"], "topic": "lease",
+      "notice": "Monica's letter is on the desk in the café's back room, under the week's invoices.", "provenance": { "kind": "fiction" } },
+    { "id": "holding:frank-letter", "type": "holding", "name": "Frank's 1987 letter to Eleanor", "holder": "place:eleanor-flat", "at": { "tag": "frank-letter" }, "owner": "person:eleanor", "contains": ["kn:frank-promise"], "topic": "eleanor", "guard": 70,
       "notice": "A framed letter on Eleanor's dresser, signed \"Frank\".",
       "showPress": [{ "key": "tenant:org:cafe", "v": 10, "who": "person:frank" }, { "key": "fair:place:cafe", "v": 14, "who": "person:frank" }], "provenance": { "kind": "fiction" } },
-    { "id": "holding:lawyer-letter", "type": "holding", "name": "a lawyer's letter to Monica", "holder": "place:halloran-office", "owner": "person:monica", "contains": ["kn:monica-lawyer"], "topic": "eleanor",
+    { "id": "holding:lawyer-letter", "type": "holding", "name": "a lawyer's letter to Monica", "holder": "place:halloran-office", "at": { "tag": "reception" }, "owner": "person:monica", "contains": ["kn:monica-lawyer"], "topic": "eleanor",
       "notice": "A letter on law-firm paper lies open on the front desk.", "provenance": { "kind": "fiction" } }
   ],
 

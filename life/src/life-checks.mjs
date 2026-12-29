@@ -5,6 +5,7 @@ import { asleep, activeJobs } from './routines.mjs';
 import { deciderFor } from './offers.mjs';
 import { feel } from './people.mjs';
 import { isOpen } from './business.mjs';
+import { holdingSpot, roomOf, roomById, siteOf } from './interiors/index.mjs';
 
 const refuse = (code, reason) => ({ code, reason });
 const actor = (w, a) => get(w.state, a.actor);
@@ -78,11 +79,15 @@ export const LIFE_CHECKS = {
     return org.till >= a.cents ? null : refuse('not-enough', 'There is not that much in the till.');
   },
   itemHere(w, a) {
+    if (a.fixture && !a.item && a.verb === 'take-item') return null; // furniture: see portableHere
     const it = get(w.state, a.item), me = actor(w, a);
     if (!it || it.type !== 'holding') return refuse('no-item', 'There is no such thing.');
     if (it.holder === a.actor) return a.verb === 'take-item' ? refuse('already-held', 'You already have it.') : null;
     const where = get(w.state, it.holder)?.type === 'place' ? it.holder : get(w.state, it.holder)?.place;
-    return where === me.place ? null : refuse('not-here', it.name + ' is not here.');
+    if (where !== me.place) return refuse('not-here', it.name + ' is not here.');
+    // inside a building, it has to be in the room you are in
+    const spot = holdingSpot(w, it), room = spot && roomOf(w, me.id);
+    return !spot || spot.room === room ? null : refuse('not-near', it.name + ' is in ' + roomById(siteOf(w, me.place), spot.room).name + '.');
   },
   offerForActor(w, a) {
     const o = get(w.state, a.offer);

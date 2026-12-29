@@ -1,0 +1,115 @@
+{
+  "label": "before",
+  "when": "2026-12-29T20:24:08.132Z",
+  "commit": "35d1eae",
+  "dirty": true,
+  "buildMs": 726,
+  "sampleMs": 8000,
+  "viewport": "1280x720",
+  "backends": {
+    "webgl2": {
+      "loadMs": 44415,
+      "backend": "webgl2",
+      "texGpuMB": 63.3,
+      "scenes": {
+        "street": {
+          "note": "eye level on the north sidewalk of South Park St (the spawn point)",
+          "frames": 5,
+          "medianMs": 1850,
+          "p90Ms": 1916.6,
+          "calls": 267,
+          "triangles": 897367,
+          "geometries": 203,
+          "textures": 101,
+          "heapMB": 189.8,
+          "texMB": 176.3,
+          "geoMB": 33.9,
+          "rts": 23,
+          "interiors": null
+        },
+        "cafe-windows": {
+          "note": "across the sidewalk from the café, looking at its windows",
+          "frames": 5,
+          "medianMs": 1683.3,
+          "p90Ms": 1899.9,
+          "calls": 255,
+          "triangles": 711640,
+          "geometries": 206,
+          "textures": 101,
+          "heapMB": 189.8,
+          "texMB": 176.3,
+          "geoMB": 33.9,
+          "rts": 23,
+          "interiors": null
+        },
+        "in-cafe": {
+          "skipped": "no interiors in this build"
+        },
+        "in-flat": {
+          "skipped": "no interiors in this build"
+        },
+        "in-office": {
+          "skipped": "no interiors in this build"
+        }
+      },
+      "errors": []
+    },
+    "webgpu": {
+      "loadMs": 3703,
+      "backend": "webgpu",
+      "texGpuMB": 63.3,
+      "scenes": {
+        "street": {
+          "note": "eye level on the north sidewalk of South Park St (the spawn point)",
+          "invalid": "blank frame (0 draw calls): not measurable on this backend headless",
+          "errors": [
+            "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+            "Instance dropped in popErrorScope",
+            "Instance dropped in popErrorScope"
+          ]
+        },
+        "cafe-windows": {
+          "note": "across the sidewalk from the café, looking at its windows",
+          "invalid": "blank frame (0 draw calls): not measurable on this backend headless",
+          "errors": [
+            "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+            "Instance dropped in popErrorScope",
+            "Instance dropped in popErrorScope"
+          ]
+        },
+        "in-cafe": {
+          "skipped": "no interiors in this build"
+        },
+        "in-flat": {
+          "skipped": "no interiors in this build"
+        },
+        "in-office": {
+          "skipped": "no interiors in this build"
+        }
+      },
+      "errors": [
+        "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+        "Instance dropped in popErrorScope",
+        "[game] TypeError: Cannot read properties of undefined (reading 'x')\n    at Object.m [as update] (http://127.0.0.1:43177/game.js:1:131851)\n    at Object.es [as update] (http://127.0.0.1:43177/game.js:1:146900)\n    at _5.tt [as _animationLoop] (http://127.0.0.1:43177/main.js:766:394420)\n    at e (http://127.0.0.1:43177/main.js:41:117918)"
+      ]
+    }
+  },
+  "life": {
+    "node": "v22.24.0",
+    "shipped": {
+      "ticks": 576,
+      "totalMs": 149.4,
+      "msPerTick": 0.259,
+      "worstTickMs": 2.08,
+      "events": 643
+    },
+    "withoutInteriors": {
+      "ticks": 576,
+      "totalMs": 154.2,
+      "msPerTick": 0.268,
+      "worstTickMs": 2.17,
+      "events": 643
+    },
+    "sites": 0
+  }
+}

@@ -33,7 +33,8 @@
     },
     "breachedWhen": {
       "enum": [
-        "withoutConsent"
+        "withoutConsent",
+        "withoutPermission"
       ]
     },
     "offence": {

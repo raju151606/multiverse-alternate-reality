@@ -11,6 +11,9 @@ import { isOpen, openBlock, monthlyBooks } from './business.mjs';
 import { stanceText, topicTitle, requestText } from './talk.mjs';
 import { formatLong } from './clock.mjs';
 import { propose, advance } from './world.mjs';
+import { siteOf, roomOf, roomById, holdingSpot, fixtureById, movedFixtures, doorState, access, isMember, orgAt, placements, entryRoom } from './interiors/index.mjs';
+import { sellerAt } from './interiors/verbs.mjs';
+import { KINDS, spotsOf } from './interiors/catalog.mjs';
 
 const div = (a, b) => Math.trunc(a / b);
 const me = world => get(world.state, world.state.player);
@@ -164,11 +167,26 @@ export function contextActs(world, who = world.state.player) {
     for (const c of [2000, 5000, 10000]) if (org.till >= c) add('till', 'Take ' + dollars(c, true) + ' from the till', { verb: 'take-till', from: org.id, cents: c });
   }
   // things lying here
-  for (const it of list(world.state, 'holding', h => h.holder === p.place)) {
+  const myRoom = roomOf(world, who);
+  for (const it of list(world.state, 'holding', h => h.holder === p.place && (!holdingSpot(world, h) || holdingSpot(world, h).room === myRoom))) {
     if ((it.contains ?? []).some(k => !knownItems(world, who, x => x.id === k).length)) add('item', 'Read ' + it.name, { verb: 'read', item: it.id }, 0, { notice: it.notice });
     if (it.owner !== who) add('item', 'Take ' + it.name, { verb: 'take-item', item: it.id }, 0, { notice: it.notice });
   }
   for (const it of list(world.state, 'holding', h => h.holder === who && (h.contains ?? []).some(k => !knownItems(world, who, x => x.id === k).length))) add('item', 'Read ' + it.name, { verb: 'read', item: it.id });
+  // buying: whoever sells here, if they are open and someone is there to serve
+  const seller = sellerAt(world, p.place);
+  if (seller && (!seller.business || isOpen(seller, t)) && !(p.shift && p.shift.org === seller.id && p.shift.until > t)) {
+    for (const w of seller.sells) if (p.cents >= w.cents) add('buy', 'Buy ' + w.name + ' (' + dollars(w.cents) + ')', { verb: 'buy', ware: w.id }, 0);
+  }
+  // on a shift behind a counter: serve the next customer yourself
+  if (p.shift && p.shift.until > t && get(world.state, p.shift.org)?.business && get(world.state, p.shift.org).place === p.place && siteOf(world, p.place)) add('work', 'Serve the next customer', { verb: 'serve' }, 0);
+  // furniture in the room: sit down, get up
+  if (p.seat) add('rest', 'Get up', { verb: 'stand' }, 0);
+  else if (myRoom) {
+    const busy = new Set([...placements(world, p.place).entries()].filter(([id]) => id !== who).map(([, v]) => v.spot?.id).filter(Boolean));
+    const seat = movedFixtures(world, siteOf(world, p.place)).find(f => f.room === myRoom && !f.broken && spotsOf(f).some(s => s.k === 'sit' && !busy.has(s.id)));
+    if (seat) add('rest', 'Sit down (' + KINDS[seat.kind].name + ')', { verb: 'sit', fixture: seat.id }, 0);
+  }
   // offers waiting for the player's answer
   for (const o of openOffers(world, o => deciderFor(world, o.to) === who && knownItems(world, who, k => k.id === o.knowledge).length)) {
     add('offer', 'Accept: ' + o.gives, { verb: 'respond', offer: o.id, answer: 'accept' });
@@ -264,9 +282,10 @@ export function perform(world, act) {
 }
 
 /** The act that takes the player to a place: a few steps on the block, or a journey off it. */
-export function goTo(world, place, who = world.state.player) {
+export function goTo(world, place, who = world.state.player, room) {
   const p = get(world.state, who);
-  if (p.place === place) return null;
+  if (p.place === place && (!room || roomOf(world, who) === room)) return null;
+  if (room && !get(world.state, place)?.offstage) return { id: 'go', group: 'move', label: 'Go to ' + (roomById(siteOf(world, place), room)?.name ?? nameOf(world, place)), action: { verb: 'go', actor: who, to: place, room, by: { kind: 'player' } }, advance: 1 };
   const off = get(world.state, place)?.offstage || get(world.state, p.place)?.offstage;
   if (!off) return { id: 'go', group: 'move', label: 'Go to ' + nameOf(world, place), action: { verb: 'go', actor: who, to: place, by: { kind: 'player' } }, advance: 1 };
   return { id: 'travel', group: 'travel', label: 'Travel to ' + nameOf(world, place), action: { verb: 'travel', actor: who, to: place, by: { kind: 'player' } }, advance: 'travel' };
@@ -275,7 +294,69 @@ export function goTo(world, place, who = world.state.player) {
 /** Steps within the block a text interface can offer (the 3D view walks instead). */
 export function moveActs(world, who = world.state.player) {
   const p = get(world.state, who);
-  if (get(world.state, p.place)?.offstage) return [];
+  const site = siteOf(world, p.place), here = roomOf(world, who);
+  const rooms = [];
+  if (site && here) for (const d of site.interior.doors) {
+    const o = d.a === here ? d.b : d.b === here ? d.a : null;
+    if (o && o !== 'outside' && site.rooms.has(o) && !rooms.some(r => r.action.room === o)) rooms.push(goTo(world, p.place, who, o));
+  }
+  if (get(world.state, p.place)?.offstage) return rooms;
+  return [...rooms, ...outsideMoves(world, who)];
+}
+function outsideMoves(world, who) {
+  const p = get(world.state, who);
   return list(world.state, 'place', pl => !pl.offstage && pl.id !== p.place && (!pl.private || (pl.residents ?? []).includes(who) || (pl.residents ?? []).some(r => feel(world, r, who).like >= 40)))
     .map(pl => goTo(world, pl.id, who));
+}
+
+// ---------------------------------------------------------------- things in a room (for views that walk)
+/** What can be done with one fixture by someone standing at it: acts like contextActs gives. */
+export function fixtureActs(world, fixtureId, who = world.state.player) {
+  const t = world.state.t, p = get(world.state, who), site = siteOf(world, p.place);
+  const f = site && fixtureById(world, site, fixtureId);
+  if (!f) return [];
+  const k = KINDS[f.kind], acts = [];
+  const add = (group, label, action, adv = 0, extra = {}) => acts.push({ id: group + ':' + acts.length, group, label, action: action ? { by: { kind: 'player' }, actor: who, ...action } : null, advance: adv, ...extra });
+  const uses = k.uses ?? [];
+  if (uses.includes('sleep') && p.place === p.home) {
+    let m = t - minuteOfDay(t) + hm('06:30'); if (m <= t + 60) m += DAY;
+    add('rest', 'Sleep until ' + clockText(m) + ' (' + dayText(m) + ')', { verb: 'sleep', until: m, fixture: f.id }, m - t, { sit: f.id });
+  }
+  if (uses.includes('sit') || uses.includes('sleep')) add('rest', (uses.includes('sleep') ? 'Sit on ' : 'Sit on ') + k.name, { verb: 'sit', fixture: f.id });
+  if (uses.includes('use')) add('use', useLabel(f.kind), { verb: 'use', fixture: f.id });
+  if (uses.includes('open')) {
+    const open = (world.state.interiors?.[site.building]?.fx?.[f.id]?.open) ?? false;
+    add('use', (open ? 'Close ' : 'Open ') + k.name, { verb: open ? 'close' : 'open', fixture: f.id });
+  }
+  if (k.portable) add('item', 'Pick up ' + k.name, { verb: 'take-item', fixture: f.id });
+  for (const it of list(world.state, 'holding', h => h.holder === p.place && holdingSpot(world, h)?.fixture === f.id)) {
+    if ((it.contains ?? []).some(x => !knownItems(world, who, y => y.id === x).length)) add('item', 'Read ' + it.name, { verb: 'read', item: it.id }, 0, { notice: it.notice });
+    if (it.owner !== who) add('item', 'Take ' + it.name, { verb: 'take-item', item: it.id }, 0, { notice: it.notice });
+  }
+  for (const it of list(world.state, 'holding', h => h.holder === who && !h.fixture)) add('item', 'Put ' + it.name + ' down here', { verb: 'put', item: it.id, fixture: f.id });
+  if (f.tags.includes('counter') || f.tags.includes('till')) for (const a of contextActs(world, who).filter(a => a.group === 'buy' || a.group === 'till' || (a.group === 'work' && a.action?.verb === 'serve'))) acts.push(a);
+  return acts;
+}
+const useLabel = kind => ({ espresso: 'Pull yourself an espresso', tv: 'Watch television for half an hour', sink: 'Wash your hands', basin: 'Wash your hands', toilet: 'Use the toilet', 'water-cooler': 'Have a cup of water', crt: 'Use the computer', desk: 'Sit and work at the desk', copier: 'Make a copy', foosball: 'Play a game of foosball' })[kind] ?? 'Use it';
+
+/** A door as a person standing at it sees it: { locked, reason, acts } (locked doors say why, and offer force). */
+export function doorActs(world, placeId, doorId, who = world.state.player) {
+  const site = siteOf(world, placeId), p = get(world.state, who);
+  const d = site?.interior.doors.find(x => x.id === doorId);
+  if (!d) return null;
+  const ds = doorState(world, site, d);
+  const acts = [];
+  const add = (group, label, action, extra = {}) => acts.push({ id: group + ':' + acts.length, group, label, action: { by: { kind: 'player' }, actor: who, ...action }, advance: 0, ...extra });
+  const inside = p.place === placeId;
+  const target = inside ? (d.a === roomOf(world, who) ? d.b : d.a) : d.a;
+  const acc = target === 'outside' ? { enter: true, lawful: true } : access(world, who, placeId, target, inside ? roomOf(world, who) : 'outside');
+  // a key opens this place's own doors, not a neighbour's in the same building
+  const own = r => r === 'outside' || site.rooms.has(r);
+  const key = isMember(world, who, placeId) && own(d.a) && own(d.b);
+  if (target === 'outside') add('move', 'Go out', { verb: 'go', to: get(world.state, placeId)?.offstage ? placeId : 'place:street' }, { leave: true });
+  else if (acc.enter) add('move', 'Go into ' + roomById(site, target).name + (acc.lawful === false ? ' (you have no business there)' : ''), { verb: 'go', to: placeId, room: target }, { unlawful: acc.lawful === false });
+  if (ds.locked && key) add('door', 'Unlock the door', { verb: 'unlock', to: placeId, door: d.id });
+  if (!ds.locked && key && !ds.forced && d.kind !== 'open') add('door', 'Lock the door', { verb: 'lock', to: placeId, door: d.id });
+  if (ds.locked && !key && !acc.enter) add('door', 'Force the lock', { verb: 'force', to: placeId, door: d.id }, { unlawful: true });
+  return { locked: ds.locked && !acc.enter, forced: ds.forced, reason: acc.enter ? null : acc.reason, lawful: acc.lawful !== false, to: target, acts };
 }

@@ -152,7 +152,7 @@ export async function createTextureLibrary(THREE, renderer, quality = 'high') {
       LOW ? Promise.resolve(null) : loadKTX2(e.files.n, false, [128, 128, 255, 255]),
       loadKTX2(e.files.orh, false, [255, 200, 128, 255]),
     ]);
-    sets[id] = { c, n, orh, tile: e.tile, height: e.height };
+    sets[id] = { c, n, orh, tile: e.tile, height: e.height, mean: e.meanPacked ?? e.mean };
     if (e.bytes) stats.downloadBytes += e.bytes.c + e.bytes.orh + (LOW ? 0 : e.bytes.n);
   }));
   if (!stats.downloadBytes) stats.downloadBytes = manifest.totalBytes;

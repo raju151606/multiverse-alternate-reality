@@ -3,6 +3,8 @@
 // Legality is a separate step: breaking a law never refuses an action, it only records the breach.
 import { get, list, locationOf } from './store.mjs';
 import { LIFE_CHECKS } from './life-checks.mjs';
+import { INTERIOR_CHECKS } from './interiors/verbs.mjs';
+import { access, isMember, siteOf, fixtureById } from './interiors/index.mjs';
 
 const refuse = (code, reason) => ({ code, reason });
 const actorOf = (w, a) => get(w.state, a.actor);
@@ -83,7 +85,7 @@ export function ruleFor(world, verb) {
 export function checkAction(world, action, rule) {
   for (const req of rule.requires) {
     const name = typeof req === 'string' ? req : req.check;
-    const fn = CHECKS[name] ?? LIFE_CHECKS[name];
+    const fn = CHECKS[name] ?? LIFE_CHECKS[name] ?? INTERIOR_CHECKS[name];
     if (!fn) throw new Error('rules: unknown check ' + name + ' in ' + rule.id);
     const r = fn(world, action, rule, typeof req === 'string' ? {} : req);
     if (r) return { ...r, rule: rule.id, check: name };
@@ -98,6 +100,10 @@ export function minutesFor(world, action, rule) {
   if (m === 'param:minutes') return action.minutes;
   if (m === 'act') return rule.params?.minutes?.[action.act] ?? 10;
   if (m === 'param:untilOrMinutes') return Number.isInteger(action.until) ? Math.max(1, action.until - world.state.t) : action.minutes;
+  if (m === 'fixture') { // how long a fixture takes to use, by its kind (interiors)
+    const p = actorOf(world, action), f = siteOf(world, p.place) && fixtureById(world, siteOf(world, p.place), action.fixture);
+    return rule.params?.[f?.kind]?.minutes ?? rule.params?.minutes ?? 5;
+  }
   if (m === 'travel') {
     const from = get(world.state, actorOf(world, action).place), to = get(world.state, action.to);
     return Math.max(1, (from?.walk ?? 0) + (to?.walk ?? 0));
@@ -111,6 +117,7 @@ function hasConsent(world, action) {
     const org = get(world.state, action.from);
     return (org?.signatories ?? []).includes(action.actor);
   }
+  if (action.fixture !== undefined && action.item === undefined) return isMember(world, action.actor, get(world.state, action.actor)?.place);
   if (action.item !== undefined) {
     const it = get(world.state, action.item);
     if (it.owner === action.actor) return true;
@@ -120,11 +127,18 @@ function hasConsent(world, action) {
   return false;
 }
 
+/** Being somewhere, or breaking in: the access rules of life/src/interiors decide (keys, hours, invitations). */
+function hasPermission(world, action) {
+  if (action.verb === 'go') return get(world.state, action.to)?.site ? access(world, action.actor, action.to, action.room).lawful !== false : true;
+  return isMember(world, action.actor, action.to ?? get(world.state, action.actor)?.place);
+}
+
 /** Legality check: which laws in force does this action breach? Never refuses. */
 export function legality(world, action) {
   const breaches = [];
   for (const law of list(world.state, 'law', l => l.verb === action.verb && l.inForce !== false)) {
     if (law.breachedWhen === 'withoutConsent' && !hasConsent(world, action)) breaches.push(law.id);
+    if (law.breachedWhen === 'withoutPermission' && !hasPermission(world, action)) breaches.push(law.id);
   }
   return { lawful: breaches.length === 0, breaches };
 }

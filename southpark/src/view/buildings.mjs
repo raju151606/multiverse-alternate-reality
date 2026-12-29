@@ -23,6 +23,7 @@
 //  * ghost      the sign atlas at reduced opacity: old painted wall signs faded into the brick
 import * as TSL from 'three/tsl';
 import { namedLots } from '../sim/landmarks.mjs';
+import { victorianGarage } from '../sim/sites.mjs';
 
 const { attribute, uniform, float, vec3, texture, uv, smoothstep, mix, dot, materialEmissive, mx_noise_float, positionWorld, normalView, positionViewDirection, normalWorld, cameraPosition, vec2, fract, select, min, floor, step, sin, max } = TSL;
 
@@ -221,6 +222,18 @@ export async function build(ctx) {
     awning: tex.mat.awningVC, signs: signFlat, ghost: ghostMat, decals: tex.mat.wallDecals,
   };
   MATS.trim = MATS.trimS = vcMat('trim'); // trimS = small trim (sashes, casings, shopfront joinery): same material, never casts
+  // Live interiors (phase2 interiors): when a building's inside is drawn for real, its painted window rooms and its
+  // street door leaf step aside. Up to LIVE_N buildings at once: glass inside a live lot's box is discarded, and so is
+  // anything in its door-leaf box (wood, metal or glass). Boxes far away (default) never match.
+  const LIVE_N = 3;
+  const liveLot = [], liveDoor = [];
+  for (let i = 0; i < LIVE_N; i++) { liveLot.push([uniform(new THREE.Vector3(1e5, 1e5, 1e5)), uniform(new THREE.Vector3(1e5, 1e5, 1e5))]); liveDoor.push([uniform(new THREE.Vector3(1e5, 1e5, 1e5)), uniform(new THREE.Vector3(1e5, 1e5, 1e5))]); }
+  const P_ = positionWorld;
+  const inBox = ([lo, hi]) => P_.x.greaterThanEqual(lo.x).and(P_.x.lessThanEqual(hi.x)).and(P_.y.greaterThanEqual(lo.y)).and(P_.y.lessThanEqual(hi.y)).and(P_.z.greaterThanEqual(lo.z)).and(P_.z.lessThanEqual(hi.z));
+  const outside = boxes => boxes.map(inBox).reduce((a, b) => a.or(b)).not();
+  const glassMask = outside([...liveLot, ...liveDoor]), leafMask = outside(liveDoor);
+  for (const mk of ['window', 'windowFlat', 'storefront']) MATS[mk].maskNode = glassMask;
+  for (const mk of ['trim', 'metalDark', 'metalPaint']) MATS[mk].maskNode = leafMask;
   const OWNED = new Set([...Object.values(MATS), signMat].filter(m => m && m !== tex.mat.woodSiding && m !== tex.mat.awningVC && m !== tex.mat.wallDecals));
   // shadow casters (§2: only things whose shadow reads): wall shells everywhere, cornices and bays (trim) in the block on high
   const CAST = new Set(['brickRed', 'brickOxblood', 'brickPainted', 'woodSiding', 'stucco', 'corrugated']); // roofs need not cast: the wall tops already form the outline
@@ -405,8 +418,14 @@ export async function build(ctx) {
   }
 
   /** wall rectangle minus rectangular holes, split into horizontal bands (extra y breaks carry the AO gradients) */
+  // openings of each lot's walls (doors, windows, storefronts), so an interior drawn inside can cut the same holes
+  const OPENINGS = new Map();
   function wallHoles(bk, f, a0, a1, y0, y1, holes, c, d = 0, breaks = []) {
     if (y1 <= y0 + 1e-4 || a1 <= a0 + 1e-4) return;
+    if (curLot && holes.length && bk.wall) {
+      let o = OPENINGS.get(curLot.id); if (!o) OPENINGS.set(curLot.id, o = []);
+      o.push({ nx: f.nx, nz: f.nz, n0: f.n0 + d, u0: f.u0, tx: f.tx, tz: f.tz, a0, a1, y0, y1, holes: holes.map(h => ({ a0: h.a0, a1: h.a1, y0: h.y0, y1: h.y1 })) });
+    }
     const ys = [y0, y1];
     for (const h of holes) { if (h.y0 > y0 && h.y0 < y1) ys.push(h.y0); if (h.y1 > y0 && h.y1 < y1) ys.push(h.y1); }
     for (const b of breaks) if (b > y0 + 0.05 && b < y1 - 0.05) ys.push(b);
@@ -938,7 +957,7 @@ export async function build(ctx) {
     S.roofMk = r.chance(0.4) ? 'roofGravel' : 'roofTar';
     S.roofC = S.roofMk === 'roofGravel' ? mulC([r.range(0.95, 1.05), 1, r.range(0.95, 1.05)], r.range(0.8, 1.15)) : mulC(ONE, pickW(r, { tar: 0.35, grey: 0.35, silver: 0.3 }) === 'silver' ? r.range(2.6, 3.4) : r.range(0.9, 1.9));
     if (l.arch === 'victorian') {
-      S.garage = S.W >= 7 && r.chance(0.32);
+      { const c = r.chance(0.32); void c; S.garage = victorianGarage(l); } // same draw as before; the answer is shared with the interiors (sim/sites.mjs)
       S.yb = S.y0 + (S.garage ? VIC_GARAGE_BASE : VIC_BASE);
       S.roofY = S.yb + S.n * VIC_STOREY;
       S.gable = r.chance(0.35);
@@ -2092,6 +2111,25 @@ export async function build(ctx) {
       group.add(mesh);
     }
   }
+  // per-lot facts an interior needs to line up with the outside: floor levels and the street door's leaf
+  const lotSpecs = new Map();
+  for (const S of specs.values()) {
+    const fl = [];
+    if (S.arch === 'victorian') for (let s = 0; s < S.n; s++) fl.push(S.yb + s * VIC_STOREY);
+    else if (S.arch === 'loft') for (let s = 0; s < S.n; s++) fl.push(S.y0 + (s ? S.gH + (s - 1) * S.uH : 0));
+    else if (S.arch === 'commercial') for (let s = 0; s < S.n; s++) fl.push(S.y0 + (s ? COM_G + (s - 1) * COM_U : 0));
+    else fl.push(S.y0);
+    lotSpecs.set(S.lot.id, { floors: fl, roofY: S.roofY ?? S.y0 + (S.H ?? 4), y0: S.y0, arch: S.arch, wallC: S.wallC, wall: S.wall, garage: !!S.garage });
+  }
+  group.userData.lotSpecs = lotSpecs;
+  group.userData.openings = OPENINGS;
+  /** Show the real inside of up to three buildings: slot 0..2, the lot's box and its door-leaf box (world AABBs), or null. */
+  group.userData.setLive = (slot, lotBox, doorBox) => {
+    const far = 1e5;
+    const set = (pair, b) => { if (b) { pair[0].value.set(b.x0, b.y0, b.z0); pair[1].value.set(b.x1, b.y1, b.z1); } else { pair[0].value.set(far, far, far); pair[1].value.set(far, far, far); } };
+    set(liveLot[slot], lotBox); set(liveDoor[slot], doorBox);
+  };
+  group.userData.liveSlots = LIVE_N;
   group.userData.windowMaterials = [...windowMaterials];
   group.userData.signMaterials = [...signMaterials];
   group.userData.windowLevel = windowLevel;          // TSL uniform: windows with lit rank ≤ level glow

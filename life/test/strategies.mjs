@@ -48,12 +48,13 @@ function dutiful(w, memo) {
   return null;
 }
 
-/** Reads Monica's letter at home, if he has not seen it. */
+/** Reads Monica's letter on the desk in the café's back room (he has a key), if he has not seen it. */
 function readLetter(w) {
   if (knows(w, LUIS, 'kn:renewal-terms')) return null;
   const p = me(w), h = hour(w);
   if (h >= 17 && h < 22 && !(p.shift && p.shift.until > w.state.t)) {
-    if (p.place !== p.home) return goTo(w, p.home);
+    const go = goTo(w, 'place:cafe', LUIS, 'f0.back');
+    if (go) return go;
     return ctx(w, x => x.action?.verb === 'read' && x.action.item === 'holding:renewal-letter');
   }
   return null;
