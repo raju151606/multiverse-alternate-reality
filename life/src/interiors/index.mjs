@@ -185,7 +185,8 @@ export function placements(world, placeId) {
   const fx = movedFixtures(world, site);
   const spots = [];
   for (const f of fx) { if (!site.rooms.has(f.room) || f.broken) continue; for (const s of spotsOf(f)) spots.push({ ...s, room: f.room, tags: f.tags, owner: f.owner ?? null }); }
-  const taken = new Set();
+  // seats customers of the business are sitting in now (trade.mjs visits) are taken
+  const taken = visitSeatsNow(world, placeId, t);
   const people = present(world, placeId, () => true);
   const org = orgAt(world, placeId);
   const roleOf = p => { const j = activeJobs(p).find(j => j.org === org?.id); return j ? (j.role ?? 'front') : null; };
@@ -220,6 +221,47 @@ export function placements(world, placeId) {
   }
   void it; void minuteOfDay;
   return out;
+}
+
+/** Seats the business's customers sit in at minute t (their visits: trade.mjs), as a Set of spot ids. */
+export function visitSeatsNow(world, placeId, t = world.state.t) {
+  const out = new Set();
+  for (const o of list(world.state, 'organisation', o => o.place === placeId && o.trade)) for (const v of o.trade.visits) if (v.sit && v.sitAt !== null && v.sitAt - 2 <= t && t < v.out) out.add(v.sit);
+  return out;
+}
+/** Spots in use at a place by anyone but `except`: people where their day puts them, and seated customers. */
+export function busySpots(world, placeId, except) {
+  const busy = visitSeatsNow(world, placeId);
+  for (const [id, v] of placements(world, placeId)) if (id !== except && v.spot) busy.add(v.spot.id);
+  return busy;
+}
+
+// ---------------------------------------------------------------- where people work
+/** The kind of spot a role works from: front of house serves from behind a counter, a kitchen cooks, others sit at a desk. */
+export const stationKind = role => role === 'kitchen' ? 'cook' : role === 'front' ? 'serve' : 'work';
+/**
+ * Where `who` works for `orgId`: { kind, room, spot, rooms (every room with such a spot), words } or null when the
+ * workplace has no interior. Read off the generated fixtures (a counter's serve spot, a stove, a desk), so any business
+ * in any building has one without being configured.
+ */
+export function stationOf(world, who, orgId) {
+  const org = get(world.state, orgId), p = get(world.state, who);
+  // (somewhere off the block is not walked room by room: no post to go to)
+  const site = org && !get(world.state, org.place)?.offstage && siteOf(world, org.place);
+  if (!site) return null;
+  const job = activeJobs(p ?? {}).find(j => j.org === orgId);
+  const kind = stationKind(job?.role ?? 'front');
+  const spots = [];
+  for (const f of movedFixtures(world, site)) if (site.rooms.has(f.room) && !f.broken) for (const s of spotsOf(f)) if (s.k === kind) spots.push({ ...s, room: f.room, owner: f.owner ?? null, tags: f.tags });
+  if (!spots.length) return null;
+  const best = spots.find(s => s.owner === who) ?? spots.find(s => (s.tags ?? []).includes('counter')) ?? spots[0];
+  const words = kind === 'serve' ? 'behind the counter' : kind === 'cook' ? 'in the kitchen' : 'at a desk';
+  return { kind, room: best.room, roomName: roomById(site, best.room)?.name ?? best.room, spot: best, rooms: [...new Set(spots.map(s => s.room))].sort(), words };
+}
+/** Is `who` at their post (in a room with their kind of station)? True where the workplace has no interior. */
+export function atStation(world, who, orgId) {
+  const st = stationOf(world, who, orgId);
+  return !st || st.rooms.includes(roomOf(world, who));
 }
 
 /** The building's fixtures with saved changes applied (moved, broken, opened; taken ones are gone). */

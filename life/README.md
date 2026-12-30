@@ -121,7 +121,10 @@ only. A world with `"ruleset": "life-1"` gets the M0 rules plus the life verbs (
 | `calendar.mjs` | weekdays, opening hours, time and money text |
 | `people.mjs` | trust and liking, mood, traits, pressure, knowledge, belief and lies, memories |
 | `routines.mjs` | where people mean to be (appointments, shifts, routine, home) and walking there |
-| `business.mjs` | hourly trade, tips, till, cash-up, wages, rent, loans, the monthly books |
+| `business.mjs` | opening, staff at their posts, cash-up, wages, rent, loans, the monthly books |
+| `trade.mjs` | customers one visit at a time (queue, order, server, ready, seat), the one sales ledger every till, takings and HUD reads, overheard table talk, the lines people say |
+| `prelude.mjs` | the café's past: 28 summarised days and the start day simulated up to 16:30 with the everyday systems |
+| `reactions.mjs` | short lines people say after a consequence (a covered customer, a short till, a theft or a forced door seen) |
 | `offers.mjs` | leases, jobs, loans: weighing, countering, accepting, deadlines, an overseer stepping in |
 | `mail.mjs` | letters by the next morning post |
 | `talk.mjs`, `lines.mjs` | conversation acts and the replies built from templates |
@@ -133,7 +136,7 @@ only. A world with `"ruleset": "life-1"` gets the M0 rules plus the life verbs (
 run it only when the rules change on purpose. `saveCompact` / `loadCompact` (save.mjs) are the small
 browser save: seed + initial data + inputs, checked by hash on load.
 
-## Interiors (phase2, DECISIONS rows 61–85)
+## Interiors (phase2, DECISIONS rows 61–96)
 
 Places can have insides: `site: { building, unit, facts, hints }` on a place. `interiors/generate.mjs` makes rooms,
 doors, stairs and furniture from the building's facts (seeded, integer, cached, never stored); hints tag or own
@@ -143,5 +146,5 @@ room purpose and that play never sees. Generated interiors carry `provenance: 'g
 `strangerDoor` for buildings with no place), who is where (`placements`), and who can see whom (`witnessesOf`, by room,
 doorway and shop window). `interiors/verbs.mjs` adds buy, serve, sit, stand, use, open, close, lock, unlock, force and
 put; `go` takes a `room`. Only changes are kept (`state.interiors`), all made by events, so saves and replays carry them.
-`interiors/nav.mjs` gives indoor paths for any view. `play.mjs` adds `fixtureActs` and `doorActs` for views that walk.
+`stationOf` / `atStation` say where a job is done (work and serve are refused elsewhere). `interiors/nav.mjs` gives indoor paths for any view. `play.mjs` adds `fixtureActs` and `doorActs` for views that walk.
 `node life/tools/bench-step.mjs` times the life step with and without sites. See phase2/slice1-cafe/INTERIORS.md.

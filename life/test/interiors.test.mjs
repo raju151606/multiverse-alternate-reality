@@ -10,6 +10,8 @@ import { contextActs, doorActs, fixtureActs, perform, goTo } from '../src/play.m
 import { generateInterior, stairFor } from '../src/interiors/generate.mjs';
 import { KINDS, footprint } from '../src/interiors/catalog.mjs';
 import { access, siteOf, roomOf, placements, sightOf, holdingSpot, interiorFor, cacheSize, movedFixtures } from '../src/interiors/index.mjs';
+import { staffPresent } from '../src/business.mjs';
+import { frontWaiting, ledgerAt } from '../src/trade.mjs';
 import { SCENARIO, LUIS } from './strategies.mjs';
 
 const fresh = (seed = 5) => createWorld(clone(SCENARIO), seed);
@@ -144,22 +146,59 @@ test('buy: money moves from buyer to seller (till, register, the day\'s takings)
   assert.equal(act(w3, 'buy', { ware: 'coffee' }).refusal.code, 'closed');
 });
 
-test('serve: on a shift, behind the counter, Luis serves one of the hour\'s customers himself', () => {
+test('work happens at the post: a shift cannot start from the seating area; serving takes the customer at the front of the queue', () => {
   const w = fresh();
   until(w, '07:50', 3); // Monday
   act(w, 'go', { to: 'place:cafe' });
   until(w, '08:02');
   assert.equal(act(w, 'serve').refusal.code, 'not-working');
-  assert.ok(act(w, 'work', { to: 'org:cafe' }).ok);
+  // from the seating area: refused, with the way to fix it
+  const r0 = act(w, 'work', { to: 'org:cafe' });
+  assert.equal(r0.refusal.code, 'not-at-station');
+  assert.match(r0.refusal.reason, /behind the counter/);
+  // the context act walks him there first
+  const start = contextActs(w).find(a => a.group === 'work' && a.action?.verb === 'work');
+  assert.equal(start.first.room, 'f0.counter');
+  assert.ok(perform(w, start).ok);
+  assert.equal(roomOf(w, LUIS), 'f0.counter');
   advance(w, 1);
+  // walking away from the counter: no longer at his post, not counted as staff, cannot serve
+  act(w, 'go', { to: 'place:cafe', room: 'f0.front' });
   assert.equal(act(w, 'serve').refusal.code, 'not-behind');
+  assert.ok(!staffPresent(w, get(w.state, 'org:cafe'), w.state.t).some(s => s.id === LUIS));
   act(w, 'go', { to: 'place:cafe', room: 'f0.counter' });
+  assert.ok(staffPresent(w, get(w.state, 'org:cafe'), w.state.t).some(s => s.id === LUIS));
   const org = get(w.state, 'org:cafe'), p = get(w.state, LUIS);
-  const till0 = org.till, c0 = p.cents;
+  for (let i = 0; i < 10 && !frontWaiting(w, org, LUIS); i++) advance(w, 1);
+  const v = frontWaiting(w, org, LUIS);
+  assert.ok(v, 'someone is queuing at 8am');
+  const L0 = ledgerAt(w, org), c0 = p.cents, t0 = w.state.t;
   const r = act(w, 'serve');
   assert.ok(r.ok, JSON.stringify(r.refusal));
-  assert.equal(org.till, till0 + org.business.ticketCents);
-  assert.ok(p.cents > c0, 'tipped');
+  assert.equal(r.event.outcome.visit, v.id);
+  assert.equal(r.event.minutes, 1 + v.make, 'serving takes a minute for the order and as long as it takes to make');
+  advance(w, r.event.minutes);
+  const mine = org.ledger.sales.find(s => s.id === v.sale);
+  assert.ok(mine.t === w.state.t && mine.by === LUIS && mine.cents === v.cents, 'paid when it is handed over');
+  const paid = org.ledger.sales.filter(s => s.t > t0 && s.t <= w.state.t);
+  const L1 = ledgerAt(w, org);
+  assert.equal(L1.till, L0.till + paid.reduce((a, s) => a + s.cents, 0), 'the till moved by exactly the sales in the ledger');
+  assert.equal(L1.customers, L0.customers + paid.length);
+  advance(w, 5); // settled at the next tick: his tip is in his pocket
+  assert.equal(p.cents, c0 + org.ledger.sales.filter(s => s.t > t0 && s.t <= w.state.t && s.by === LUIS).reduce((a, s) => a + s.tip, 0), 'his tips');
+  assert.equal(v.by, LUIS);
+});
+
+test('a customer left waiting for the player on shift is served by someone else, and the owner notices', () => {
+  const w = fresh();
+  until(w, '07:55', 3);
+  act(w, 'go', { to: 'place:cafe', room: 'f0.counter' });
+  assert.ok(act(w, 'work', { to: 'org:cafe' }).ok);
+  advance(w, 90); // stands there serving nobody
+  const org = get(w.state, 'org:cafe');
+  const covered = w.log.filter(e => e.verb === 'cover');
+  assert.ok(covered.length > 0, 'Rosa covered for him');
+  assert.ok(org.trade.visits.every(v => v.balk || v.s !== null || v.q > w.state.t - 5), 'nobody waits for ever');
 });
 
 // ---------------------------------------------------------------- persistence

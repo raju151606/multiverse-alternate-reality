@@ -14,8 +14,9 @@ import { dollars, DAY } from '../calendar.mjs';
 import { KINDS, spotsOf } from './catalog.mjs';
 import {
   siteOf, roomById, entryRoom, access, roomOf, changes, changesOf, doorState, fixtureById, movedFixtures,
-  isMember, orgAt, witnessesOf, sightOf, placements,
+  isMember, orgAt, witnessesOf, sightOf, placements, atStation, busySpots,
 } from './index.mjs';
+import { recordSale, frontWaiting, serveByHand, buyAtCounter } from '../trade.mjs';
 
 const refuse = (code, reason) => ({ code, reason });
 const me = (w, a) => get(w.state, a.actor);
@@ -60,10 +61,10 @@ export const INTERIOR_CHECKS = {
   servingHere(w, a) {
     const p = me(w, a), org = get(w.state, p.shift?.org);
     if (!org?.business || org.place !== p.place) return refuse('no-business', 'There is nobody to serve here.');
-    const site = siteOf(w, p.place);
-    if (site && !movedFixtures(w, site).some(f => f.room === roomOf(w, p.id) && spotsOf(f).some(s => s.k === 'serve'))) return refuse('not-behind', 'You need to be behind the counter.');
-    const left = (w.state.t % 60 === 0 ? 0 : 1) && expectedThisHour(w, org) - (org.hourServed ?? 0);
-    return left > 0 ? null : refuse('no-customer', 'Nobody is waiting to be served just now.');
+    if (!atStation(w, p.id, org.id)) return refuse('not-behind', 'You need to be behind the counter.');
+    // serving steadily until a time (the hours of a shift going by), or the one customer at the front of the queue
+    if (a.until !== undefined) return Number.isInteger(a.until) && a.until > w.state.t && a.until <= p.shift.until ? null : refuse('bad-time', 'Until when?');
+    return frontWaiting(w, org, p.id) ? null : refuse('no-customer', 'Nobody is waiting at the counter.');
   },
   fixtureHere(w, a) {
     const p = me(w, a), site = siteOf(w, p.place);
@@ -77,7 +78,7 @@ export const INTERIOR_CHECKS = {
     const p = me(w, a), site = siteOf(w, p.place), f = fixtureById(w, site, a.fixture);
     const spots = spotsOf(f).filter(s => s.k === 'sit' || s.k === 'sleep');
     if (!spots.length) return refuse('no-seat', 'You cannot sit there.');
-    const busy = new Set([...placements(w, p.place).entries()].filter(([id]) => id !== a.actor).map(([, v]) => v.spot?.id).filter(Boolean));
+    const busy = busySpots(w, p.place, a.actor);
     return spots.some(s => !busy.has(s.id)) ? null : refuse('taken', 'Someone is sitting there.');
   },
   fixtureUsable(w, a) { const f = fixtureById(w, siteOf(w, me(w, a).place), a.fixture); return (KINDS[f.kind].uses ?? []).includes('use') ? null : refuse('not-usable', 'There is nothing to do with ' + KINDS[f.kind].name + '.'); },
@@ -110,7 +111,7 @@ export const INTERIOR_CHECKS = {
   },
 };
 
-/** The hour's customers the simulation expects (so serving in person takes one of them, not an extra one). */
+/** The hour's customers in the business block's table, roughly (kept for views and tools; trade.mjs plans the real ones). */
 export function expectedThisHour(world, org) {
   const ob = org.business, h = Math.floor((world.state.t % DAY) / 60), wd = Math.floor(world.state.t / DAY + 6) % 7;
   const table = (wd === 6 && ob.satCustomers) ? ob.satCustomers : ob.customers;
@@ -154,32 +155,28 @@ export const INTERIOR_OUTCOMES = {
   buy(world, a) {
     const p = me(world, a), seller = sellerAt(world, p.place), ware = wareOf(seller, a.ware);
     p.cents -= ware.cents;
-    if (seller.type === 'organisation' && seller.business) {
-      seller.till = (seller.till ?? 0) + ware.cents; seller.register = (seller.register ?? 0) + ware.cents;
-      seller.books ??= { days: [], today: null };
-      const d = Math.floor(world.state.t / DAY);
-      if (seller.books.today?.d === d) { seller.books.today.takings += ware.cents; seller.books.today.customers += 1; }
-    } else seller.cents = (seller.cents ?? 0) + ware.cents;
+    // a business: one sale in its ledger (till, takings and customers all come from it), served at its counter
+    let visit = null;
+    if (seller.type === 'organisation' && seller.business) visit = buyAtCounter(world, seller, p.id, ware);
+    else seller.cents = (seller.cents ?? 0) + ware.cents;
     p.energy = clamp(p.energy + (ware.energy ?? 0), 0, 100);
     if (ware.mood) moodShift(world, p.id, ware.mood);
     let item = null;
     if (ware.keep) item = put(world.state, { id: nextId(world.state, 'holding'), type: 'holding', name: ware.name, holder: p.id, owner: p.id, boughtAt: world.state.t, from: seller.id });
-    return { outcome: { seller: seller.id, ware: ware.id, cents: ware.cents, item: item?.id ?? null, energy: ware.energy ?? 0 } };
+    return { outcome: { seller: seller.id, ware: ware.id, cents: ware.cents, item: item?.id ?? null, energy: ware.energy ?? 0, visit: visit?.id ?? null, by: visit?.by ?? null, ready: visit?.r ?? null } };
   },
 
-  serve(world, a, rule) {
-    const p = me(world, a), org = get(world.state, p.shift.org), ob = org.business;
-    org.hourServed = (org.hourServed ?? 0) + 1;
-    const cents = ob.ticketCents, tip = Math.trunc((ob.tipCents ?? 0) * rule.params.tipPct / 100) * 5;
-    org.till += cents; org.register = (org.register ?? 0) + cents;
-    org.servedCents = (org.servedCents ?? 0) + cents;
-    if (p.id !== org.owner) p.cents += tip;
-    return { outcome: { org: org.id, cents, tip } };
+  serve(world, a) {
+    const p = me(world, a), org = get(world.state, p.shift.org);
+    // steady: the hours go by with him serving whoever comes (trade.mjs hands him customers like any server)
+    if (a.until !== undefined) { p.shift.steady = a.until; return { outcome: { org: org.id, steady: a.until } }; }
+    const v = serveByHand(world, org, p.id, frontWaiting(world, org, p.id));
+    return { outcome: { org: org.id, visit: v.id, who: v.who, wares: v.wares, cents: v.cents, tip: v.tip, ready: v.r, passed: v.passed } };
   },
 
   sit(world, a) {
     const p = me(world, a), site = siteOf(world, p.place), f = fixtureById(world, site, a.fixture);
-    const busy = new Set([...placements(world, p.place).entries()].filter(([id]) => id !== a.actor).map(([, v]) => v.spot?.id).filter(Boolean));
+    const busy = busySpots(world, p.place, a.actor);
     const spot = spotsOf(f).find(s => (s.k === 'sit' || s.k === 'sleep') && !busy.has(s.id));
     p.seat = { place: p.place, spot: spot.id, fixture: f.id };
     return { outcome: { fixture: f.id, spot: spot.id } };

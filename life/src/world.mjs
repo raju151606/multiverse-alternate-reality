@@ -17,6 +17,7 @@ import { LIFE_RULES, LIFE_PARAMS } from './rules-life.mjs';
 import { LIFE_OUTCOMES } from './life-actions.mjs';
 import { INTERIOR_OUTCOMES } from './interiors/verbs.mjs';
 import { runSystems, initSystems } from './systems.mjs';
+import { runPrelude } from './prelude.mjs';
 
 // looked up at call time: the life modules import this one back (no top-level use across the cycle)
 const outcomeFn = name => OUTCOMES[name] ?? LIFE_OUTCOMES[name] ?? INTERIOR_OUTCOMES[name];
@@ -76,11 +77,13 @@ export function createWorld(initialData, seed, options = {}) {
   }
   if (state.player && !get(state, state.player)) fail('player ' + state.player + ' does not exist');
   if (initial.systems?.length) initSystems({ initial, state });
-  return {
+  const world = {
     schemaVersion: SCHEMA_VERSION, seed, initial, state, log: [],
     timeline: { id: options.timeline ?? 'tl:main', parent: null, branchedAt: null },
     snapshots: [], snapshotEvery: options.snapshotEvery ?? 25,
   };
+  if (initial.prelude && initial.systems?.length) runPrelude(world, initial.prelude);
+  return world;
 }
 
 function countInput(world) {

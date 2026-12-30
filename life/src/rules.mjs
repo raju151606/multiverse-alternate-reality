@@ -5,6 +5,7 @@ import { get, list, locationOf } from './store.mjs';
 import { LIFE_CHECKS } from './life-checks.mjs';
 import { INTERIOR_CHECKS } from './interiors/verbs.mjs';
 import { access, isMember, siteOf, fixtureById } from './interiors/index.mjs';
+import { frontWaiting } from './trade.mjs';
 
 const refuse = (code, reason) => ({ code, reason });
 const actorOf = (w, a) => get(w.state, a.actor);
@@ -103,6 +104,11 @@ export function minutesFor(world, action, rule) {
   if (m === 'fixture') { // how long a fixture takes to use, by its kind (interiors)
     const p = actorOf(world, action), f = siteOf(world, p.place) && fixtureById(world, siteOf(world, p.place), action.fixture);
     return rule.params?.[f?.kind]?.minutes ?? rule.params?.minutes ?? 5;
+  }
+  if (m === 'serve') { // as long as the order at the front of the queue takes to make (none for a steady shift)
+    if (action.until !== undefined) return 1;
+    const p = actorOf(world, action), org = get(world.state, p.shift?.org);
+    return 1 + Math.max(1, (org && frontWaiting(world, org, p.id)?.make) ?? 2); // the order, then the making
   }
   if (m === 'travel') {
     const from = get(world.state, actorOf(world, action).place), to = get(world.state, action.to);

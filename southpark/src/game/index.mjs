@@ -7,7 +7,8 @@ import scenario from '../../../life/scenarios/cafe-lease.json';
 import { createWorld as createLife, advance, propose } from '../../../life/src/world.mjs';
 import { saveCompact, loadCompact } from '../../../life/src/save.mjs';
 import { talkActs, contextActs, journal, reachable, doingText, businessNow, fixtureActs, doorActs, goTo } from '../../../life/src/play.mjs';
-import { siteOf, roomOf, entryRoom, roomById } from '../../../life/src/interiors/index.mjs';
+import { reactionsTo } from '../../../life/src/reactions.mjs';
+import { siteOf, roomOf, entryRoom, roomById, stationOf } from '../../../life/src/interiors/index.mjs';
 import { KINDS } from '../../../life/src/interiors/catalog.mjs';
 import { createInteriors } from './interiors-view.mjs';
 import { get, list } from '../../../life/src/store.mjs';
@@ -17,7 +18,7 @@ import { placeAnchors, doorsNear } from './places.mjs';
 import { createWalkers } from './walkers.mjs';
 import { createHud } from './hud.mjs';
 
-const SAVE_KEY = 'sp2000.life.v2'; // v2: interiors (rooms, fixtures, doors) in the life world; v1 saves do not load
+const SAVE_KEY = 'sp2000.life.v3'; // v3: trade one customer at a time and the day before the start (life/src/trade.mjs, prelude.mjs); v2 saves do not load
 const TICK = 5;          // the street hands the life sim whole 5-minute steps
 const TALK_R = 4.2;      // metres: close enough to talk
 const LABEL_R = 18;      // metres: names show this close
@@ -95,6 +96,9 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
     dirty = true;
     report(before);
   }
+  // the life clock trails the clock on screen by up to one step; before the player chooses or acts it
+  // catches up, so the menu offers what is on screen (a customer at the counter) and acts start from it
+  function catchUp() { const lag = Math.floor(world.clockMinutes()) - life.state.t; if (lag > 0) runLife(lag, false); return lag > 0; }
   function syncClock() {
     const s = Math.floor(world.clockMinutes()), lag = s - life.state.t;
     if (lag >= TICK) { runLife(lag - (lag % TICK), false); if (lastFeel) reportFeelings(); else lastFeel = feelings(); }
@@ -116,6 +120,24 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
         hud.pushNotice(`<b>${e.verb === 'take-till' ? 'The till' : 'Taken'}</b><span>${what}</span>` + (saw.length ? `<i class="down">${hud.esc(saw.join(' and '))} saw you do it.</i>` : `<span class="dim">Nobody seemed to notice.</span>`), 6000);
       } else if (e.type === 'action' && e.verb === 'converse' && e.actor === LUIS && !hud.kind) {
         // (shown in the conversation panel when it is open)
+      } else if (e.type === 'action' && e.verb === 'converse' && e.actor !== LUIS && e.outcome?.with !== LUIS && get(life.state, e.actor)?.place === luis().place) {
+        // two people talking where Luis is: he sees them at it, and hears what was said if the overhearing rule says so
+        const heard = (e.outcome?.overheard ?? []).filter(o => o.who === LUIS).map(o => get(life.state, o.knowledge)?.claim).filter(Boolean);
+        if (inter && e.outcome?.say) inter.react(e.outcome.with ?? e.input?.action?.to ?? e.actor, e.actor, e.outcome.say, 4200);
+        if (heard.length) hud.pushNotice(`<b>You overhear ${hud.esc(shortOf(e.actor))}</b>${heard.map(c => `<span>“${hud.esc(you(c))}”</span>`).join('')}<i class="learn">It goes in your journal.</i>`, 8000);
+      } else if (e.verb === 'small-talk') {
+        const heard = (e.outcome?.overheard ?? []).filter(o => o.who === LUIS).map(o => get(life.state, o.knowledge)?.claim).filter(Boolean);
+        if (heard.length) hud.pushNotice(`<b>Two customers at a table</b>${heard.map(c => `<span>“${hud.esc(c)}”</span>`).join('')}<i class="learn">You overheard it.</i>`, 7000);
+      } else if (e.verb === 'cash-up' && e.outcome?.short >= (life.initial.params?.tillTolerance ?? 500) && get(life.state, e.actor)?.place === luis().place) {
+        hud.pushNotice(`<b>Cash-up</b><span>${hud.esc(shortOf(e.actor))} counts the till twice. It is ${dollars(e.outcome.short)} short.</span>`, 8000);
+      } else if (e.verb === 'cover' && e.outcome?.for === LUIS) {
+        hud.pushNotice(`<b>${hud.esc(shortOf(e.actor))} serves your customer</b><span class="dim">Someone waited at the counter and you did not serve them.</span>`, 5000);
+      }
+      // reactions: whoever saw it turns and says something (life/src/reactions.mjs)
+      if (inter) for (const r of reactionsTo(life, e)) inter.react(r.who, r.look === LUIS ? 'player' : r.look, r.text);
+      if (inter && e.type === 'action' && e.verb === 'take-till' && inside?.e.place) {
+        const site = siteOf(life, inside.e.place), till = site?.interior.fixtures.find(f => (f.tags ?? []).includes('till'));
+        if (till) inter.flashTill(till.id);
       }
     }
     seen = life.log.length;
@@ -177,12 +199,34 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
 
   function perform(act, { inTalk = false } = {}) {
     if (!lastFeel) lastFeel = feelings();
+    // serving one customer by hand plays out in front of you: the clock runs on
+    if (act.action?.verb === 'serve' && act.action.until === undefined) act = { ...act, live: true };
+    // back to the post: the body walks there
+    if (act.station && act.action?.verb === 'go' && inter && inside?.e.place && !walking) {
+      const st = stationOf(life, LUIS, luis().shift?.org);
+      if (st) { walkToPost({ label: act.label, action: null, advance: 0 }, st); return null; }
+    }
+    // work is done at the post: walk there first (behind the counter), then start
+    if (act.first && inter && inside?.e.place && !walking) {
+      const st = stationOf(life, LUIS, act.action?.to ?? luis().shift?.org);
+      if (st && !st.rooms.includes(roomOf(life, LUIS))) { walkToPost(act, st); return null; }
+    }
+    // the life clock catches up with the clock on screen first, so what you act on is what you see
+    // (it otherwise trails it by up to one 5-minute step)
+    if (catchUp()) {
+      // an act that runs to a set time (sleep until 06:30, wait for the door to open) still ends there
+      if (Number.isInteger(act.waitUntil)) act = { ...act, waitFirst: Math.max(0, act.waitUntil - life.state.t) };
+      if (Number.isInteger(act.action?.until) && typeof act.advance === 'number' && act.advance > 0) act = { ...act, advance: Math.max(0, act.action.until - life.state.t) };
+    }
     const before = life.log.length;
     const placeBefore = luis().place;
     if (act.waitFirst > 0) runLife(act.waitFirst, true);
+    if (act.first && !(stationOf(life, LUIS, act.action?.to)?.rooms ?? [roomOf(life, LUIS)]).includes(roomOf(life, LUIS))) propose(life, { by: { kind: 'player' }, actor: LUIS, ...act.first });
     const r = act.action ? propose(life, act.action) : null;
     let mins = r?.ok ? (r.event.minutes ?? 0) : 0;
     if (act.advance !== 'travel') mins = Math.max(mins, act.advance ?? 0);
+    // serving by hand, or serving whoever comes: the clock runs on and you see it happen
+    if (act.live) mins = 0;
     dirty = true;
     if (mins > 0) runLife(mins, true); else report(before);
     // a journey off the block, or back: the body waits at the gateway
@@ -199,8 +243,37 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
     return r;
   }
 
+  // ------------------------------------------------------------ walking to work: the body goes to its post before a shift starts
+  let walking = null; // { pts, k, act }
+  function walkToPost(act, st) {
+    const e = inside.e, sp = inter.servePlace(e.lotId);
+    const to = sp ? { x: sp.local.x, z: sp.local.z, floor: 0 } : { x: st.spot.x, z: st.spot.z, floor: 0 };
+    const p = P(), pts = inter.debugPath(e.lotId, { x: p.x, z: p.z, floor: inside.floor }, to);
+    if (!pts?.length) { toast('You work ' + st.words + ': go to ' + st.roomName + ' first.'); return; }
+    walking = { pts, k: 0, act, h: sp?.h ?? p.heading, y: e.floors[0] };
+    toast('You go ' + st.words + '.');
+  }
+  function stepWalk(dt) {
+    if (!walking) return;
+    const p = P();
+    if (p.moving) { walking = null; return; } // the player took over
+    let step = 1.5 * dt;
+    while (step > 0 && walking.k < walking.pts.length) {
+      const q = walking.pts[walking.k], dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+      if (d <= step) { world.placePlayer(q.x, q.z, d > 0.01 ? Math.atan2(dx, dz) : p.heading, walking.y); walking.k++; step -= d; }
+      else { world.placePlayer(p.x + dx / d * step, p.z + dz / d * step, Math.atan2(dx, dz), walking.y); step = 0; }
+    }
+    if (walking.k >= walking.pts.length) {
+      const w = walking; walking = null;
+      world.placePlayer(p.x, p.z, w.h, w.y);
+      syncInside();
+      perform(w.act);
+    }
+  }
+
   // ------------------------------------------------------------ where the body is
   const P = () => world.state.player;
+  const viewMinute = () => Math.max(life.state.t, world.clockMinutes());
   const placeRec = () => get(life.state, luis().place);
   const offstage = () => !!placeRec()?.offstage;
   // indoors: the room under the body is the room Luis is in (crossing a doorway proposes the step)
@@ -301,7 +374,12 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
     const walkIn = d => inter?.live.has(lotOfPlace(d.place)); // a drawn building: walk in through its door
     if (a?.kind === 'door' && !inside) opts.push({ label: 'Go back outside', group: 'Go', run: () => { zone = null; go(outdoor(p)); } });
     else if (!offstage() && !inside) for (const d of doorsNear(anchors, p.x, p.z, 6)) if (d.place !== here && !walkIn(d)) opts.push({ label: 'Go into ' + d.name, group: 'Go', run: () => { const r = go(d.place); if (!r.ok) toast(r.refusal.reason); } });
-    for (const c of contextActs(life)) opts.push({ label: c.label, group: CTX_GROUP[c.group] ?? c.group, run: () => perform(c), notice: c.notice });
+    for (const c of contextActs(life)) {
+      // serving by hand happens in front of you (the clock runs on); the hour-long shortcuts skip ahead as before
+      const live = c.action?.verb === 'serve' && c.action.until === undefined;
+      opts.push({ label: c.label, group: CTX_GROUP[c.group] ?? c.group, run: () => perform(live ? { ...c, live: true } : c), notice: c.notice });
+      if (c.label === 'Work for an hour' && c.action?.verb === 'serve') opts.push({ label: 'Keep serving whoever comes (watch the shift go by)', group: CTX_GROUP.work, run: () => perform({ ...c, action: { ...c.action, until: luis().shift.until }, live: true }) });
+    }
     opts.push({ label: 'New game…', group: 'Game', run: () => confirmNewGame() });
     return opts;
   }
@@ -313,8 +391,9 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
     });
   }
   function openActions(keepSel) {
+    catchUp();
     const opts = actionOptions();
-    const biz = luis().place === 'place:cafe' ? businessNow(life, 'org:cafe') : null;
+    const biz = luis().place === 'place:cafe' ? businessNow(life, 'org:cafe', viewMinute()) : null;
     const notices = opts.filter(o => o.notice).map(o => `<p class="dim">${hud.esc(o.notice)}</p>`);
     const uniq = [...new Set(notices)].join('');
     hud.open({
@@ -444,7 +523,8 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
   function afterAct(act, r) {
     const v = act.action?.verb, o = r.event?.outcome ?? {};
     if (v === 'buy') toast(`You pay ${dollars(o.cents ?? 0, true)}.`);
-    if (v === 'serve') toast(o.tip ? `Served. A tip: ${dollars(o.tip, true)}.` : 'Served.');
+    if (v === 'serve' && o.visit) toast(`You take the order: ${o.wares?.length ? o.wares.length + ' item' + (o.wares.length > 1 ? 's' : '') : 'a coffee'}, ${dollars(o.cents ?? 0)}.`);
+    if (v === 'serve' && o.steady) toast('You serve whoever comes, until ' + clockText(o.steady) + '.');
     if (v === 'read') toast('You read it.');
     if (v === 'use' && o.say) toast(o.say);
   }
@@ -503,6 +583,7 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
     world.state.timeScale = hud.kind ? 0 : 30; // the clock stops while a panel is open
     if (!hud.kind) syncClock();
     syncZone();
+    stepWalk(Math.min(dt, 0.1));
     let named = walkers.update(life, Math.min(dt, 0.1), jumped), ins = [];
     if (inter) { if (jumped) inter.jump(); inter.update(Math.min(dt, 0.1), P()); ins = inter.people(Math.min(dt, 0.1)); named = named.concat(ins); }
     world.state.named = named;
@@ -511,7 +592,8 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
     { const L0 = luis(), seated = !!(L0.seat && L0.seat.place === L0.place);
       if (seated && P().moving && !standing && !hud.kind) { standing = true; perform({ action: { verb: 'stand', actor: LUIS, by: { kind: 'player' } } }); }
       if (!seated) standing = false;
-      P().pose = seated && !P().moving ? 'sit' : undefined; }
+      const act = inter?.playerAct();
+      P().pose = seated && !P().moving ? 'sit' : act && !P().moving ? act.pose : undefined; }
     // labels: named people near the player, and doors with people inside
     const p = P(), items = [];
     for (const [id, b] of walkers.bodies) {
@@ -527,6 +609,25 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
       if (d > 12 || Math.abs(b.y - p.y) > 2.5) continue;
       const s = project(b.x, b.y + (b.pose === 'sit' ? 1.45 : 2.05) + 0.15, b.z);
       if (s) items.push({ ...s, name: nameOf(b.named), sub: d < 6 ? doingText(life, get(life.state, b.named)) : '', alpha: Math.min(1, (12 - d) / 4) });
+    }
+    // what people say: short lines over their heads (customers ordering, servers, talk at the tables, reactions)
+    if (inter) {
+      const said = inter.speech().map(q => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).filter(o => o.d < 11 && Math.abs(o.q.y - 2 - p.y) < 2.5).sort((a, b) => a.d - b.d).slice(0, 5);
+      // labels hang above their point (bottom centre); sizes are estimated from the text (12 px type, bubbles wrap at 220 px)
+      const box = (x, y, w, h) => ({ x0: x - w / 2, x1: x + w / 2, y0: y - h, y1: y });
+      const placed = items.map(i => box(i.x, i.y, Math.max(String(i.name ?? '').length, String(i.sub ?? '').length) * 7 + 8, 30));
+      const hits = b => placed.some(o => b.x0 < o.x1 && o.x0 < b.x1 && b.y0 < o.y1 && o.y0 < b.y1);
+      for (const { q, d } of said) {
+        const s = project(q.x, q.y + 0.35, q.z); if (!s) continue;
+        const text = q.me ? 'You: ' + q.text : q.text, tw = text.length * 6.6 + 16, w = Math.min(220, tw), h = Math.ceil(tw / 220) * 17 + 8;
+        s.y = Math.max(s.y, 150 + h); // a head close to the camera would put its bubble over the status lines
+        // people talking side by side: a bubble that would cover another moves until both can be read
+        // (nearest free place, trying up first, then down)
+        const y0 = s.y; let b = box(s.x, y0, w, h);
+        for (let k = 1; hits(b) && k <= 40; k++) { s.y = y0 + (k % 2 ? -1 : 1) * 12 * Math.ceil(k / 2); b = box(s.x, s.y, w, h); }
+        placed.push(b);
+        items.push({ ...s, name: text, sub: '', alpha: Math.min(1, (11 - d) / 3), say: true });
+      }
     }
     const indoors = !!inside;
     for (const a of anchors.values()) {
@@ -552,8 +653,13 @@ export async function startGame({ world, camera, THREE, scene, renderer, tex, bu
     }
     let work = '';
     if (L.shift && L.shift.until > life.state.t) {
-      const biz = businessNow(life, L.shift.org);
-      work = `<div class="work">On shift until ${clockText(L.shift.until)}${biz ? ` · ${biz.customers} customer${biz.customers === 1 ? "" : "s"} today · takings ${dollars(biz.takings, true)}` : ''}</div>`;
+      const biz = businessNow(life, L.shift.org, viewMinute());
+      const post = stationOf(life, LUIS, L.shift.org), atPost = !post || post.rooms.includes(roomOf(life, LUIS));
+      const steady = !atPost ? " · away from your post" : L.shift.steady > life.state.t ? ' · serving' : '';
+      work = `<div class="work">On shift until ${clockText(L.shift.until)}${steady}${biz ? ` · ${biz.customers} customer${biz.customers === 1 ? "" : "s"} today · takings ${dollars(biz.takings)}${biz.queue ? ` · ${biz.queue} waiting` : ''}` : ''}</div>`;
+    } else if (L.place && list(life.state, 'organisation', o => o.place === L.place && o.business).length) {
+      const org = list(life.state, 'organisation', o => o.place === L.place && o.business)[0], biz = businessNow(life, org.id, viewMinute());
+      work = `<div class="work">${biz.open ? 'Open' : 'Closed'} · ${biz.customers} customer${biz.customers === 1 ? '' : 's'} today · takings ${dollars(biz.takings)}${biz.queue ? ` · ${biz.queue} waiting` : ''}</div>`;
     }
     hud.setStatus(`<div class="who">Luis Delgado</div><div class="money">${dollars(L.cents)} <span>· energy ${L.energy}</span></div><div class="where">${where}</div>${work}`);
     if (hud.kind) { hud.setPrompt(''); return; }

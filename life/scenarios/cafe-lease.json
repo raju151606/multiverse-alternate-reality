@@ -8,6 +8,7 @@
   "player": "person:luis",
   "ruleset": "life-1",
   "systems": ["mail", "routines", "bodies", "business", "offers", "minds"],
+  "prelude": { "runFrom": "2000-01-14T00:00", "summaryDays": 28, "note": "The day before 16:30 is run forward with the everyday systems; the four weeks before are summarised (life/src/prelude.mjs)." },
   "provenance": { "kind": "fiction", "note": "Authored scenario for the first playable slice" },
 
   "topics": {
@@ -18,7 +19,8 @@
     "job": { "title": "the Errandly job", "involves": ["person:andre"] },
     "eleanor": { "title": "Eleanor's flat", "involves": ["person:eleanor", "person:monica", "person:frank"] },
     "till": { "title": "the till", "involves": ["person:rosa", "person:tomasz"] },
-    "work": { "title": "work at the café", "involves": ["person:rosa", "person:tomasz"] }
+    "work": { "title": "work at the café", "involves": ["person:rosa", "person:tomasz"] },
+    "town": { "title": "talk around the block", "involves": [] }
   },
 
   "claims": [
@@ -64,13 +66,28 @@
         "dailyOverheadCents": 48300, "ownerDrawCents": 83100, "minCashCents": 500000,
         "baseExtraStaff": 1, "extraStaffWeekCents": 36000,
         "staffing": { "front": 2, "frontByHour": { "7": 3, "8": 3, "9": 3, "10": 3, "11": 3, "12": 3 }, "kitchen": 1, "missingFrontPct": 22, "noKitchenPct": 30 },
-        "payday": "Fri", "paydayAt": "17:30", "typicalMonthTakingsCents": 4600000
+        "payday": "Fri", "paydayAt": "17:30", "typicalMonthTakingsCents": 4600000,
+        "orders": [
+          { "hours": [6, 11], "weight": 18, "wares": ["coffee"] }, { "hours": [6, 11], "weight": 24, "wares": ["latte"] },
+          { "hours": [6, 11], "weight": 18, "wares": ["coffee", "muffin"] }, { "hours": [6, 11], "weight": 18, "wares": ["latte", "muffin"] },
+          { "hours": [6, 11], "weight": 14, "wares": ["latte", "latte", "coffee", "muffin", "muffin"] },
+          { "hours": [6, 11], "weight": 4, "wares": ["coffee", "sandwich"] }, { "hours": [6, 11], "weight": 4, "wares": ["latte", "sandwich"] },
+          { "hours": [11, 15], "weight": 10, "wares": ["coffee"] }, { "hours": [11, 15], "weight": 14, "wares": ["latte"] },
+          { "hours": [11, 15], "weight": 30, "wares": ["coffee", "sandwich"] }, { "hours": [11, 15], "weight": 30, "wares": ["latte", "sandwich"] },
+          { "hours": [11, 15], "weight": 6, "wares": ["latte", "muffin"] }, { "hours": [11, 15], "weight": 10, "wares": ["latte", "latte", "coffee", "muffin", "muffin"] },
+          { "hours": [15, 24], "weight": 10, "wares": ["coffee"] }, { "hours": [15, 24], "weight": 30, "wares": ["latte"] },
+          { "hours": [15, 24], "weight": 30, "wares": ["latte", "muffin"] }, { "hours": [15, 24], "weight": 20, "wares": ["coffee", "muffin"] },
+          { "hours": [15, 24], "weight": 10, "wares": ["latte", "sandwich"] }
+        ],
+        "ordersNote": "What customers order, by time of day (weights). Chosen so the average order is about the $5.00 ticket the café's books were built on; not researched.",
+        "sitPct": { "7": 15, "8": 15, "9": 30, "10": 45, "11": 45, "12": 55, "13": 55, "14": 50, "15": 50, "16": 40 },
+        "stay": [10, 40], "groupPct": 30, "maxWait": 15, "patrons": 400
       },
       "sells": [
-        { "id": "coffee", "name": "a cup of coffee", "cents": 125, "energy": 6 },
-        { "id": "latte", "name": "a latte", "cents": 250, "energy": 6, "mood": 2 },
-        { "id": "muffin", "name": "a blueberry muffin", "cents": 175, "energy": 4, "mood": 1 },
-        { "id": "sandwich", "name": "a turkey sandwich", "cents": 550, "energy": 12 }
+        { "id": "coffee", "name": "a cup of coffee", "cents": 125, "energy": 6, "drink": true, "make": 1, "prop": "cup" },
+        { "id": "latte", "name": "a latte", "cents": 250, "energy": 6, "mood": 2, "drink": true, "make": 2, "prop": "cup" },
+        { "id": "muffin", "name": "a blueberry muffin", "cents": 175, "energy": 4, "mood": 1, "make": 0, "prop": "plate" },
+        { "id": "sandwich", "name": "a turkey sandwich", "cents": 550, "energy": 12, "make": 1, "prop": "plate" }
       ],
       "sellsNote": "Plausible San Francisco café prices for January 2000, not researched against menus",
       "provenance": { "kind": "fiction", "note": "Stand-in café on the park (southpark names.mjs alt name)" } },
@@ -111,14 +128,14 @@
       "routine": [], "sleep": { "days": "daily", "from": "22:00", "to": "05:30" },
       "feel": { "person:rosa": { "trust": 72, "like": 70 }, "person:luis": { "trust": 55, "like": 66 } },
       "body": { "kind": "worker", "sex": "m", "cm": 180, "look": 7302 }, "provenance": { "kind": "fiction" } },
-    { "id": "person:celia", "type": "person", "name": "Celia Huang", "short": "Celia", "age": 52, "role": "Private investor; at the café every morning", "prefers": ["window"], "place": "place:celia-home", "home": "place:celia-home",
+    { "id": "person:celia", "type": "person", "usual": ["latte"], "name": "Celia Huang", "short": "Celia", "age": 52, "role": "Private investor; at the café every morning", "prefers": ["window"], "place": "place:celia-home", "home": "place:celia-home",
       "cents": 340000000, "energy": 80, "mood": 62, "wants": "Back founders and people she believes in", "fears": "That prices are a bubble", "hides": "She is quietly selling her shares",
       "traits": { "investor": 80, "pride": 50, "caution": 60, "chatty": 50, "stubborn": 45 },
       "routine": [{ "days": "Mon-Sat", "from": "07:45", "to": "08:50", "place": "place:cafe", "doing": "customer" }, { "days": "Sat", "from": "11:00", "to": "12:00", "place": "place:park", "doing": "leisure" }],
       "sleep": { "days": "daily", "from": "23:00", "to": "06:30" },
       "feel": { "person:rosa": { "trust": 64, "like": 68 }, "person:luis": { "trust": 50, "like": 60 }, "person:kevin": { "trust": 45, "like": 50 } },
       "body": { "kind": "office", "sex": "f", "cm": 162, "look": 2207 }, "provenance": { "kind": "fiction" } },
-    { "id": "person:kevin", "type": "person", "name": "Kevin Tran", "short": "Kevin", "age": 24, "role": "Office manager at Pixelvault.com", "place": "place:kevin-flat", "home": "place:kevin-flat",
+    { "id": "person:kevin", "type": "person", "usual": ["coffee"], "name": "Kevin Tran", "short": "Kevin", "age": 24, "role": "Office manager at Pixelvault.com", "place": "place:kevin-flat", "home": "place:kevin-flat",
       "cents": 350000, "energy": 70, "mood": 55, "orgs": ["org:pixelvault"], "wants": "To become a product manager", "fears": "Being seen as just admin", "hides": "He knows the exact terms Pixelvault offered for the café space",
       "traits": { "chatty": 15, "pride": 45, "caution": 50, "stubborn": 30 },
       "jobs": [{ "org": "org:pixelvault", "role": "office", "active": true, "shifts": [{ "days": "Mon-Fri", "from": "08:35", "to": "12:30" }, { "days": "Mon-Fri", "from": "13:10", "to": "19:30" }] }],
@@ -126,7 +143,7 @@
       "sleep": { "days": "daily", "from": "00:30", "to": "07:15" },
       "feel": { "person:luis": { "trust": 42, "like": 55 }, "person:dana": { "trust": 40, "like": 30 }, "person:monica": { "trust": 30, "like": 30 }, "person:rosa": { "trust": 50, "like": 55 } },
       "body": { "kind": "dotcom", "sex": "m", "cm": 172, "look": 5519 }, "provenance": { "kind": "fiction" } },
-    { "id": "person:dana", "type": "person", "name": "Dana Whitfield", "short": "Dana", "age": 34, "role": "CEO of Pixelvault.com", "place": "place:dana-flat", "home": "place:dana-flat",
+    { "id": "person:dana", "type": "person", "usual": ["latte"], "name": "Dana Whitfield", "short": "Dana", "age": 34, "role": "CEO of Pixelvault.com", "place": "place:dana-flat", "home": "place:dana-flat",
       "cents": 400000, "energy": 70, "mood": 60, "orgs": ["org:pixelvault"], "wants": "Take Pixelvault public by spring; a staff lounge in the café space", "fears": "Being replaced by her board", "hides": "Her growth figures are padded",
       "traits": { "pride": 70, "caution": 30, "chatty": 35, "stubborn": 60, "greed": 50 },
       "limits": { "maxRentCents": 950000, "raiseStepCents": 50000 },
@@ -142,21 +159,21 @@
       "routine": [], "sleep": { "days": "daily", "from": "23:30", "to": "06:30" },
       "feel": { "person:frank": { "trust": 60, "like": 65 }, "person:rosa": { "trust": 35, "like": 30 }, "person:dana": { "trust": 55, "like": 55 }, "person:eleanor": { "trust": 20, "like": 15 }, "person:luis": { "trust": 30, "like": 35 } },
       "body": { "kind": "office", "sex": "f", "cm": 170, "look": 6644 }, "provenance": { "kind": "fiction" } },
-    { "id": "person:frank", "type": "person", "name": "Frank Halloran", "short": "Frank", "age": 67, "role": "Owner of Halloran Properties; Monica's father", "place": "place:frank-house", "home": "place:frank-house",
+    { "id": "person:frank", "type": "person", "usual": ["coffee"], "name": "Frank Halloran", "short": "Frank", "age": 67, "role": "Owner of Halloran Properties; Monica's father", "place": "place:frank-house", "home": "place:frank-house",
       "cents": 25000000, "energy": 70, "mood": 62, "orgs": ["org:halloran"], "decideAt": "18:00", "wants": "Retire rich and leave the buildings to Monica", "fears": "Being seen as throwing out old neighbours", "hides": "He promised Eleanor in writing she would never have to leave; he likes Rosa",
       "traits": { "greed": 60, "caution": 50, "stubborn": 20, "meddle": 12, "fairRaise": 20, "pride": 40, "chatty": 50 },
       "routine": [{ "days": "Tue,Thu", "from": "14:00", "to": "16:00", "place": "place:halloran-office", "doing": "work" }, { "days": "Sat", "from": "09:00", "to": "10:00", "place": "place:cafe", "doing": "customer" }],
       "sleep": { "days": "daily", "from": "22:00", "to": "06:30" },
       "feel": { "person:rosa": { "trust": 65, "like": 75 }, "person:eleanor": { "trust": 70, "like": 72 }, "person:monica": { "trust": 70, "like": 75 }, "person:luis": { "trust": 45, "like": 55 }, "person:dana": { "trust": 30, "like": 35 } },
       "body": { "kind": "elder", "sex": "m", "cm": 176, "look": 3388 }, "provenance": { "kind": "fiction" } },
-    { "id": "person:eleanor", "type": "person", "name": "Eleanor Fitch", "short": "Eleanor", "age": 79, "role": "Retired teacher; a Halloran tenant since 1961", "place": "place:eleanor-flat", "home": "place:eleanor-flat",
+    { "id": "person:eleanor", "type": "person", "usual": ["coffee", "muffin"], "name": "Eleanor Fitch", "short": "Eleanor", "age": 79, "role": "Retired teacher; a Halloran tenant since 1961", "place": "place:eleanor-flat", "home": "place:eleanor-flat",
       "cents": 1400000, "energy": 60, "mood": 62, "wants": "To stay in her home", "fears": "Being forced out", "hides": "She has Frank's old promise in a letter",
       "traits": { "pride": 50, "caution": 70, "chatty": 70, "stubborn": 50 },
       "routine": [{ "days": "daily", "from": "10:00", "to": "11:30", "place": "place:park", "doing": "leisure" }, { "days": "Mon,Wed,Fri", "from": "15:00", "to": "15:45", "place": "place:cafe", "doing": "customer" }],
       "sleep": { "days": "daily", "from": "21:30", "to": "06:30" },
       "feel": { "person:rosa": { "trust": 75, "like": 80 }, "person:luis": { "trust": 66, "like": 80 }, "person:frank": { "trust": 60, "like": 55 }, "person:monica": { "trust": 25, "like": 20 } },
       "voice": { "addr": { "person:luis": "dear" } }, "body": { "kind": "elder", "sex": "f", "cm": 156, "look": 1177 }, "provenance": { "kind": "fiction" } },
-    { "id": "person:andre", "type": "person", "name": "Andre Wallace", "short": "Andre", "age": 28, "role": "Head of sales, Errandly.com", "place": "place:andre-flat", "home": "place:andre-flat",
+    { "id": "person:andre", "type": "person", "usual": ["latte"], "name": "Andre Wallace", "short": "Andre", "age": 28, "role": "Head of sales, Errandly.com", "place": "place:andre-flat", "home": "place:andre-flat",
       "cents": 2600000, "energy": 70, "mood": 60, "orgs": ["org:errandly"], "wants": "Buy a flat", "fears": "Prices rising faster than he can save", "hides": "He has booked sales customers have not paid",
       "traits": { "chatty": 40, "pride": 50, "caution": 40, "stubborn": 40 },
       "jobs": [{ "org": "org:errandly", "role": "sales", "active": true, "shifts": [{ "days": "Mon-Fri", "from": "08:30", "to": "19:00" }] }],
@@ -253,6 +270,14 @@
       "about": ["org:cafe", "person:rosa"], "knownBy": ["person:rosa", "person:luis"], "sens": 30, "owner": "person:rosa", "weight": 25,
       "sway": [{ "key": "invest:org:cafe", "v": 14 }], "provenance": { "kind": "fiction" } },
     { "id": "kn:errandly-where", "type": "knowledge", "topic": "job", "claim": "Errandly.com is at 2nd & Townsend, a short walk south of the block.",
-      "about": ["org:errandly", "place:errandly"], "knownBy": ["person:luis", "person:andre"], "sens": 0, "weight": 5, "unlocks": ["place:errandly"], "provenance": { "kind": "fiction" } }
+      "about": ["org:errandly", "place:errandly"], "knownBy": ["person:luis", "person:andre"], "sens": 0, "weight": 5, "unlocks": ["place:errandly"], "provenance": { "kind": "fiction" } },
+    { "id": "kn:talk-ipo", "type": "knowledge", "topic": "town", "gossip": true, "claim": "Everybody at the dot-coms on 2nd Street says their company will go public by summer.",
+      "about": [], "knownBy": [], "sens": 0, "weight": 2, "provenance": { "kind": "fiction", "note": "Talk of the town: what customers chat about at the tables (trade.mjs)." } },
+    { "id": "kn:talk-rents", "type": "knowledge", "topic": "town", "gossip": true, "claim": "Shop rents south of Market have gone up by half in a year; the print shop on Brannan just closed.",
+      "about": [], "knownBy": [], "sens": 5, "weight": 3, "provenance": { "kind": "fiction", "note": "Talk of the town; plausible for SoMa in 2000, not researched." } },
+    { "id": "kn:talk-superbowl", "type": "knowledge", "topic": "town", "gossip": true, "claim": "One of the dot-coms round the corner has bought a Super Bowl advert. Two million dollars for thirty seconds.",
+      "about": [], "knownBy": [], "sens": 0, "weight": 2, "provenance": { "kind": "fiction", "note": "Talk of the town; Super Bowl XXXIV (30 Jan 2000) was full of dot-com adverts." } },
+    { "id": "kn:talk-parking", "type": "knowledge", "topic": "town", "gossip": true, "claim": "There is nowhere left to park in South Park; people circle the block for half an hour.",
+      "about": ["place:street"], "knownBy": [], "sens": 0, "weight": 1, "provenance": { "kind": "fiction", "note": "Talk of the town." } }
   ]
 }

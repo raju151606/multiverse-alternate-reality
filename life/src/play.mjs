@@ -11,7 +11,8 @@ import { isOpen, openBlock, monthlyBooks } from './business.mjs';
 import { stanceText, topicTitle, requestText } from './talk.mjs';
 import { formatLong } from './clock.mjs';
 import { propose, advance } from './world.mjs';
-import { siteOf, roomOf, roomById, holdingSpot, fixtureById, movedFixtures, doorState, access, isMember, orgAt, placements, entryRoom } from './interiors/index.mjs';
+import { siteOf, roomOf, roomById, holdingSpot, fixtureById, movedFixtures, doorState, access, isMember, orgAt, placements, entryRoom, stationOf, atStation, busySpots } from './interiors/index.mjs';
+import { ledgerAt, queueAt, frontWaiting, wareList } from './trade.mjs';
 import { sellerAt } from './interiors/verbs.mjs';
 import { KINDS, spotsOf } from './interiors/catalog.mjs';
 
@@ -146,21 +147,31 @@ export function contextActs(world, who = world.state.player) {
   for (const j of activeJobs(p)) {
     const org = get(world.state, j.org);
     if (org.place !== p.place || (j.starts && t < j.starts)) continue;
+    const st = stationOf(world, who, org.id);
+    const atPost = !st || st.rooms.includes(roomOf(world, who));
+    const toPost = st && !atPost ? { verb: 'go', to: org.place, room: st.room } : null;
     if (p.shift && p.shift.org === org.id && p.shift.until > t) {
-      add('work', 'Work for an hour', null, Math.min(60, p.shift.until - t));
-      add('work', 'Work to the end of the shift (' + clockText(p.shift.until) + ')', null, p.shift.until - t);
+      if (!atPost) add('work', 'Go back ' + st.words, toPost, 1, { station: st.room });
+      else {
+        // the hours go by with him serving whoever comes (trade.mjs gives him customers like any other server)
+        // (a job with customers: serving whoever comes; any other job: the hours just go by)
+        const h = Math.min(t + 60, p.shift.until), serves = org.business && st?.kind === 'serve';
+        add('work', 'Work for an hour', serves ? { verb: 'serve', until: h } : null, h - t, { station: st?.room ?? null });
+        add('work', 'Work to the end of the shift (' + clockText(p.shift.until) + ')', serves ? { verb: 'serve', until: p.shift.until } : null, p.shift.until - t, { station: st?.room ?? null });
+      }
       add('work', 'Stop working', { verb: 'stop-work' });
       continue;
     }
     if (org.business && !isOpen(org, t)) {
       // before opening, with a shift about to start: wait for the door to open, then start
       const sh = shiftAt(world, j, t + 30), opens = sh ? openBlock(org, t + 30)?.from : null;
-      if (sh && opens > t && opens <= t + 30) add('work', 'Wait until ' + clockText(opens) + ' and start your shift (until ' + clockText(sh.to) + ')', { verb: 'work', to: org.id, until: sh.to }, 0, { waitFirst: opens - t });
+      if (sh && opens > t && opens <= t + 30) add('work', 'Wait until ' + clockText(opens) + ' and start your shift (until ' + clockText(sh.to) + ')', { verb: 'work', to: org.id, until: sh.to }, 0, { waitFirst: opens - t, waitUntil: opens, first: toPost, station: st?.room ?? null });
       continue;
     }
     const sh = shiftAt(world, j, t) ?? shiftAt(world, j, t + 30);
     const until = sh ? sh.to : org.business ? openBlock(org, t).to : t + 9 * 60;
-    add('work', sh ? 'Start your shift (until ' + clockText(until) + ')' : 'Help out behind the counter (until ' + clockText(until) + ')', { verb: 'work', to: org.id, until }, 0);
+    // work is done at the post: the act walks there first (a view that walks does it on foot)
+    add('work', (sh ? 'Start your shift' : 'Help out') + (toPost ? ' ' + st.words : '') + ' (until ' + clockText(until) + ')', { verb: 'work', to: org.id, until }, 0, { first: toPost, station: st?.room ?? null });
   }
   // the till
   for (const org of list(world.state, 'organisation', o => o.place === p.place && o.till !== undefined && o.owner !== who)) {
@@ -179,11 +190,14 @@ export function contextActs(world, who = world.state.player) {
     for (const w of seller.sells) if (p.cents >= w.cents) add('buy', 'Buy ' + w.name + ' (' + dollars(w.cents) + ')', { verb: 'buy', ware: w.id }, 0);
   }
   // on a shift behind a counter: serve the next customer yourself
-  if (p.shift && p.shift.until > t && get(world.state, p.shift.org)?.business && get(world.state, p.shift.org).place === p.place && siteOf(world, p.place)) add('work', 'Serve the next customer', { verb: 'serve' }, 0);
+  if (p.shift && p.shift.until > t && get(world.state, p.shift.org)?.business && get(world.state, p.shift.org).place === p.place && siteOf(world, p.place) && atStation(world, who, p.shift.org)) {
+    const org = get(world.state, p.shift.org), v = frontWaiting(world, org, who);
+    if (v) add('work', 'Serve the next customer (' + wareList(org, v.wares) + ')', { verb: 'serve' }, 0, { visit: v.id });
+  }
   // furniture in the room: sit down, get up
   if (p.seat) add('rest', 'Get up', { verb: 'stand' }, 0);
   else if (myRoom) {
-    const busy = new Set([...placements(world, p.place).entries()].filter(([id]) => id !== who).map(([, v]) => v.spot?.id).filter(Boolean));
+    const busy = busySpots(world, p.place, who);
     const seat = movedFixtures(world, siteOf(world, p.place)).find(f => f.room === myRoom && !f.broken && spotsOf(f).some(s => s.k === 'sit' && !busy.has(s.id)));
     if (seat) add('rest', 'Sit down (' + KINDS[seat.kind].name + ')', { verb: 'sit', fixture: seat.id }, 0);
   }
@@ -261,19 +275,19 @@ function deciderLine(world, o, who) {
 }
 
 /** The café (or any business) as the player sees it while there: today's trade so far. */
-export function businessNow(world, orgId) {
+export function businessNow(world, orgId, at = world.state.t) {
   const org = get(world.state, orgId);
   if (!org?.business) return null;
-  const today = org.books?.today;
-  const d = Math.floor(world.state.t / DAY);
-  const rec = today && today.d === d ? today : null;
-  return { name: org.name, open: isOpen(org, world.state.t), customers: rec?.customers ?? 0, takings: rec?.takings ?? 0, till: org.till ?? 0, reputation: org.reputation ?? 0 };
+  // one ledger: the till, the day's takings and customers as of minute `at` (a view's clock may run a little ahead)
+  const L = ledgerAt(world, org, at);
+  return { name: org.name, open: isOpen(org, world.state.t), customers: L.customers, takings: L.takings, till: L.till, tips: L.tips, reputation: org.reputation ?? 0, queue: queueAt(world, org, at).length };
 }
 
 // ---------------------------------------------------------------- doing things
 /** Proposes an act's action (if any) and lets the clock run for as long as it takes. Returns the result. */
 export function perform(world, act) {
   if (act.waitFirst > 0) advance(world, act.waitFirst);
+  if (act.first) { const g = propose(world, { by: { kind: 'player' }, actor: act.action?.actor ?? world.state.player, ...act.first }); if (!g.ok) return g; }
   const r = act.action ? propose(world, act.action) : null;
   const took = r?.ok ? r.event.minutes ?? 0 : 0;
   const run = act.advance === 'travel' ? took : Math.max(act.advance ?? 0, took);

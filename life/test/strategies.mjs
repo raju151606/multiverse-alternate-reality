@@ -27,7 +27,11 @@ const cafeJob = w => activeJobs(me(w)).find(j => j.org === 'org:cafe');
 /** Turns up for café shifts, goes home at night and sleeps. Returns an act or null. */
 function dutiful(w, memo) {
   const p = me(w), t = w.state.t;
-  if (p.shift && p.shift.until > t) return null;
+  // on a shift: at his post, serving whoever comes, an hour at a time (a work act walks him back first if he left it)
+  if (p.shift && p.shift.until > t) {
+    if (p.shift.steady > t) return null;
+    return ctx(w, x => x.group === 'work' && (x.action?.verb === 'go' || x.label === 'Work for an hour'));
+  }
   // a newer job comes first once it has started
   const other = activeJobs(p).find(j => j.org !== 'org:cafe' && (!j.starts || j.starts <= t));
   for (const j of other ? [other] : activeJobs(p).filter(j => !j.starts || j.starts <= t)) {

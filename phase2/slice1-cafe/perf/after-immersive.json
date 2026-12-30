@@ -1,0 +1,235 @@
+{
+  "label": "after-immersive",
+  "when": "2026-12-30T07:53:38.581Z",
+  "commit": "7c201e7",
+  "dirty": true,
+  "buildMs": 495,
+  "sampleMs": 4000,
+  "viewport": "1280x720",
+  "backends": {
+    "webgl2": {
+      "loadMs": 40003,
+      "backend": "webgl2",
+      "texGpuMB": 65.1,
+      "scenes": {
+        "street": {
+          "note": "eye level on the north sidewalk of South Park St (the spawn point)",
+          "frames": 3,
+          "medianMs": 1616.6,
+          "p90Ms": 1633.3,
+          "calls": 267,
+          "triangles": 895062,
+          "geometries": 207,
+          "textures": 102,
+          "heapMB": 115,
+          "texMB": 180.1,
+          "geoMB": 35,
+          "rts": 22,
+          "interiors": {
+            "live": [],
+            "slots": 3,
+            "tris": 0,
+            "verts": 0,
+            "colliders": 0,
+            "boxes": 0,
+            "leaves": 0,
+            "lastBuildMs": 0,
+            "builds": 0,
+            "drops": 0,
+            "navCache": 0,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.35/1",
+              "0.35/1",
+              "0.35/1"
+            ]
+          },
+          "interiorsAdd": {
+            "calls": 4,
+            "triangles": 1142,
+            "callsHidden": 263
+          }
+        },
+        "cafe-windows": {
+          "note": "across the sidewalk from the café, looking at its windows",
+          "frames": 3,
+          "medianMs": 1549.9,
+          "p90Ms": 1549.9,
+          "calls": 262,
+          "triangles": 762007,
+          "geometries": 212,
+          "textures": 105,
+          "heapMB": 116.2,
+          "texMB": 180.1,
+          "geoMB": 35,
+          "rts": 22,
+          "interiors": {
+            "live": [
+              "sp-n-7"
+            ],
+            "slots": 3,
+            "tris": 2160,
+            "verts": 4320,
+            "colliders": 104,
+            "boxes": 892,
+            "leaves": 8,
+            "lastBuildMs": 13.2,
+            "builds": 1,
+            "drops": 0,
+            "navCache": 1,
+            "indoorPeople": 9,
+            "lamps": [
+              "0.32/1",
+              "0.35/1",
+              "0.35/1"
+            ]
+          },
+          "interiorsAdd": {
+            "calls": 6,
+            "triangles": 12998,
+            "callsHidden": 255
+          }
+        },
+        "in-cafe": {
+          "note": "inside the café, by the counter",
+          "frames": 3,
+          "medianMs": 1783.2,
+          "p90Ms": 1783.4,
+          "calls": 243,
+          "triangles": 658847,
+          "geometries": 212,
+          "textures": 105,
+          "heapMB": 117.1,
+          "texMB": 180.1,
+          "geoMB": 35,
+          "rts": 22,
+          "interiors": {
+            "live": [
+              "sp-n-7"
+            ],
+            "slots": 3,
+            "tris": 2160,
+            "verts": 4320,
+            "colliders": 104,
+            "boxes": 890,
+            "leaves": 8,
+            "lastBuildMs": 13.2,
+            "builds": 1,
+            "drops": 0,
+            "navCache": 1,
+            "indoorPeople": 9,
+            "lamps": [
+              "0.32/1",
+              "0.35/1",
+              "0.35/1"
+            ]
+          },
+          "interiorsAdd": {
+            "calls": 6,
+            "triangles": 18286,
+            "callsHidden": 237
+          }
+        },
+        "in-flat": {
+          "note": "inside the Delgados' flat",
+          "frames": 3,
+          "medianMs": 2066.7,
+          "p90Ms": 2800,
+          "calls": 286,
+          "triangles": 909168,
+          "geometries": 232,
+          "textures": 105,
+          "heapMB": 117.7,
+          "texMB": 182.5,
+          "geoMB": 35.5,
+          "rts": 23,
+          "interiors": {
+            "live": [
+              "sp-s-1"
+            ],
+            "slots": 3,
+            "tris": 3846,
+            "verts": 7692,
+            "colliders": 127,
+            "boxes": 448,
+            "leaves": 13,
+            "lastBuildMs": 12.1,
+            "builds": 2,
+            "drops": 1,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          },
+          "interiorsAdd": {
+            "calls": 5,
+            "triangles": 9438,
+            "callsHidden": 281
+          }
+        },
+        "in-office": {
+          "note": "inside the Halloran Properties office",
+          "frames": 2,
+          "medianMs": 2399.9,
+          "p90Ms": 2399.9,
+          "calls": 296,
+          "triangles": 919461,
+          "geometries": 237,
+          "textures": 105,
+          "heapMB": 118.3,
+          "texMB": 182.5,
+          "geoMB": 35.5,
+          "rts": 23,
+          "interiors": {
+            "live": [
+              "sp-s-5"
+            ],
+            "slots": 3,
+            "tris": 1494,
+            "verts": 2988,
+            "colliders": 84,
+            "boxes": 423,
+            "leaves": 8,
+            "lastBuildMs": 4.6,
+            "builds": 3,
+            "drops": 2,
+            "navCache": 1,
+            "indoorPeople": 1,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          },
+          "interiorsAdd": {
+            "calls": 5,
+            "triangles": 6712,
+            "callsHidden": 291
+          }
+        }
+      },
+      "errors": []
+    }
+  },
+  "life": {
+    "node": "v22.24.0",
+    "shipped": {
+      "ticks": 576,
+      "totalMs": 195.4,
+      "msPerTick": 0.339,
+      "worstTickMs": 2.68,
+      "events": 697
+    },
+    "withoutInteriors": {
+      "ticks": 576,
+      "totalMs": 162.9,
+      "msPerTick": 0.283,
+      "worstTickMs": 2.09,
+      "events": 678
+    },
+    "sites": 6
+  }
+}

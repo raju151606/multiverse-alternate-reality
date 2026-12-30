@@ -356,7 +356,10 @@ export async function build(ctx) {
   function buildPost() {
     for (const n of postNodes) n?.dispose?.();
     postNodes = []; bloomPass = godPass = aoPass = ssrPass = null;
-    const wantAO = !LOW && !off.has('ao'), wantSSR = qm.ssr, wantGod = qm.god;
+    // god rays sample the sun's shadow map, which three.js creates the first time the sun casts a shadow. A page
+    // loaded at night (a save made after sleeping, reloaded at 06:30) has none yet, and building the pass then fails
+    // with "Cannot read properties of null (reading 'depthTexture')"; the pass is added once the map exists (frame())
+    const wantAO = !LOW && !off.has('ao'), wantSSR = qm.ssr, wantGod = qm.god && !!sun.shadow.map;
     const wantTRAA = !LOW && !off.has('aa'), wantFXAA = LOW && !off.has('aa');
     const needMRT = wantAO || wantSSR || wantTRAA;
     const scenePass = pass(scene, camera);
@@ -490,6 +493,7 @@ export async function build(ctx) {
     if (useMoon) { sun.color.setRGB(0.55, 0.65, 0.9); sun.intensity = moonI; } else { sun.color.setRGB(sc3[0], sc3[1], sc3[2]); sun.intensity = sunI; }
     sun.castShadow = SHADOW && (useMoon ? moonI > 0.02 : sunI > 0.02);
     placeShadow();
+    if (usePost && qm.god && !godPass && sun.shadow.map) buildPost(); // the shadow map exists now: add the god rays
 
     const night = sstep(-2, -12, el); // 0 day → 1 night
     const lampOn = sstep(-0.5, -2.5, el); // photocells: civil dusk ≈ 17:20–17:30

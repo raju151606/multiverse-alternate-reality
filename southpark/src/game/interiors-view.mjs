@@ -10,7 +10,8 @@
 import { lotFrame, toWorld, toLocal, headingOf, siteFacts } from '../sim/sites.mjs';
 import { namedLots } from '../sim/landmarks.mjs';
 import { interiorFor, siteOf, doorState, placements, movedFixtures, holdingSpot, roomById, strangerDoor, isMember, access } from '../../../life/src/interiors/index.mjs';
-import { expectedThisHour } from '../../../life/src/interiors/verbs.mjs';
+import { serverDoing, visitLines } from '../../../life/src/trade.mjs';
+import { handOffset } from '../view/people.mjs';
 import { KINDS, footprint, spotsOf } from '../../../life/src/interiors/catalog.mjs';
 import { isOpen } from '../../../life/src/business.mjs';
 import { navFor, findPath, navCacheSize } from '../../../life/src/interiors/nav.mjs';
@@ -391,10 +392,42 @@ export function createInteriors({ THREE, scene, world, buildings, tex = null, li
       nd++;
     }
     decals.count = nd; decals.instanceMatrix.needsUpdate = true; decals.instanceColor.needsUpdate = true; drect.needsUpdate = true;
-    furn.count = n;
+    furn.count = n; furnN = n; propN = 0; fullUpload = true;
+    furn.instanceMatrix.clearUpdateRanges(); furn.instanceColor.clearUpdateRanges(); icellAttr.clearUpdateRanges();
     furn.instanceMatrix.needsUpdate = true; furn.instanceColor.needsUpdate = true; icellAttr.needsUpdate = true;
     dirtyInstances = false;
     return n;
+  }
+  // held things (cups, plates, money, a tray): a few more boxes of the same instanced mesh, after the furniture,
+  // rewritten every frame (only their range is uploaded). No draw call of their own.
+  let furnN = 0, propN = 0, fullUpload = false;
+  const PROP = {
+    cup: [0.075, 0.095, 0.075, [0.94, 0.93, 0.89]], take: [0.08, 0.13, 0.08, [0.84, 0.74, 0.58]], lid: [0.084, 0.012, 0.084, [0.96, 0.96, 0.95]],
+    plate: [0.2, 0.014, 0.2, [0.95, 0.95, 0.93]], muffin: [0.07, 0.06, 0.07, [0.42, 0.25, 0.15]], sandwich: [0.15, 0.05, 0.08, [0.86, 0.72, 0.48]],
+    money: [0.075, 0.006, 0.16, [0.47, 0.62, 0.42]], tray: [0.42, 0.02, 0.3, [0.27, 0.19, 0.13]], drawer: [0.32, 0.06, 0.22, [0.3, 0.3, 0.31]], notes: [0.26, 0.01, 0.15, [0.5, 0.66, 0.45]],
+  };
+  const MAX_PROPS = 96;
+  function writeProps() {
+    let k = 0;
+    for (const pr of props) {
+      if (k >= MAX_PROPS || furnN + k >= MAX_BOXES) break;
+      const P = PROP[pr.kind]; if (!P) continue;
+      _o.compose(_p.set(pr.x, pr.y, pr.z), _q.setFromAxisAngle(_y, pr.h), _s.set(1, 1, 1));
+      _b.compose(_p.set(pr.dx ?? 0, pr.dy ?? 0, pr.dz ?? 0), _q.identity(), _s.set(P[0], P[1], P[2]));
+      _m.multiplyMatrices(_o, _b);
+      furn.setMatrixAt(furnN + k, _m);
+      _c.setRGB(P[3][0], P[3][1], P[3][2]); furn.setColorAt(furnN + k, _c);
+      icellAttr.array[furnN + k] = 0;
+      k++;
+    }
+    if (k === 0 && propN === 0) return;
+    const n = Math.max(k, propN); propN = k;
+    furn.count = furnN + k;
+    // (the furniture itself was rewritten this frame: the whole buffer goes up anyway)
+    if (fullUpload) { fullUpload = false; furn.instanceMatrix.needsUpdate = furn.instanceColor.needsUpdate = icellAttr.needsUpdate = true; return; }
+    furn.instanceMatrix.clearUpdateRanges(); furn.instanceMatrix.addUpdateRange(furnN * 16, n * 16); furn.instanceMatrix.needsUpdate = true;
+    furn.instanceColor.clearUpdateRanges(); furn.instanceColor.addUpdateRange(furnN * 3, n * 3); furn.instanceColor.needsUpdate = true;
+    icellAttr.clearUpdateRanges(); icellAttr.addUpdateRange(furnN, n); icellAttr.needsUpdate = true;
   }
   let leafKey = '';
   function writeLeaves(px, py, pz) {
@@ -482,7 +515,9 @@ export function createInteriors({ THREE, scene, world, buildings, tex = null, li
   }
   /** Bodies for the people.mjs pool: named people inside live story buildings, and the café's anonymous customers. */
   function people(dt) {
-    const L = life(), out = [], t = L.state.t, seenIds = new Set();
+    const L = life(), out = [], seenIds = new Set();
+    viewT = Math.max(L.state.t, world.clockMinutes?.() ?? L.state.t);
+    props.length = 0; speech.length = 0; playerAct = null;
     for (const e of live.values()) {
       if (!e.place) continue;
       const pl = placements(L, e.place), sd = e.it.doors.find(d => d.kind === 'street');
@@ -497,46 +532,243 @@ export function createInteriors({ THREE, scene, world, buildings, tex = null, li
         const gx = s.spot ? s.spot.x : room ? (room.x0 + room.x1) >> 1 : sd.x, gz = s.spot ? s.spot.z : room ? (room.z0 + room.z1) >> 1 : sd.z + 60;
         const gfloor = room?.floor ?? 0, key = e.lotId + '|' + gx + '|' + gz + '|' + gfloor;
         if (!b || b.lotId !== e.lotId) { b = { lotId: e.lotId, x: sd.x, z: sd.z + 40, floor: 0, y: e.floors[0], heading: 0, look: look(q), key: null }; indoor.set(id, b); if (jumpedPeople) { b.x = gx; b.z = gz; b.floor = gfloor; } }
-        if (b.key !== key) { b.key = key; if (jumpedPeople) { b.x = gx; b.z = gz; b.floor = gfloor; b.path = null; } else startPath(e, b, gx, gz, gfloor); }
+        // a server at work, or a regular queuing for their coffee: where the trade puts them overrides their spot
+        const tv = tradeGoal(e, L, id);
+        if (tv) { if (b.key !== tv.key) { b.key = tv.key; if (jumpedPeople) { b.x = tv.x; b.z = tv.z; b.floor = 0; b.path = null; } else startPath(e, b, tv.x, tv.z, 0); } }
+        else if (b.key !== key) { b.key = key; if (jumpedPeople) { b.x = gx; b.z = gz; b.floor = gfloor; b.path = null; } else startPath(e, b, gx, gz, gfloor); }
         stepBody(e, b, dt);
-        if (!b.path) { b.pose = s.pose === 'sit' ? 'sit' : 'stand'; if (s.spot) b.heading = headingOf(e.fr, s.spot.r ?? 0); } else b.pose = 'walk';
+        if (!b.path) { b.pose = s.pose === 'sit' ? 'sit' : (q.mood ?? 60) < 40 && s.pose !== 'sit' ? 'wait' : 'stand'; if (s.spot) b.heading = headingOf(e.fr, s.spot.r ?? 0); } else b.pose = 'walk';
+        if (tv && !b.path) { b.pose = tv.pose; if (tv.h !== undefined) b.heading = tv.h; if (tv.prop) holdProp(b, tv.prop, e); }
+        if (tv?.say) say(b, tv.say, e);
+        lookAt(id, b, e);
         b.y = yAtLocal(e, b.x, b.z, b.floor >= 1 ? e.floors[b.floor] + 0.2 : b.y + 0.2);
         if (Math.hypot(b.x - sd.x, b.z - sd.z) < 120) e.busyDoors.add(sd.id);
         out.push(bodyOut(e, b, id));
       }
-      // anonymous customers while a business is open: a few seated, one at the counter, changing every 20 minutes
+      // the business's customers (life/src/trade.mjs visits) and whoever is serving them
       const org = list(L.state, 'organisation', o => o.place === e.place && o.business)[0];
-      if (org && org.business && isOpen(org, t)) {
-        const n = Math.min(5, Math.max(0, Math.round(expectedThisHour(L, org) / 6)));
-        const taken = new Set([...pl.values()].map(s => s.spot?.id).filter(Boolean));
-        const seats = [];
-        const site = siteOf(L, e.place);
-        for (const f of movedFixtures(L, site)) {
-          if (!site.rooms.has(f.room) || roomById(site, f.room)?.access !== 'public') continue;
-          for (const sp of spotsOf(f)) if (sp.k === 'sit' && !taken.has(sp.id)) seats.push({ f, sp });
-        }
-        const slot = Math.floor(t / 20);
-        for (let i = 0; i < n && seats.length; i++) {
-          const pick = seats.splice(hashN(org.id + ':' + slot + ':' + i) % seats.length, 1)[0];
-          const id = 'anon:' + e.lotId + ':' + i;
-          let b = indoor.get(id);
-          const gx = pick.sp.x, gz = pick.sp.z;
-          const key = slot + '|' + pick.f.id;
-          if (!b || b.lotId !== e.lotId) { b = { lotId: e.lotId, x: sd.x, z: sd.z + 40, floor: 0, y: e.floors[0], heading: 0, look: { kind: 'resident', sex: hashN(id + slot) % 2 ? 'f' : 'm', look: hashN(id + ':' + slot) % 100000, h: 1.62 + (hashN(id) % 25) / 100 }, key: null }; indoor.set(id, b); }
-          if (b.key !== key) { b.key = key; b.look = { ...b.look, look: hashN(id + ':' + slot) % 100000, sex: hashN(id + slot) % 2 ? 'f' : 'm' }; b.x = sd.x; b.z = sd.z + 40; b.floor = 0; if (jumpedPeople) { b.x = gx; b.z = gz; b.path = null; } else startPath(e, b, gx, gz, 0); }
-          stepBody(e, b, dt);
-          b.pose = b.path ? 'walk' : 'sit'; if (!b.path) b.heading = headingOf(e.fr, pick.sp.r);
-          b.y = yAtLocal(e, b.x, b.z, e.floors[0] + 0.2);
-          seenIds.add(id);
-          out.push(bodyOut(e, b, null));
-        }
-      }
+      if (org?.trade) tradeBodies(e, L, org, pl, out, seenIds, dt);
     }
     for (const id of [...indoor.keys()]) if (!seenIds.has(id)) indoor.delete(id);
     jumpedPeople = false;
+    // the player's own hands at the counter
+    const P0 = world.state.player;
+    if (playerAct?.prop && !P0.moving) {
+      const hand = handOffset(playerAct.pose);
+      if (hand) { const s = 1.78 / 1.775, c = Math.cos(P0.heading), sn = Math.sin(P0.heading), hx = hand[0] * s, hz = hand[2] * s;
+        const x = P0.x + hx * c + hz * sn, z = P0.z - hx * sn + hz * c, y = P0.y + hand[1] * s - 0.04;
+        props.push({ kind: playerAct.prop, x, y, z, h: P0.heading });
+        if (playerAct.prop === 'take') props.push({ kind: 'lid', x, y: y + 0.13, z, h: P0.heading });
+        if (playerAct.prop === 'plate') props.push({ kind: 'muffin', x, y: y + 0.014, z, h: P0.heading }); }
+    }
+    tillProps(L);
+    writeProps();
+    // the busiest first, so a full pool keeps the people nearest the counter
     return out.slice(0, MAX_INDOOR_PEOPLE);
   }
   let jumpedPeople = true;
+
+  // ------------------------------------------------------------ trade: customers queuing, ordering, sitting; servers serving
+  // Everything here is read off the business's visits (life/src/trade.mjs) at the view's clock minute: who walks in
+  // when, who serves whom from when to when, who sits where and when they leave. The view only animates it.
+  let viewT = 0, playerAct = null;
+  const props = [], speech = [], looks = new Map(), lineCache = new Map();
+  const SLOT = 125, QSTEP = 62;
+  const near = (a, b, d = 0) => Math.abs(a - b) <= d;
+  const headLocal = (fr, dx, dz) => Math.atan2(fr.tx * dx + fr.tz * dz, fr.tz * dx - fr.tx * dz);
+  /** The counter a business serves from (a fixture tagged 'counter' with an order and a serve spot), its slots, the queue line. */
+  function counterOf(L, e) {
+    if (e.ctr && e.ctr.sig === e.sig) return e.ctr;
+    const site = siteOf(L, e.place), fx = movedFixtures(L, site);
+    let c = null;
+    const spots = new Map();
+    for (const f of fx) for (const sp of spotsOf(f)) spots.set(sp.id, sp);
+    for (const f of fx) { const sp = spotsOf(f), o = sp.find(q => q.k === 'order'), v = sp.find(q => q.k === 'serve'); if (o && v && (f.tags ?? []).includes('counter')) { c = { f, o, v }; break; } }
+    if (!c) { e.ctr = { sig: e.sig, none: true, spots }; return e.ctr; }
+    const fp = footprint(c.f), ax = (c.f.rot & 1) === 0 ? [1, 0] : [0, 1];
+    const lo = ax[0] ? fp.x0 : fp.z0, hi = ax[0] ? fp.x1 : fp.z1, at = ax[0] ? c.o.x : c.o.z;
+    const offs = [0, 1, -1, 2, -2, 3, -3].map(k => k * SLOT).filter(d => at + d > lo + 40 && at + d < hi - 40);
+    const sd = e.it.doors.find(d => d.kind === 'street');
+    const dx = sd.x - c.o.x, dz = (sd.z + 60) - c.o.z, dl = Math.hypot(dx, dz) || 1;
+    // a machine behind the counter (an espresso machine) the server turns to while making the order
+    const mach = fx.find(f => (f.tags ?? []).includes('espresso'));
+    e.ctr = { sig: e.sig, o: c.o, v: c.v, ax, offs, q: [dx / dl, dz / dl], qmax: Math.max(1, Math.floor((dl - 140) / QSTEP)), door: { x: sd.x, z: sd.z + 50 }, spots, mach };
+    return e.ctr;
+  }
+  /** Counter slots for this minute: which server works at which place along the counter (the player at the one nearest him). */
+  function slotsOf(e, L, org, C) {
+    const slots = new Map(), used = new Set();
+    const P0 = world.state.player, me = L.state.player;
+    const meOn = serverDoing(org, me, viewT) || (get(L.state, me)?.shift?.org === org.id && get(L.state, me).shift.until > L.state.t);
+    if (meOn) {
+      const l = toLocal(e.fr, P0.x, P0.z), along = C.ax[0] ? l.x - C.v.x : l.z - C.v.z;
+      let best = 0, bd = 1e9; C.offs.forEach((d, i) => { if (Math.abs(d - along) < bd) { bd = Math.abs(d - along); best = i; } });
+      slots.set(me, best); used.add(best);
+    }
+    const ids = [org.owner, ...[...new Set((org.trade.visits ?? []).map(v => v.by).filter(Boolean))].sort()].filter((x, i, a) => x && x !== me && a.indexOf(x) === i);
+    for (const id of ids) { let i = 0; while (used.has(i) && i < C.offs.length - 1) i++; slots.set(id, i); used.add(i); }
+    return slots;
+  }
+  const slotPos = (C, i, side) => { const d = C.offs[Math.min(i ?? 0, C.offs.length - 1)] ?? 0, s0 = side === 'serve' ? C.v : C.o; return { x: s0.x + C.ax[0] * d, z: s0.z + C.ax[1] * d }; };
+  const propOf = (org, v) => { const ws = v.wares.map(id => org.sells.find(w => w.id === id)); return ws.some(w => w?.drink) ? (v.sit ? 'cup' : 'take') : 'plate'; };
+  /** Where a customer is and what they are doing at minute m: { x, z, pose, h, prop, key } or null (not in the shop). */
+  function visitAt(e, L, org, C, v, m, slots, waiting) {
+    if (m < v.at) return null;
+    const fr = e.fr, faceCounter = headingOf(fr, C.o.r ?? 0);
+    const queuePos = () => { const i = Math.min(C.qmax, Math.max(0, waiting.indexOf(v.id))); return { x: Math.round(C.o.x + C.q[0] * (90 + QSTEP * i)), z: Math.round(C.o.z + C.q[1] * (90 + QSTEP * i)) }; };
+    const out = (pose, prop) => ({ ...C.door, pose, prop, key: 'door', leaving: true });
+    if (v.balk) { if (m < v.q + 0.4) { const p = queuePos(); return { ...p, pose: 'stand', h: faceCounter, key: 'q' + p.x + ',' + p.z }; } return m < v.q + 3 ? out('walk') : null; }
+    if (v.s === null || m < v.s) { const p = queuePos(); return { ...p, pose: m < v.q ? 'walk' : 'stand', h: faceCounter, key: 'q' + p.x + ',' + p.z }; }
+    if (m < v.r + 0.25) {
+      const p = slotPos(C, slots.get(v.by), 'order');
+      const paying = m > v.r - 0.8 && m < v.r - 0.15, has = m >= v.r - 0.15;
+      return { ...p, pose: paying ? 'give' : has ? 'carry' : 'stand', prop: paying ? 'money' : has ? propOf(org, v) : null, h: faceCounter, key: 'c' + p.x + ',' + p.z };
+    }
+    if (v.who.startsWith('person:')) return null; // named people: their day (placements) takes them to their seat
+    const sp = v.sit && C.spots.get(v.sit);
+    if (sp && m < v.out) {
+      const there = m >= v.sitAt;
+      const drink = there && (Math.floor((m - v.sitAt) * 2 + (hashN(v.id) % 7)) % 7 === 0);
+      return { x: sp.x, z: sp.z, pose: there ? (drink ? 'sitdrink' : 'sitcup') : 'carry', prop: propOf(org, v), h: headingOf(fr, sp.r ?? 0), key: 's' + sp.id, sit: there };
+    }
+    const end = (v.sit ? v.out : v.r) + 3.5;
+    return m < end ? out('carry', v.sit ? null : propOf(org, v)) : null;
+  }
+  /** What a server is doing at the counter at minute m (or null): { x, z, pose, h, prop, key }. */
+  function serverAt(e, org, C, id, m, slots) {
+    const d = serverDoing(org, id, m);
+    if (!d) return null;
+    const p = slotPos(C, slots.get(id), 'serve'), fr = e.fr;
+    const toCust = headingOf(fr, C.v.r ?? 2), away = headingOf(fr, ((C.v.r ?? 2) + 2) & 3);
+    if (d.phase === 'make') {
+      // turned to the machine behind the counter, or just away from the customer
+      const h = C.mach ? headLocal(fr, C.mach.x - p.x, C.mach.z - p.z) : away;
+      return { ...p, pose: 'reach', h, key: 'v' + p.x + ',' + p.z };
+    }
+    return { ...p, pose: d.phase === 'hand' ? 'give' : 'stand', h: toCust, prop: d.phase === 'hand' ? propOf(org, d.visit) : null, key: 'v' + p.x + ',' + p.z };
+  }
+  /** For a named person indoors: a trade goal that overrides their spot (serving, or queuing for their coffee). */
+  let tradeCtx = null;
+  function tradeGoal(e, L, id) {
+    const org = list(L.state, 'organisation', o => o.place === e.place && o.business && o.trade)[0];
+    if (!org) return null;
+    const C = counterOf(L, e); if (C.none) return null;
+    const ctx = tradeFrame(e, L, org, C);
+    const sv = serverAt(e, org, C, id, viewT, ctx.slots);
+    if (sv) return sv;
+    const vid = org.trade.named?.[id], v = vid && org.trade.visits.find(x => x.id === vid);
+    return v ? visitAt(e, L, org, C, v, viewT, ctx.slots, ctx.waiting) : null;
+  }
+  /** This frame's slots and queue order for a business (computed once per frame and building). */
+  function tradeFrame(e, L, org, C) {
+    if (tradeCtx?.e === e && tradeCtx.t === viewT) return tradeCtx;
+    const waiting = org.trade.visits.filter(v => v.at <= viewT && (v.s === null || v.s > viewT) && !(v.balk && viewT > v.q + 0.4)).sort((a, b) => a.q - b.q || (a.id < b.id ? -1 : 1)).map(v => v.id);
+    tradeCtx = { e, t: viewT, slots: slotsOf(e, L, org, C), waiting };
+    return tradeCtx;
+  }
+  /** The business's unnamed customers and staff, the player's own work at the counter, and what everyone says. */
+  function tradeBodies(e, L, org, pl, out, seenIds, dt) {
+    const C = counterOf(L, e); if (C.none) return;
+    const ctx = tradeFrame(e, L, org, C), m = viewT;
+    const at = new Map(); // visit id → body (for speech)
+    for (const v of org.trade.visits) {
+      if (v.own || v.who.startsWith('person:')) { if (v.who.startsWith('person:') && indoor.has(v.who)) at.set(v.id, indoor.get(v.who)); continue; }
+      const g = visitAt(e, L, org, C, v, m, ctx.slots, ctx.waiting);
+      if (!g) continue;
+      const id = 'v:' + e.lotId + ':' + v.id;
+      let b = indoor.get(id);
+      if (!b) {
+        const h = hashN(v.who);
+        b = { lotId: e.lotId, x: C.door.x, z: C.door.z - 30, floor: 0, y: e.floors[0], heading: 0, key: null, look: { kind: 'resident', sex: h % 2 ? 'f' : 'm', look: h % 100000, h: 1.6 + (h >>> 8) % 28 / 100 } };
+        indoor.set(id, b);
+      }
+      if (b.key !== g.key) { b.key = g.key; if (jumpedPeople) { b.x = g.x; b.z = g.z; b.path = null; } else startPath(e, b, g.x, g.z, 0); }
+      stepBody(e, b, dt);
+      if (g.leaving && !b.path && Math.hypot(b.x - C.door.x, b.z - C.door.z) < 30) continue; // out of the door
+      b.pose = b.path ? (g.pose === 'carry' || g.prop ? 'carry' : 'walk') : g.pose === 'walk' ? 'stand' : g.pose;
+      if (!b.path && g.h !== undefined) b.heading = g.h;
+      b.y = yAtLocal(e, b.x, b.z, e.floors[0] + 0.2);
+      if (g.prop && (!b.path || b.pose === 'carry')) holdProp(b, g.prop, e, !!b.path);
+      seenIds.add(id); at.set(v.id, b);
+      out.push({ ...bodyOut(e, b, null), speed: b.path ? 1.2 : 0, pose: b.path && b.pose !== 'carry' ? 'walk' : b.pose });
+    }
+    // the business's unnamed staff (taken on to cover): behind the counter while it is open
+    if (isOpen(org, L.state.t)) for (let i = 1; i <= (org.extraStaff ?? 0); i++) {
+      const sid = 'staff:' + org.id.slice(org.id.indexOf(':') + 1) + '-' + i, id = 'x:' + e.lotId + ':' + sid;
+      const g = serverAt(e, org, C, sid, m, ctx.slots) ?? { ...slotPos(C, ctx.slots.get(sid) ?? i, 'serve'), pose: 'stand', h: headingOf(e.fr, C.v.r ?? 2), key: 'idle' };
+      let b = indoor.get(id);
+      if (!b) { const h = hashN(sid + org.id); b = { lotId: e.lotId, ...slotPos(C, i, 'serve'), floor: 0, y: e.floors[0], heading: 0, key: null, look: { kind: 'worker', sex: h % 2 ? 'f' : 'm', look: h % 100000, h: 1.62 + (h >>> 8) % 22 / 100 } }; indoor.set(id, b); }
+      if (b.key !== g.key) { b.key = g.key; if (jumpedPeople) { b.x = g.x; b.z = g.z; b.path = null; } else startPath(e, b, g.x, g.z, 0); }
+      stepBody(e, b, dt);
+      b.pose = b.path ? 'walk' : g.pose; if (!b.path) b.heading = g.h;
+      b.y = yAtLocal(e, b.x, b.z, e.floors[0] + 0.2);
+      if (g.prop && !b.path) holdProp(b, g.prop, e);
+      seenIds.add(id); at.set(sid, b);
+      out.push(bodyOut(e, b, null));
+    }
+    // the player serving: his pose and what he holds (the game layer puts it on his body)
+    const me = L.state.player, mine = serverAt(e, org, C, me, m, ctx.slots);
+    if (mine && locate(world.state.player.x, world.state.player.z, world.state.player.y)?.lotId === e.lotId) playerAct = { pose: mine.pose, prop: mine.prop, h: mine.pose === 'reach' ? mine.h : null };
+    // what is said: customers ordering, servers greeting and handing over, friends talking at their table
+    for (const v of org.trade.visits) {
+      if (v.own) continue;
+      const ck = v.id + '|' + v.s + '|' + v.r + '|' + (v.talk?.t ?? '');
+      let lines = lineCache.get(v.id);
+      if (!lines || lines.k !== ck) { lines = { k: ck, l: visitLines(L, org, v) }; lineCache.set(v.id, lines); }
+      for (const l of lines.l) {
+        if (m < l.t || m >= l.t + 1.1) continue;
+        const who = l.who === 'customer' ? at.get(v.id) : l.who === 'friend' ? at.get(v.with) : v.by === me ? 'player' : at.get(v.by) ?? indoor.get(v.by);
+        if (!who) continue;
+        if (who === 'player') { const P0 = world.state.player; speech.push({ x: P0.x, y: P0.y + 2.0, z: P0.z, text: l.text, me: true, lot: e.lotId }); continue; }
+        const w = toWorld(e.fr, who.x, who.z);
+        speech.push({ x: w.x, y: who.y + (who.pose?.startsWith('sit') ? 1.45 : 2.0), z: w.z, text: l.text, lot: e.lotId });
+      }
+    }
+    if (lineCache.size > 400) lineCache.clear();
+  }
+  /** A prop in a body's right hand (from the pose's hand position, people.mjs handOffset). */
+  function holdProp(b, kind, e, walking = false) {
+    const hand = handOffset(walking ? 'carrywalk' : b.pose);
+    if (!hand) return;
+    const s = b.look.h / 1.775, w = toWorld(e.fr, b.x, b.z), c = Math.cos(b.heading), sn = Math.sin(b.heading);
+    const hx = hand[0] * s, hz = hand[2] * s;
+    const x = w.x + hx * c + hz * sn, z = w.z - hx * sn + hz * c, y = b.y + hand[1] * s - 0.04;
+    props.push({ kind, x, y, z, h: b.heading });
+    if (kind === 'take') props.push({ kind: 'lid', x, y: y + 0.13, z, h: b.heading });
+    if (kind === 'plate') props.push({ kind: 'muffin', x, y: y + 0.014, z, h: b.heading });
+  }
+  /** An open till: its drawer out, with the notes in it. */
+  function tillProps(L) {
+    for (const e of live.values()) {
+      if (!e.place) continue;
+      const site = siteOf(L, e.place);
+      for (const f of movedFixtures(L, site)) {
+        if (!(f.tags ?? []).includes('till') || !(L.state.interiors?.[site.building]?.fx?.[f.id]?.open || tillOpenUntil.get(f.id) > performance.now())) continue;
+        const w = toWorld(e.fr, f.x, f.z), h = headingOf(e.fr, f.rot), y = e.floors[f.floor] + 0.9;
+        // the drawer slides out on the server's side (away from the customer), the notes sit in it
+        const c = Math.cos(h), sn = Math.sin(h), dz = 0.26;
+        props.push({ kind: 'drawer', x: w.x + dz * sn, y, z: w.z + dz * c, h });
+        props.push({ kind: 'notes', x: w.x + dz * sn, y: y + 0.06, z: w.z + dz * c, h });
+      }
+    }
+  }
+  const tillOpenUntil = new Map();
+  /** A line said by someone drawn here (a reaction, say). */
+  function say(b, text, e) { const w = toWorld(e.fr, b.x, b.z); speech.push({ x: w.x, y: b.y + 2.0, z: w.z, text, lot: e.lotId }); }
+  /** Someone turns to look at someone else for a moment (a reaction to what they did). */
+  function lookAt(id, b, e) {
+    const l = looks.get(id);
+    if (!l) return;
+    // it lasts `ms` from the first frame that draws it and at least 30 frames, so a skip or a run of slow
+    // frames (the first frames after a jump) does not eat it before anyone could read it
+    if (l.until === undefined) l.until = performance.now() + l.ms;
+    l.frames = (l.frames ?? 0) + 1;
+    if (performance.now() > l.until && l.frames > 30) { looks.delete(id); return; }
+    const t = l.to === 'player' ? world.state.player : null, tb = !t && l.to && indoor.get(l.to);
+    const tw = t ?? (tb && toWorld(e.fr, tb.x, tb.z));
+    if (tw) { const w = toWorld(e.fr, b.x, b.z); b.heading = Math.atan2(tw.x - w.x, tw.z - w.z); }
+    if (l.say) say(b, l.say, e); // a line with nobody to turn to (the till is short) is still said
+  }
   function bodyOut(e, b, id) {
     const w = toWorld(e.fr, b.x, b.z);
     return { id: 2000 + hashN(id ?? b.key) % 1000, named: id, x: w.x, y: b.y, z: w.z, heading: b.heading, speed: b.path ? 1.2 : 0, pose: b.path ? 'walk' : b.pose, look: b.look.look, kind: b.look.kind, sex: b.look.sex, h: b.look.h, active: true, fade: 1, indoor: true };
@@ -591,6 +823,22 @@ export function createInteriors({ THREE, scene, world, buildings, tex = null, li
     update, people, locate, groundAt, stats, live, drawable, factsOf, placeOfLot, interiorOfLot, lots, forced,
     build, drop,
     jump() { jumpedPeople = true; },
+    /** Speech bubbles this frame: [{ x, y, z, text, me, lot }] (world metres). */
+    speech: () => speech,
+    /** The player's own serving pose this frame ({ pose, prop } or null). */
+    playerAct: () => playerAct,
+    /** Someone reacts: turns to `to` (a person id or 'player') and says `text` for `ms`. */
+    react(id, to, text, ms = 6000) { looks.set(id, { to, say: text, ms }); },
+    /** The till drawer is seen open for a moment (someone takes money out of it). */
+    flashTill(fixtureId, ms = 2500) { tillOpenUntil.set(fixtureId, performance.now() + ms); },
+    viewMinute: () => viewT,
+    /** Where a worker stands to serve at a business's counter (a free place along it): world { x, z, h, y } or null. */
+    servePlace(lotId) {
+      const e = live.get(lotId); if (!e?.place) return null;
+      const C = counterOf(life(), e); if (C.none) return null;
+      const p = slotPos(C, C.offs.length > 1 ? 1 : 0, 'serve'), w = toWorld(e.fr, p.x, p.z);
+      return { x: w.x, z: w.z, h: headingOf(e.fr, C.v.r ?? 2), y: e.floors[0], local: p };
+    },
     /** A building door's world position and outward normal, from its interior street door. */
     doorOf(lotId) {
       const lot = lots.get(lotId), fr = lotFrame(lot), it = interiorOfLot(lotId), sd = it.doors.find(d => d.kind === 'street');

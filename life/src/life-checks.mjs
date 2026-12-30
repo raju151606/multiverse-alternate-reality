@@ -5,7 +5,7 @@ import { asleep, activeJobs } from './routines.mjs';
 import { deciderFor } from './offers.mjs';
 import { feel } from './people.mjs';
 import { isOpen } from './business.mjs';
-import { holdingSpot, roomOf, roomById, siteOf } from './interiors/index.mjs';
+import { holdingSpot, roomOf, roomById, siteOf, stationOf } from './interiors/index.mjs';
 
 const refuse = (code, reason) => ({ code, reason });
 const actor = (w, a) => get(w.state, a.actor);
@@ -70,6 +70,13 @@ export const LIFE_CHECKS = {
     if (me.place !== org.place) return refuse('not-here', 'You are not at ' + org.name + '.');
     if (org.business && !isOpen(org, w.state.t)) return refuse('closed', org.name + ' is closed now.');
     return null;
+  },
+  atStation(w, a) {
+    // work is done where the work is: a front-of-house job behind the counter (a room with a serve spot), a kitchen
+    // job at a stove, an office job at a desk. Read off the building's generated fixtures, so any workplace has one.
+    const st = stationOf(w, a.actor, a.to);
+    if (!st || st.rooms.includes(roomOf(w, a.actor))) return null;
+    return refuse('not-at-station', 'You work ' + st.words + ': go to ' + st.roomName + ' first.');
   },
   onShift(w, a) { const me = actor(w, a); return me.shift && me.shift.until > w.state.t ? null : refuse('not-working', 'You are not on a shift.'); },
   tillHere(w, a) {

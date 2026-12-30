@@ -40,6 +40,7 @@ export function createHud(root = document.getElementById('hud')) {
       const h = `<b>${esc(it.name)}</b>${it.sub ? `<span>${esc(it.sub)}</span>` : ''}`;
       if (d._h !== h) { d.innerHTML = h; d._h = h; }
       d.classList.toggle('door', !!it.door);
+      d.classList.toggle('say', !!it.say);
     });
   }
 

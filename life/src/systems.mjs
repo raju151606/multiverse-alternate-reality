@@ -13,7 +13,7 @@ import { append } from './log.mjs';
 import { P } from './people.mjs';
 import { parseISO } from './clock.mjs';
 
-const SYSTEMS = {
+export const SYSTEMS = {
   mail: (w, t) => runMail(w, t),
   routines: (w, t) => runRoutines(w, t),
   bodies: (w, t) => runBodies(w, t),

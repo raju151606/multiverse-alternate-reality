@@ -70,16 +70,17 @@ test('business: takings depend on staff; wages, tips and the till are whole cent
         const t = x.state.t, wd = weekday(t + DAY);
         if (wd >= 1 && wd <= 6) {
           advance(x, (Math.floor(t / DAY) + 1) * DAY + (wd === 6 ? hm('08:00') : hm('07:00')) - t);
-          if (L.place !== 'place:cafe') propose(x, { verb: 'go', actor: LUIS, to: 'place:cafe', by: player });
+          propose(x, { verb: 'go', actor: LUIS, to: 'place:cafe', room: 'f0.counter', by: player });
           propose(x, { verb: 'work', actor: LUIS, to: 'org:cafe', by: player });
+          propose(x, { verb: 'serve', actor: LUIS, until: L.shift.until, by: player });
         }
       }
       advance(x, (Math.floor(x.state.t / DAY) + 1) * DAY + hm('20:00') - x.state.t);
     }
-    return { books: get(x.state, 'org:cafe').books.days.reduce((s, d) => s + d.takings, 0), luis: L.cents };
+    return { books: get(x.state, 'org:cafe').books.days.filter(d => !d.summary).reduce((s, d) => s + d.takings, 0), luis: L.cents, hired: get(x.state, 'org:cafe').extraStaff };
   };
   const a = takings(false), b = takings(true);
-  assert.ok(b.books > a.books, 'more staff, more takings');
+  assert.ok(b.books > a.books, 'more staff, more takings: ' + JSON.stringify([a, b]));
   assert.ok(b.luis > a.luis, 'Luis is paid for his shifts');
   assert.ok(Number.isSafeInteger(get(w.state, 'org:cafe').cents));
   const B = monthlyBooks(w, cafe);

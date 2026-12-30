@@ -90,6 +90,8 @@ function poseIdle(th, kind) {
   } else if (kind === 'wait') { // hands in jacket pockets, looking up the street
     P[3] = { x: 8, z: 9 }; P[4] = { x: -28 }; P[6] = { x: 8, z: -9 }; P[7] = { x: -28 }; P[5] = { x: 10, z: -15 }; P[8] = { x: 10, z: 15 };
     P[2] = { y: 18 * Math.sin(th * 0.5), x: -1 };
+  } else if (kind === 'still') { // arms set by the caller (poseHold)
+    P[3] = { x: -3, z: 4 }; P[4] = { x: -15 }; P[5] = { x: -8 };
   } else { // talking: right forearm gestures now and then
     const g = Math.max(0, Math.sin(th)) ** 4; // once a cycle, kept below the chest (read as a wave when higher)
     P[3] = { x: -3, z: 4 }; P[4] = { x: -15 }; P[5] = { x: -8 }; P[6] = { x: -10 - 8 * g, z: -6 }; P[7] = { x: -25 - 30 * g, y: -10 * g }; P[8] = { x: -5 };
@@ -103,6 +105,20 @@ function poseSit(th) {
   P[9] = { x: -80, z: 5 }; P[10] = { x: 76 }; P[11] = { x: 12 }; P[12] = { x: -80, z: -5 }; P[13] = { x: 76 }; P[14] = { x: 12 };
   P[3] = { x: -12, z: 9 }; P[4] = { x: -38 }; P[6] = { x: -12, z: -9 }; P[7] = { x: -38 }; P[5] = { x: 25 }; P[8] = { x: 25 };
   return { P, sway: 0, lift: 0, sit: true };
+}
+// holding and handing things (the café: a cup, a plate, money). Arms are held still so a prop can sit in the hand
+// (handOffset below); the body keeps its idle sway or walk.
+const ARMS = {
+  carry: P => { P[6] = { x: -12, z: -4 }; P[7] = { x: -88, y: 8 }; P[8] = { x: 0 }; },                         // a cup in the right hand at the chest
+  give: P => { P[6] = { x: -52, z: -5 }; P[7] = { x: -38 }; P[8] = { x: -4 }; P[3] = { x: -20, z: 4 }; P[4] = { x: -30 }; }, // right arm held out
+  reach: P => { P[6] = { x: -70, z: -10 }; P[7] = { x: -22 }; P[8] = { x: -10 }; P[3] = { x: -42, z: 8 }; P[4] = { x: -40 }; }, // both hands at a machine
+  sitcup: P => { P[6] = { x: -24, z: -9 }; P[7] = { x: -62 }; P[8] = { x: 0 }; },                           // seated, cup on the table in hand
+  sitdrink: P => { P[6] = { x: -40, z: -14, y: 10 }; P[7] = { x: -128, y: 20 }; P[8] = { x: 10 }; P[2] = { x: -10 }; }, // cup at the lips
+};
+function poseHold(th, name) {
+  const base = name === 'carrywalk' ? poseWalk(th, false) : name.startsWith('sit') ? poseSit(th) : poseIdle(th, 'still');
+  ARMS[name === 'carrywalk' ? 'carry' : name](base.P);
+  return base;
 }
 // FK → per-bone skin matrices [R | t] with v' = R v + t
 function solve(pose) {
@@ -130,14 +146,15 @@ function solve(pose) {
   }
   return out;
 }
-const CLIPS = { walk: { n: 32 }, run: { n: 24 }, idle: { n: 48 }, wait: { n: 48 }, strap: { n: 48 }, sit: { n: 16 } };
+const CLIPS = { walk: { n: 32 }, run: { n: 24 }, idle: { n: 48 }, wait: { n: 48 }, strap: { n: 48 }, sit: { n: 16 }, carry: { n: 24 }, carrywalk: { n: 32 }, give: { n: 16 }, reach: { n: 24 }, sitcup: { n: 16 }, sitdrink: { n: 16 } };
+const HOLD = new Set(['carry', 'carrywalk', 'give', 'reach', 'sitcup', 'sitdrink']);
 function bakeClips() {
   let row = 0; const rows = [];
   for (const [name, c] of Object.entries(CLIPS)) {
     c.row = row;
     for (let f = 0; f < c.n; f++) {
       const th = (f / c.n) * 2 * Math.PI;
-      const pose = name === 'walk' ? poseWalk(th, false) : name === 'run' ? poseWalk(th, true) : name === 'sit' ? poseSit(th) : poseIdle(th, name);
+      const pose = name === 'walk' ? poseWalk(th, false) : name === 'run' ? poseWalk(th, true) : name === 'sit' ? poseSit(th) : HOLD.has(name) ? poseHold(th, name) : poseIdle(th, name);
       rows.push(solve(pose)); row++;
     }
   }
@@ -145,6 +162,23 @@ function bakeClips() {
   rows.forEach((r, i) => data.set(r, i * NB * 12));
   return { data, rows: row };
 }
+
+/**
+ * Where the right hand is in a pose (metres, body frame: facing +Z, left +X, feet at 0, for a 1.775 m body; scale by
+ * height / 1.775): what a view holds a prop at. Only the holding poses keep the hand still.
+ */
+const HANDS = new Map();
+export function handOffset(pose) {
+  if (!HOLD.has(pose)) return null;
+  if (!HANDS.has(pose)) {
+    const p = poseHold(0, pose), m = solve(p), b = 8 * 12;
+    // bone 8 (right hand): v' = R v + t at the hand joint, nudged a few cm along the palm
+    const v = [J[8][0], J[8][1] - 0.06, J[8][2] + 0.03];
+    HANDS.set(pose, [0, 1, 2].map(k => m[b + k * 4] * v[0] + m[b + k * 4 + 1] * v[1] + m[b + k * 4 + 2] * v[2] + m[b + k * 4 + 3]));
+  }
+  return HANDS.get(pose);
+}
+export const HOLD_POSES = HOLD;
 
 // ---------------------------------------------------------------- body geometry (lofted rings per piece)
 // ring: { y, rx, f (front depth), k (back depth), cx, cz, tilt, b: [b0, b1, w0] }  (horizontal ellipse, rest pose)
@@ -536,7 +570,7 @@ export async function build(ctx) {
   let nBlob = 0;
   function blob(x, y, z, h, scale, pose, fade) {
     if (nBlob >= MAXI + 2) return;
-    const sit = pose === 'sit', fw = sit ? 0.28 : 0.02;
+    const sit = pose === 'sit' || pose === 'sitcup' || pose === 'sitdrink', fw = sit ? 0.28 : 0.02;
     _p.set(x + Math.sin(h) * fw * scale, y + 0.012, z + Math.cos(h) * fw * scale);
     _q.setFromAxisAngle(_up, h);
     const k = scale * (0.6 + 0.4 * fade);
@@ -566,7 +600,7 @@ export async function build(ctx) {
   }
   function write(L, k, p, x, y, z, heading, pose, speed, ph) {
     const A = L.attrs, o = getOutfit(p), s = p.h / BASE_H;
-    const clip = pose === 'sit' ? CLIPS.sit : pose === 'wait' ? CLIPS.wait : pose === 'strap' ? CLIPS.strap : pose === 'stand' ? CLIPS.idle : speed > 2.6 ? CLIPS.run : speed > 0.25 ? CLIPS.walk : CLIPS.idle;
+    const clip = pose === 'carry' && speed > 0.25 ? CLIPS.carrywalk : HOLD.has(pose) ? CLIPS[pose] : pose === 'sit' ? CLIPS.sit : pose === 'wait' ? CLIPS.wait : pose === 'strap' ? CLIPS.strap : pose === 'stand' ? CLIPS.idle : speed > 2.6 ? CLIPS.run : speed > 0.25 ? CLIPS.walk : CLIPS.idle;
     A.iPos.array.set([x, y, z, heading], k * 4);
     if (L !== shadowLod) blob(x, y, z, heading, s, pose, p.fade ?? 1);
     A.iAnim.array.set([clip.row, clip.n, ph, s], k * 4);
@@ -592,7 +626,7 @@ export async function build(ctx) {
       if (lastLook[i] !== p.look) { lastLook[i] = p.look; phase[i] = (p.look % 997) / 997; }
       if (!p.active) continue;
       const s = p.h / BASE_H, sp = p.speed;
-      const rate = p.pose === 'sit' ? 1 / 7 : (p.pose === 'wait' || p.pose === 'stand' || sp <= 0.25) ? 1 / 4.5 : sp > 2.6 ? sp / (2.3 * s) : sp / (1.42 * s);
+      const rate = p.pose === 'sit' || p.pose === 'sitcup' || p.pose === 'sitdrink' ? 1 / 7 : (p.pose === 'wait' || p.pose === 'stand' || sp <= 0.25) ? 1 / 4.5 : sp > 2.6 ? sp / (2.3 * s) : sp / (1.42 * s);
       phase[i] = (phase[i] + rate * dt) % 1;
     }
     const pl = state.player;
@@ -613,7 +647,8 @@ export async function build(ctx) {
     ord.sort((a, b) => dists[a] - dists[b]);
     let nNear = 0, nMid = 0, nFar = 0; nBlob = 0;
     // the player is always drawn with the near body
-    write(lods[0], nNear++, playerPed, pl.x, pl.y, pl.z, pl.heading, pl.moving ? 'walk' : (pl.pose ?? 'stand'), pl.moving ? pl.speed : 0, phase[MAXI]);
+    const plPose = pl.moving ? (pl.pose === 'carry' ? 'carry' : 'walk') : (pl.pose ?? 'stand');
+    write(lods[0], nNear++, playerPed, pl.x, pl.y, pl.z, pl.heading, plPose, pl.moving ? pl.speed : 0, phase[MAXI]);
     for (let k = 0; k < m; k++) {
       const i = ord[k], p = peds[i], d = Math.sqrt(dists[i]);
       if (d < TIERS.near && nNear < lods[0].max) write(lods[0], nNear++, p, p.x, p.y, p.z, p.heading, p.pose, p.speed, phase[i]);
@@ -625,7 +660,7 @@ export async function build(ctx) {
     // shadow proxy: everyone near the player/camera, visible or not (shadows fall into view from off-screen)
     let nSh = 0;
     if (shadowMode === 1) {
-      write(shadowLod, nSh++, playerPed, pl.x, pl.y, pl.z, pl.heading, pl.moving ? 'walk' : (pl.pose ?? 'stand'), pl.moving ? pl.speed : 0, phase[MAXI]);
+      write(shadowLod, nSh++, playerPed, pl.x, pl.y, pl.z, pl.heading, plPose, pl.moving ? pl.speed : 0, phase[MAXI]);
       for (let i = 0; i < n && nSh < shadowLod.max; i++) {
         const p = peds[i];
         if (!p.active) continue;

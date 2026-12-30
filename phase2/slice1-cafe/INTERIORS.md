@@ -117,7 +117,8 @@ Nothing else is needed. The view, paths, access, buying and witnessing all read 
   - The money moves to the till or the seller, and the day's takings and customers change.
   - The ware's energy and mood apply, and `keep` creates an item.
   - There is no café-specific code.
-- **Serving on a shift**: `serve`, from a room with a serve spot behind the counter, takes one of the hour's expected customers and puts the ticket in the till. A tip goes to staff who are not the owner.
+- **Working is done at the post** (`stationOf`, `atStation`): a front job's post is a serve spot, a kitchen job's a cook spot, any other a work spot, in the job's place. `work` and `serve` are refused elsewhere, and a clocked-in worker who walks off stops counting as staff present. The view walks the body to the post before a shift starts.
+- **Serving on a shift**: `serve` takes the customer at the front of the queue (`frontWaiting`); with nobody waiting it is refused. The sale is one ledger record (life/src/trade.mjs) that settles when the order is ready; the tip goes to staff who are not the owner. `serve` with `until` serves whoever comes until then.
 - **Witnessing** goes by room. Someone sees you if they are in the room, can see through an open doorway, or (from the street) can see through a ground-floor shop window. Closing a door takes away the doorway sightline.
 
 ## Real and generated
@@ -146,7 +147,7 @@ Nothing else is needed. The view, paths, access, buying and witnessing all read 
 - **Simulation** never needs an inside to be drawn. Placements, access, witnesses and buying all run on the data. The life step costs the same with or without interiors (see PERF-INTERIORS.md).
 - **Indoor walking:**
   - Named people walk grid paths from the street door to their spot.
-  - Anonymous café customers (a few, from the hour's expected count) take free public seats.
+  - Customers are the business's visits (life/src/trade.mjs): each walks in, queues along the counter, pays, waits, takes the order and sits or leaves. The view only reads the visits, so a save or replay shows the same café.
   - At most 24 indoor bodies are drawn.
 - **To make more buildings enterable**, give them a life place, or open them for debugging with `?interiors=all` (every building that is not a real business). No geometry is authored.
 
@@ -163,6 +164,5 @@ Nothing else is needed. The view, paths, access, buying and witnessing all read 
 - A building's frame is mirrored relative to the world, so asymmetric layouts appear mirrored left to right inside (accepted; it is consistent everywhere).
 - Headless WebGPU could not be measured (row 73); all performance numbers are WebGL2 in software (PERF-INTERIORS.md).
 - Offices are open only while someone who works there is in. On the first afternoon the cast starts at home: Halloran Properties is staffed from about 17:04 (Monica's commute) until 17:30, and Pixelvault from about 17:04 into the evening. Before then the door gives the plain reason and offers to force the lock.
-- After sleeping through the night in the browser check, three.js logged "Cannot read properties of null (reading 'depthTexture')" a few times. The game kept running, and reload and every later check passed. The cause was not traced. A plain reload and a forced quality step-down do not cause it, on the old build or the new.
 - The dense café: about 80 cm is left between chair backs, enough for the player, but walking into the room diagonally can still catch on a chair corner; the indoor paths (used for clicks and NPCs) go round.
 - Context buildings (Errandly's, across Bryant) are entered by travelling there. Walking out of the door takes you back to South Park.

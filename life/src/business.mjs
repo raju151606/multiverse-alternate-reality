@@ -1,8 +1,9 @@
 // Businesses as working economies. Any organisation with a `business` block opens on its hours, serves
-// simulated customers each hour (how many depends on the hour, the day's weather, its reputation and the
-// staff actually present), takes cash into its till, and pays food, overheads, wages, the owner's draw,
-// rent and its lenders from its account. At closing the owner counts the till against the register, so
-// money that went missing is noticed. All money is whole cents; all chance comes from the seeded streams.
+// customers one at a time (trade.mjs: how many come depends on the hour, the day's weather and its reputation;
+// how many give up depends on the staff actually at their posts), takes every sale through one ledger into its
+// till, and pays food, overheads, wages, the owner's draw, rent and its lenders from its account. At closing the
+// owner counts the till against the register, so money that went missing is noticed. All money is whole cents;
+// all chance comes from the seeded streams.
 import { get, list } from './store.mjs';
 import { nextInt } from './rng.mjs';
 import { minuteOfDay, weekday, daysMatch, inBlock, hm, dayText, DAY, dollars } from './calendar.mjs';
@@ -10,6 +11,8 @@ import { append } from './log.mjs';
 import { fromMinutes } from './clock.mjs';
 import { activeJobs, shiftAt } from './routines.mjs';
 import { adjust, moodShift, newKnowledge, memory, nameOf, P, clamp } from './people.mjs';
+import { dayRecord, runTrade } from './trade.mjs';
+import { atStation } from './interiors/index.mjs';
 
 const prov = world => ({ kind: world.state.divergedAt === null ? 'generated' : 'alternate' });
 
@@ -27,7 +30,9 @@ export function staffPresent(world, org, t) {
   for (const p of list(world.state, 'person', x => x.place === org.place && x.alive !== false)) {
     const job = activeJobs(p).find(j => j.org === org.id);
     if (!job) continue;
-    const clocked = p.shift && p.shift.org === org.id && p.shift.until > t;
+    // the player's shift counts only while he is at his post (behind the counter, in the kitchen, at a desk);
+    // simulated people are put at theirs by where their day takes them (interiors placements)
+    const clocked = p.shift && p.shift.org === org.id && p.shift.until > t && atStation(world, p.id, org.id);
     const onShift = p.id !== world.state.player && p.doing === 'work' && (p.busyUntil ?? 0) <= t + 10;
     if (clocked || onShift) out.push({ id: p.id, role: job.role ?? 'front' });
   }
@@ -46,27 +51,7 @@ export function staffingPct(org, staff, t) {
   return clamp(pct, 0, 100);
 }
 
-function dayRecord(org, t) {
-  const d = Math.floor(t / DAY);
-  const b = org.books;
-  if (!b.today || b.today.d !== d) {
-    if (b.today) { b.days.push(b.today); if (b.days.length > 35) b.days.shift(); }
-    // a day the books started part-way through is not a fair sample of trade
-    const partial = !b.today && minuteOfDay(t) > hm('06:00') ? 1 : 0;
-    b.today = { d, customers: 0, takings: 0, tips: 0, food: 0, overhead: 0, wages: 0, short: 0, closedHours: 0, staffMin: {}, partial };
-  }
-  return b.today;
-}
-
-/** The day's weather and mood of the city, as a percentage of normal custom (seeded per day). */
-function dayFactor(world, org, t) {
-  const d = Math.floor(t / DAY);
-  org.books.weather ??= {};
-  if (org.books.weather.d !== d) org.books.weather = { d, pct: 84 + nextInt(world.state, 'weather', 27) };
-  return org.books.weather.pct;
-}
-
-/** Every tick (5 minutes): count who is working; on the hour, serve that hour's customers. */
+/** Every tick (5 minutes): count who is working and pay them for it; trade (settle, serve, plan the next customers). */
 export function runBusinesses(world, t) {
   const tick = P(world).tick;
   for (const org of list(world.state, 'organisation', o => o.business)) {
@@ -74,20 +59,16 @@ export function runBusinesses(world, t) {
     org.till ??= 0; org.register ??= 0;
     const open = isOpen(org, t - tick);
     const rec = dayRecord(org, t - 1);
+    const staff = staffPresent(world, org, t);
     if (open) {
-      const staff = staffPresent(world, org, t);
-      org.hourStaff ??= { min: 0, pctMin: 0, workers: {} };
-      org.hourStaff.min += tick;
-      org.hourStaff.pctMin += staffingPct(org, staff, t - tick) * tick;
       for (const s of staff) {
-        org.hourStaff.workers[s.id] = (org.hourStaff.workers[s.id] ?? 0) + tick;
         rec.staffMin[s.id] = (rec.staffMin[s.id] ?? 0) + tick;
         const p = get(world.state, s.id);
         const job = activeJobs(p).find(j => j.org === org.id);
         job.unpaidMin = (job.unpaidMin ?? 0) + tick;
       }
     }
-    if (t % 60 === 0 && org.hourStaff && org.hourStaff.min > 0) serveHour(world, org, t, rec);
+    runTrade(world, org, t, staff, staffingPct(org, staff, t));
     attendance(world, org, t);
     const ob = org.business;
     // cash-up: a quarter of an hour after closing, by the owner if they are there (else at next opening)
@@ -98,31 +79,6 @@ export function runBusinesses(world, t) {
   }
   if (minuteOfDay(t) === hm('09:00')) for (const c of list(world.state, 'contract', c => c.kind === 'lease' && c.status === 'active')) payRent(world, c, t);
   if (minuteOfDay(t) === hm('09:05')) for (const c of list(world.state, 'contract', c => c.kind === 'loan' && c.status === 'active')) payLoan(world, c, t);
-}
-
-function serveHour(world, org, t, rec) {
-  const ob = org.business, h = Math.floor(minuteOfDay(t - 60) / 60), wd = weekday(t - 60);
-  const table = (wd === 6 && ob.satCustomers) ? ob.satCustomers : ob.customers;
-  const base = table[String(h)] ?? 0;
-  const hs = org.hourStaff; org.hourStaff = null;
-  const staffPct = Math.trunc(hs.pctMin / Math.max(1, hs.min));
-  const minutesOpen = Math.min(60, hs.min);
-  let customers = Math.trunc(base * (50 + (org.reputation ?? 60)) / 110 * dayFactor(world, org, t) / 100 * staffPct / 100 * minutesOpen / 60);
-  if (customers > 0) customers = Math.max(0, customers + nextInt(world.state, 'business', Math.max(1, (customers >> 3) * 2 + 1)) - (customers >> 3));
-  let takings = 0;
-  if (customers > 0) takings = customers * ob.ticketCents + (nextInt(world.state, 'business', 2 * ob.ticketSpread + 1) - ob.ticketSpread) * customers;
-  takings = Math.max(0, takings);
-  org.till += takings; org.register += takings;
-  rec.customers += customers; rec.takings += takings;
-  if (staffPct === 0) { rec.closedHours++; org.reputation = clamp((org.reputation ?? 60) - 1, 0, 100); }
-  // tips: front-of-house staff share them by minutes worked (money from outside, straight to their pockets)
-  const tipPool = customers * (ob.tipCents ?? 0);
-  const front = Object.keys(hs.workers).sort().filter(id => (activeJobs(get(world.state, id)).find(j => j.org === org.id)?.role ?? 'front') === 'front' && id !== org.owner);
-  const frontMin = front.reduce((s, id) => s + hs.workers[id], 0);
-  const tips = {};
-  for (const id of front) { const c = Math.trunc(tipPool * hs.workers[id] / Math.max(1, frontMin + (org.extraStaff ?? 0) * 60)); if (c > 0) { get(world.state, id).cents += c; tips[id] = c; } }
-  rec.tips += Object.values(tips).reduce((a, b) => a + b, 0);
-  append(world, { type: 'business', ok: true, verb: 'trade', actor: org.id, outcome: { hour: h, customers, takings, staffPct, workers: hs.workers, tips }, causes: [] });
 }
 
 /** Employers notice when a worker does not turn up for an expected shift (if they are there to see it). */

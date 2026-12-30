@@ -6,6 +6,7 @@
 - **Load time.** Loading the game takes as long as before (about 45 s here), because nothing indoors is built at load.
 - **Life simulation.** Its step cost is the same with and without interiors in the world. The new life rules as a whole made a step about 9% slower (0.27 to 0.29 ms per 5-minute step).
 - **What these numbers are.** They come from headless Chromium drawing in software, at well under one frame per second, so they are useful only for comparing before with after on this machine. They say nothing about frame rate on a real GPU.
+- **The working café** (customers, props, speech; section below) adds no draw call. The café frame has about 22,000 more triangles, mostly the extra people. The heap is about 4 MB larger everywhere, from Friday's history in the life world. The life step is about a third slower (0.25 to 0.33 ms).
 - **WebGPU.** WebGPU could not be measured headless: every WebGPU frame is blank, before and after. All numbers are WebGL2 (`?gl=1`).
 
 ## How it was measured
@@ -90,10 +91,35 @@ The `--stream` pass enters, one after another, the six story places and six gene
 - **Geometry memory** rose from 35.5 to 43.7 MB at the Errandly step and stayed there. That step travels to Bryant St, and it is street geometry for that area. Interior geometry is at most about 1.2 MB, for three interiors with 22,000 vertices.
 - **Indoor paths.** They are built when needed. The cache held one grid at a time here (it holds up to 8).
 
+## The working café (30 Dec 2026, DECISIONS rows 86–96)
+
+Customers now queue, pay, collect and sit as bodies; servers reach and hand over; cups, money, trays and the till drawer are drawn; speech labels show what people say. Same tool, same machine, WebGL2, one run each: `perf/before-immersive.json` (commit 7c201e7 checked out clean) and `perf/after-immersive.json` (this working tree).
+
+| Scene | Build | Frame median (ms) | Draw calls | Triangles | Interiors add (calls / triangles) | People indoors | JS heap (MB) | Textures (MB) | Geometry (MB) |
+|---|---|---|---|---|---|---|---|---|---|
+| street | before | 1,750 | 267 | 895,062 | (none loaded) | 0 | 110.9 | 180.9 | 35.0 |
+| street | after | 1,617 | 267 | 895,062 | (none loaded) | 0 | 115.0 | 180.1 | 35.0 |
+| café windows | before | 1,567 | 260 | 745,263 | 4 / 10,788 | 5 | 112.9 | 180.9 | 35.0 |
+| café windows | after | 1,550 | 262 | 762,007 | 6 / 12,998 | 9 | 116.2 | 180.1 | 35.0 |
+| in café | before | 1,767 | 243 | 636,987 | 6 / 12,902 | 5 | 112.8 | 182.4 | 35.5 |
+| in café | after | 1,783 | 243 | 658,847 | 6 / 18,286 | 9 | 117.1 | 180.1 | 35.0 |
+| in flat | before | 2,750 | 286 | 907,602 | 5 / 9,438 | 0 | 113.6 | 182.4 | 35.5 |
+| in flat | after | 2,067 | 286 | 909,168 | 5 / 9,438 | 0 | 117.7 | 182.5 | 35.5 |
+| in office | before | 1,633 | 296 | 920,593 | 5 / 5,992 | 0 | 113.7 | 182.4 | 35.5 |
+| in office | after | 2,400 | 296 | 919,461 | 5 / 6,712 | 1 | 118.3 | 182.5 | 35.5 |
+
+- **Draw calls in the café: unchanged** (243, and the interior still adds 6). Props are extra instances of the furniture's box mesh, placed after the furniture (at most 96), and only that range is uploaded each frame; speech labels are HUD text, not geometry.
+- **Triangles in the café: +21,900 for the whole frame.** Most of it is people: 9 bodies indoors instead of 5, because customers now queue and wait at the counter as well as sit. The shown/hidden difference for the interior rose from 12,900 to 18,300, still under the 30,000 budget; that figure also moves by a few thousand between two frames when people walk.
+- **JS heap: +4.1 to +4.6 MB in every scene, the street included,** so it is not the interior view. It is the life world now holding Friday's real history: about 360 sales, their visits and the day's events made by the prelude (row 90).
+- **Frame time** moved by −8% to +47% across scenes with no pattern (the flat got faster, the office slower, the café is the same). With 2–3 software frames per sample this is within the run-to-run spread noted above; nothing here is measured on a GPU.
+- **Load time** 40.1 s before, 40.0 s after. Creating the world now also simulates Friday up to 16:30, which costs about 150 ms in node.
+- **Life step:** `bench-step.mjs`, five runs each, idle machine. Before: 0.24–0.26 ms per 5-minute step with or without interiors. After: 0.31–0.35 ms as shipped, 0.27–0.30 ms with interiors removed. Per-visit trade (each customer planned, assigned, seated and settled; small talk and overhearing at the tables) costs about 0.08 ms a step, about a third more. Two game days still simulate in about 0.2 s.
+
 ## Files
 
 - `perf/before.json`, `perf/after.json`: run 2 (exact heap, interiors shown/hidden, streaming pass).
 - `perf/before-run1.json`, `perf/after-run1.json`: run 1.
 - `perf/*-webgl2-*.png`: the run 1 frame for each scene, each checked by eye.
 - `perf/*-webgpu-*.png`: blank, kept to show why WebGPU is not reported.
+- `perf/before-immersive.json`, `perf/after-immersive.json`: the working café comparison (WebGL2, one run each).
 - To repeat: from `southpark/`, `node tools/perf-interiors.mjs --label=after --backends=webgl2 --stream --shots`. For "before", copy the tool into a checkout of 35d1eae and run it with `--label=before`.
