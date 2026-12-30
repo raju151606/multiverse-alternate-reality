@@ -1,0 +1,22 @@
+#!/usr/bin/env python
+# Builds the QuickJSHost GDExtension (godot-cpp 10.0.1 + QuickJS-ng 0.19.0) into ../godot/bin/.
+env = SConscript("vendor/godot-cpp/SConstruct", {"api_version": "4.8", "build_profile": "build_profile.json"})
+env.Append(CPPPATH=["src/", "vendor/quickjs-ng/"])
+
+qenv = env.Clone()
+qenv.Append(CPPDEFINES=["_GNU_SOURCE"])
+if True:  # gcc, mingw and zig/clang all take these
+    qenv.Append(CFLAGS=["-std=gnu11", "-w", "-fwrapv"])
+qjs = [qenv.SharedObject("build/%s/%s" % (env["platform"], f), "vendor/quickjs-ng/" + f + ".c")
+       for f in ["quickjs", "libregexp", "libunicode", "dtoa"]]
+sources = Glob("src/*.cpp") + qjs
+
+out = "../godot/bin/libquickjs_host{}{}".format(env["suffix"], env["SHLIBSUFFIX"])
+if env["platform"] == "macos":
+    out = "../godot/bin/libquickjs_host.{}.{}.framework/libquickjs_host.{}.{}".format(
+        env["platform"], env["target"], env["platform"], env["target"])
+    name = "libquickjs_host.macos.{}".format(env["target"])
+    env.Append(LINKFLAGS=["-Wl,-install_name,@rpath/{0}.framework/{0}".format(name)])
+library = env.SharedLibrary(out, source=sources)
+env.NoCache(library)
+Default(library)

@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "save.schema.json",
+  "title": "Save",
+  "description": "A saved timeline: seed + initial data + the event log, with periodic snapshots of the state to load faster.",
+  "type": "object",
+  "required": [
+    "schema",
+    "version",
+    "seed",
+    "initial",
+    "timeline",
+    "events",
+    "snapshots"
+  ],
+  "properties": {
+    "schema": {
+      "const": "life-save"
+    },
+    "version": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "seed": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "initial": {
+      "$ref": "world.schema.json"
+    },
+    "timeline": {
+      "type": "object",
+      "required": [
+        "id",
+        "parent",
+        "branchedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^tl:[a-z0-9][a-z0-9._-]*$"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^tl:[a-z0-9][a-z0-9._-]*$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "branchedAt": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "event.schema.json"
+      }
+    },
+    "snapshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "logLength",
+          "inputs",
+          "state"
+        ],
+        "properties": {
+          "logLength": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inputs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "state": {
+            "$ref": "#/$defs/state"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "state": {
+      "type": "object",
+      "required": [
+        "seed",
+        "t",
+        "start",
+        "counters",
+        "rng",
+        "records",
+        "divergedAt"
+      ],
+      "properties": {
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        },
+        "t": {
+          "$ref": "common.schema.json#/$defs/minutes"
+        },
+        "start": {
+          "$ref": "common.schema.json#/$defs/minutes"
+        },
+        "player": {
+          "anyOf": [
+            {
+              "$ref": "common.schema.json#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counters": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "rng": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        },
+        "records": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/record"
+          }
+        },
+        "divergedAt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "record": {
+      "oneOf": [
+        {
+          "$ref": "source.schema.json"
+        },
+        {
+          "$ref": "place.schema.json"
+        },
+        {
+          "$ref": "person.schema.json"
+        },
+        {
+          "$ref": "organisation.schema.json"
+        },
+        {
+          "$ref": "holding.schema.json"
+        },
+        {
+          "$ref": "contract.schema.json"
+        },
+        {
+          "$ref": "relationship.schema.json"
+        },
+        {
+          "$ref": "knowledge.schema.json"
+        },
+        {
+          "$ref": "memory.schema.json"
+        },
+        {
+          "$ref": "goal.schema.json"
+        },
+        {
+          "$ref": "offer.schema.json"
+        },
+        {
+          "$ref": "rule.schema.json"
+        },
+        {
+          "$ref": "law.schema.json"
+        },
+        {
+          "$ref": "scheduled.schema.json"
+        }
+      ]
+    }
+  }
+}

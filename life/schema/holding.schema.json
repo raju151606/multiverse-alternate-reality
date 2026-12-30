@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "holding.schema.json",
+  "title": "Holding",
+  "description": "A thing someone owns and someone (maybe someone else) holds. Theft changes the holder, not the owner.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "kind",
+    "name",
+    "owner",
+    "holder"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^item:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "holding"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "kind": {
+      "enum": [
+        "item",
+        "vehicle",
+        "property"
+      ]
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "holder": {
+      "$ref": "common.schema.json#/$defs/id"
+    },
+    "valueCents": {
+      "$ref": "common.schema.json#/$defs/cents"
+    },
+    "lastEvent": {
+      "type": "string",
+      "pattern": "^ev:[a-z0-9][a-z0-9._-]*$"
+    }
+  },
+  "additionalProperties": false
+}

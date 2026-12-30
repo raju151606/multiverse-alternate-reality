@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "person.schema.json",
+  "title": "Person",
+  "description": "A person in the world: where they are, their money, energy and time.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "name",
+    "place",
+    "cents"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^person:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "person"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "age": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 130
+    },
+    "role": {
+      "type": "string"
+    },
+    "place": {
+      "type": "string",
+      "pattern": "^place:[a-z0-9][a-z0-9._-]*$"
+    },
+    "cents": {
+      "$ref": "common.schema.json#/$defs/cents"
+    },
+    "energy": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "busyUntil": {
+      "$ref": "common.schema.json#/$defs/minutes"
+    },
+    "alive": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

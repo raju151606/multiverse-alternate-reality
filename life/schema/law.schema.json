@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "law.schema.json",
+  "title": "Law",
+  "description": "A law in force. Breaking it never blocks an action; it creates consequences (witnesses, evidence, enforcement).",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "name",
+    "verb",
+    "breachedWhen",
+    "offence"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^law:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "law"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verb": {
+      "type": "string"
+    },
+    "breachedWhen": {
+      "enum": [
+        "withoutConsent",
+        "withoutPermission"
+      ]
+    },
+    "offence": {
+      "type": "string",
+      "minLength": 1
+    },
+    "jurisdiction": {
+      "type": "string"
+    },
+    "inForce": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

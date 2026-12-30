@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "contract.schema.json",
+  "title": "Contract",
+  "description": "An agreement between parties, e.g. employment.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "kind",
+    "parties",
+    "terms"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^contract:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "contract"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "kind": {
+      "enum": [
+        "employment",
+        "lease",
+        "loan",
+        "sale"
+      ]
+    },
+    "parties": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/id"
+      },
+      "uniqueItems": true,
+      "minItems": 2
+    },
+    "terms": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payCents": {
+      "$ref": "common.schema.json#/$defs/cents"
+    },
+    "every": {
+      "enum": [
+        "hour",
+        "day",
+        "week",
+        "month"
+      ]
+    },
+    "starts": {
+      "$ref": "common.schema.json#/$defs/minutes"
+    },
+    "ends": {
+      "$ref": "common.schema.json#/$defs/minutes"
+    }
+  },
+  "additionalProperties": false
+}

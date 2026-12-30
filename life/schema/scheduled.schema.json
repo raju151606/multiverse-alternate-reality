@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scheduled.schema.json",
+  "title": "Scheduled event",
+  "description": "A historical event due at a time. It fires unless a consequence broke one of its preconditions.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "title",
+    "at",
+    "when",
+    "preconditions",
+    "effects"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^hist:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "scheduled"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "at": {
+      "$ref": "common.schema.json#/$defs/minutes"
+    },
+    "when": {
+      "$ref": "common.schema.json#/$defs/localTime"
+    },
+    "place": {
+      "type": "string",
+      "pattern": "^place:[a-z0-9][a-z0-9._-]*$"
+    },
+    "preconditions": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/precondition"
+      }
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "$ref": "common.schema.json#/$defs/effect"
+      }
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "fired",
+        "broken",
+        "before-start"
+      ]
+    }
+  },
+  "additionalProperties": false
+}

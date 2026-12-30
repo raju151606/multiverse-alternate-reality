@@ -1,0 +1,458 @@
+{
+ "version": 1,
+ "generated": "assets/textures/prep_textures.py",
+ "source": "../southpark/assets-src/polyhaven",
+ "sets": {
+  "asphalt_02": {
+   "name": "Asphalt 02",
+   "tile": 3,
+   "size": 2048,
+   "nsize": 512,
+   "rsize": 512,
+   "height": false,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.2996,
+    0.2974,
+    0.28
+   ],
+   "use": "asphaltWorn",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "url": "https://polyhaven.com/a/asphalt_02",
+   "source_md5": {
+    "diff": "336af399fd98a39ab986d8b3bf73b4ff",
+    "nor_gl": "77ebd1cc0b020ccaa1c6b58f103d1f75",
+    "arm": "152c0fb79ad6f33040b79779fea98664"
+   }
+  },
+  "clean_asphalt": {
+   "name": "Clean Asphalt",
+   "tile": 2.1,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": false,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.2533,
+    0.2582,
+    0.2589
+   ],
+   "use": "asphalt, wetAsphalt",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "url": "https://polyhaven.com/a/clean_asphalt",
+   "source_md5": {
+    "diff": "7edccb95cbf72e63889baade8455f9e5",
+    "nor_gl": "24dadd366637a722b59c19a672cbbcf6",
+    "arm": "8a10fddc8c708e2415d2dc5592296b1c"
+   }
+  },
+  "tarred_gravel": {
+   "name": "Tarred Gravel",
+   "tile": 2.2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": false,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.233,
+    0.2184,
+    0.1981
+   ],
+   "use": "asphaltPatch, roofGravel, roofTar",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "url": "https://polyhaven.com/a/tarred_gravel",
+   "source_md5": {
+    "diff": "d7b12ce931d0d7b7ecafffbf0a2d0574",
+    "nor_gl": "4c2c48978cef51d2fd336f15391d1ead",
+    "arm": "6616be30a8a54e63a17f654c19be2fb0"
+   }
+  },
+  "brushed_concrete_03": {
+   "name": "Brushed Concrete 03",
+   "tile": 1.5,
+   "size": 2048,
+   "nsize": 512,
+   "rsize": 512,
+   "height": true,
+   "rot": false,
+   "joints": true,
+   "meanPacked": [
+    0.3957,
+    0.3432,
+    0.2834
+   ],
+   "use": "sidewalk, curb, gutter, concrete (joints every 1.5 m)",
+   "licence": "CC0",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "url": "https://polyhaven.com/a/brushed_concrete_03",
+   "source_md5": {
+    "diff": "47306c2e0ac2b2b15c40b18099533776",
+    "nor_gl": "a77e1091e6b2058c02ff68235454ff4e",
+    "arm": "7660e24d0de1ef81641e4ffd81a1dbe8",
+    "disp": "a66eb0c16aadbb5954ea96235c01e02f"
+   }
+  },
+  "cracked_concrete": {
+   "name": "Cracked Concrete",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": false,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.4583,
+    0.4023,
+    0.3359
+   ],
+   "use": "lotPaving",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "url": "https://polyhaven.com/a/cracked_concrete",
+   "source_md5": {
+    "diff": "6b4a88cd8b09f9f465fe163d330249a9",
+    "nor_gl": "e2af6cadaa9bcc1e65803cba808f8d05",
+    "arm": "cdde3128ee167b36af1209ad1be30134"
+   }
+  },
+  "red_brick_03": {
+   "name": "Red Brick 03",
+   "tile": 1,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": true,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.3662,
+    0.2855,
+    0.2568
+   ],
+   "use": "brickRed",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "url": "https://polyhaven.com/a/red_brick_03",
+   "source_md5": {
+    "diff": "d157c6d6dd774762b4269927a87fe9b5",
+    "nor_gl": "e89ce432d9160edb7c902f901756865f",
+    "arm": "1b5472dd06888c7cf7db63e692e03978",
+    "disp": "dc6fe3e52888f2fe5ef544cab2d2dd4c"
+   }
+  },
+  "brick_wall_10": {
+   "name": "Brick Wall 10",
+   "tile": 1.9,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": true,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.238,
+    0.1827,
+    0.1666
+   ],
+   "use": "brickOxblood",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "url": "https://polyhaven.com/a/brick_wall_10",
+   "source_md5": {
+    "diff": "31bed4677b97c5feb8773a9198e6aa25",
+    "nor_gl": "f7ebd2ad116d92426df06f069c19bfec",
+    "arm": "1938bdff14fe1b56cf53984d598158a2",
+    "disp": "684b90af60800feced0512d0f93a2a27"
+   }
+  },
+  "whitewashed_brick": {
+   "name": "Whitewashed Brick",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": true,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.6036,
+    0.5584,
+    0.5123
+   ],
+   "use": "brickPainted",
+   "licence": "CC0",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "url": "https://polyhaven.com/a/whitewashed_brick",
+   "source_md5": {
+    "diff": "b5062dc5aea97d298593a79ebe35a04c",
+    "nor_gl": "7e06ec2eb0d4750e9660481c1881f17b",
+    "arm": "67a450488e7170fb8d8865a5c4924dcf",
+    "disp": "4c93c6d7524a658e6845698fe33d45b4"
+   }
+  },
+  "white_planks_clean": {
+   "name": "White Planks Clean",
+   "tile": 1.8,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": true,
+   "rot": true,
+   "joints": false,
+   "meanPacked": [
+    0.6854,
+    0.6332,
+    0.6017
+   ],
+   "use": "woodSiding, trim (rotated to horizontal)",
+   "licence": "CC0",
+   "authors": [
+    "Rob Tuytel"
+   ],
+   "url": "https://polyhaven.com/a/white_planks_clean",
+   "source_md5": {
+    "diff": "50b7addfff3f66b46c0182d23faf2882",
+    "nor_gl": "12225d3539c1404b79eb5d21e7d28a89",
+    "arm": "7e825e44dea0d7cec72fbfbc67df08eb",
+    "disp": "a9d3cec6ba6480e9aa18817d391a53d4"
+   }
+  },
+  "white_stucco": {
+   "name": "White Stucco",
+   "tile": 1.998,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": false,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.8322,
+    0.8164,
+    0.8084
+   ],
+   "use": "stucco",
+   "licence": "CC0",
+   "authors": [
+    "Amal Kumar"
+   ],
+   "url": "https://polyhaven.com/a/white_stucco",
+   "source_md5": {
+    "diff": "34b66656dbf2a90eec29306deb1a20d0",
+    "nor_gl": "3e70f3be77f582fd41a9a08c8e8a6e66",
+    "arm": "8528cc4a2fe3c4c047161682ecacdf7f"
+   }
+  },
+  "corrugated_iron_02": {
+   "name": "Corrugated Iron 02",
+   "tile": 2.7,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": true,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.3213,
+    0.319,
+    0.2942
+   ],
+   "use": "corrugated",
+   "licence": "CC0",
+   "authors": [
+    "Jenelle van Heerden",
+    "Sergej Majboroda"
+   ],
+   "url": "https://polyhaven.com/a/corrugated_iron_02",
+   "source_md5": {
+    "diff": "0437ba7acc3a60e9a00245580ae7e10b",
+    "nor_gl": "e3a9b41f29a5dee9f0835bddb440efbd",
+    "arm": "58d9a11932fae9f85d4cbcde4700abb2",
+    "disp": "660d5066ca459d33be41d572098c358d"
+   }
+  },
+  "painted_metal_shutter": {
+   "name": "Painted Metal Shutter",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": false,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.4683,
+    0.4816,
+    0.4918
+   ],
+   "use": "rollupDoor, metalPaint",
+   "licence": "CC0",
+   "authors": [
+    "Dario Barresi",
+    "Rico Cilliers",
+    "Charlotte Baglioni"
+   ],
+   "url": "https://polyhaven.com/a/painted_metal_shutter",
+   "source_md5": {
+    "diff": "b2b648a56ca737d51999525e857f499a",
+    "nor_gl": "a18c51114f00627f9e48254e870ceb91",
+    "arm": "be0154e168d571f601cff127181d5ca0"
+   }
+  },
+  "leafy_grass": {
+   "name": "Leafy Grass",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": false,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.5078,
+    0.4417,
+    0.2995
+   ],
+   "use": "lawn, lawnDry, hedge",
+   "licence": "CC0",
+   "authors": [
+    "Charlotte Baglioni"
+   ],
+   "url": "https://polyhaven.com/a/leafy_grass",
+   "source_md5": {
+    "diff": "0dbc071e91d6905edfcfbe8eb785a1ab",
+    "nor_gl": "8279e096e204ea326d57a318869f99df",
+    "arm": "44fb4e40ef0f3425a7d1a14bc328e4d8"
+   }
+  },
+  "bark_platanus": {
+   "name": "Bark Platanus",
+   "tile": 1.5,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": true,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.3283,
+    0.2723,
+    0.2284
+   ],
+   "use": "bark, barkFicus (London plane)",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "url": "https://polyhaven.com/a/bark_platanus",
+   "source_md5": {
+    "diff": "2824272c2b693b7784bc2515d0728a8a",
+    "nor_gl": "850c131308d165e0ed3daa617a9a057f",
+    "arm": "1ac7f64028e231965bde55bd418623cc",
+    "disp": "b7bf4ec7bc2752c91c90ba2b54159075"
+   }
+  },
+  "stadium_limestone_gravel_floor": {
+   "name": "Stadium Limestone Gravel Floor",
+   "tile": 2,
+   "size": 1024,
+   "nsize": 512,
+   "rsize": 512,
+   "height": false,
+   "rot": false,
+   "joints": false,
+   "meanPacked": [
+    0.6397,
+    0.5804,
+    0.4944
+   ],
+   "use": "path (decomposed granite)",
+   "licence": "CC0",
+   "authors": [
+    "Dimitrios Savva"
+   ],
+   "url": "https://polyhaven.com/a/stadium_limestone_gravel_floor",
+   "source_md5": {
+    "diff": "9a7970ae5c1a633a99aeb16d7aff4ff4",
+    "nor_gl": "d91771dd45ae9d0d8c8ac628fc21b3cf",
+    "arm": "0fec43931354a7c7bcb7f007c90a26a2"
+   }
+  }
+ },
+ "generated_md5": {
+  "high/awning.png": "b11635176ff7ef0705e13091bd79551a",
+  "high/card_bare.png": "bebab8970e3542985e0b584e491fd401",
+  "high/card_ficus.png": "e748a54fa17b929e838688a36e472056",
+  "high/card_plane.png": "03b637b7650627b179054139a84469d0",
+  "high/cloth.png": "1171eee692508c0f3bc608e244bd0bd7",
+  "high/cloth_n.png": "60dbb460203533c436c650fc5aecdd65",
+  "high/crosswalk.png": "88245515b9b978570941e50b6f917f6e",
+  "high/denim.png": "70cb6bfa623cf1cc160e9465add0bf4c",
+  "high/denim_n.png": "7b0cc40a819c73975063674426a0bcb1",
+  "high/env.hdr": "8e78b7bb72ad911b320ef5a14e8448f9",
+  "high/ground_decals.png": "f757e148e47b59ec58b3c614570e6e15",
+  "high/manhole.png": "abc76541f58bcdcaf8c04854765f4ddc",
+  "high/manhole_n.png": "ab861d4164e1d21552ddf0b2715f9a51",
+  "high/mark.png": "a4ad474a6c9be1de3516ac5444374fe9",
+  "high/plate.png": "d5c754aa7ea95195644e2b36df9446cb",
+  "high/ripple_n.png": "49335f845f4f340106495c997bf4059d",
+  "high/signs.png": "267238227f001fd3c9c027d136fa9314",
+  "high/signs_em.png": "32eacf73f674ea1878aefb2aeb447660",
+  "high/storefront.png": "ebba19e5814a1155cfe0873b3c967126",
+  "high/stormdrain.png": "9f6885dbf0d12f3d3a08a18af5267fb7",
+  "high/stormdrain_n.png": "1c9b40bc20b56ac2276021c92e312eba",
+  "high/swdetail.png": "9c641d18813af110476a6ab7ce9e1a97",
+  "high/wall_decals.png": "d6a1e1a0632b661e89036cc6aa201252",
+  "high/windows.png": "3af777165b1994de8cde2f0a9031953f",
+  "high/wood.png": "6bd69bdb16fb4b19c2c04a4712c9ce3a",
+  "high/wood_n.png": "45ab27a638f85b1ac9ba67d259239eaf",
+  "low/awning.png": "2d5f923d8f4f7f925d677ea0a49dd1ed",
+  "low/card_bare.png": "bebab8970e3542985e0b584e491fd401",
+  "low/card_ficus.png": "e748a54fa17b929e838688a36e472056",
+  "low/card_plane.png": "03b637b7650627b179054139a84469d0",
+  "low/cloth.png": "7b1ea239f160994b77ff555e903a6ce7",
+  "low/cloth_n.png": "238e1ac9550607c11705e073635cf56c",
+  "low/crosswalk.png": "30fd45241f626a2e9587f5993c68c3ed",
+  "low/denim.png": "65156f0d9544539c1ec01bf63820c0e6",
+  "low/env.hdr": "6f5e57bfd659f155b023dd504c9cb448",
+  "low/ground_decals.png": "6afb6335010c9999fef2e1008b369d28",
+  "low/manhole.png": "9d30cadbd1edef0ffbf24c5ee70fb7ad",
+  "low/manhole_n.png": "0f87126eb50b97c8f023f159f44ffc3c",
+  "low/mark.png": "8cea47afe5e383a808394772efdba9b1",
+  "low/plate.png": "c039371fff59ae727a60275f13b45e0d",
+  "low/ripple_n.png": "99475017797c19375a3741c448fa2c56",
+  "low/signs.png": "6dc6e8f09cb53a400c7f2ca906b9961c",
+  "low/signs_em.png": "544127df5035ccf7dbb1d6a6775a31ff",
+  "low/storefront.png": "21116c64e49b19e82dc9d6bc6e7a9254",
+  "low/stormdrain.png": "db37276c1b152f7814263cd6c38c07d1",
+  "low/swdetail.png": "d9518c0983e8955e5bfe5c99164862b0",
+  "low/wall_decals.png": "4296347e8c1ce3ee27e2686ce1b04146",
+  "low/windows.png": "71368dfad92d8045dbee164af40e9109",
+  "low/wood.png": "b23bb8610c84bf00632e78c29689f485"
+ }
+}

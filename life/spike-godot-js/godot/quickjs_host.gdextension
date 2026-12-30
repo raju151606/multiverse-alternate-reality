@@ -1,0 +1,11 @@
+[configuration]
+entry_symbol = "quickjs_host_init"
+compatibility_minimum = "4.8"
+
+[libraries]
+linux.release.x86_64 = "res://bin/libquickjs_host.linux.template_release.x86_64.so"
+linux.debug.x86_64 = "res://bin/libquickjs_host.linux.template_release.x86_64.so"
+windows.release.x86_64 = "res://bin/libquickjs_host.windows.template_release.x86_64.dll"
+windows.debug.x86_64 = "res://bin/libquickjs_host.windows.template_release.x86_64.dll"
+macos.release = "res://bin/libquickjs_host.macos.template_release.framework"
+macos.debug = "res://bin/libquickjs_host.macos.template_release.framework"

@@ -1,0 +1,82 @@
+{
+  "schema": "life-world",
+  "version": 1,
+  "id": "world:m0-tiny",
+  "title": "M0 tiny world: three places on South Park, Friday 14 January 2000",
+  "note": "Test fixture. All people, the café and the police stand-in are fictional. Only the football game is a historical anchor, and its source is still TODO.",
+  "start": "2000-01-14T16:30",
+  "player": "person:ines-calder",
+  "provenance": { "kind": "fiction", "note": "Authored test fixture for milestone M0" },
+  "sources": [
+    {
+      "id": "src:todo-nfl-divisional-2000", "type": "source", "status": "todo",
+      "title": "TODO: citation for the AFC divisional playoff, Tennessee Titans at Indianapolis Colts, Sunday 16 January 2000 (date, kick-off time in Pacific time, result)",
+      "provenance": { "kind": "fiction", "note": "Placeholder source record; replace with a checked citation" }
+    }
+  ],
+  "places": [
+    { "id": "place:park", "type": "place", "name": "South Park (the oval)", "kind": "park", "walk": 0,
+      "provenance": { "kind": "fiction", "note": "The real park, used as a setting; nothing claimed about it" } },
+    { "id": "place:cafe", "type": "place", "name": "Oval Park Café", "kind": "shop", "lot": "sp-s-5", "walk": 1,
+      "provenance": { "kind": "fiction", "note": "Stand-in café (southpark names.mjs alt name)" } },
+    { "id": "place:rufus-flat", "type": "place", "name": "Rufus Penhallow's flat", "kind": "home", "lot": "sp-n-3", "walk": 2,
+      "provenance": { "kind": "fiction" } }
+  ],
+  "people": [
+    { "id": "person:ines-calder", "type": "person", "name": "Ines Calder", "age": 29, "role": "Newcomer looking for work", "place": "place:park", "cents": 6200, "energy": 80,
+      "provenance": { "kind": "fiction" } },
+    { "id": "person:marla-quint", "type": "person", "name": "Marla Quint", "age": 34, "role": "Owner of the Oval Park Café", "place": "place:cafe", "cents": 18450, "energy": 70,
+      "provenance": { "kind": "fiction" } },
+    { "id": "person:dot-okafor-lind", "type": "person", "name": "Dot Okafor-Lind", "age": 22, "role": "Barista", "place": "place:cafe", "cents": 2310, "energy": 65,
+      "provenance": { "kind": "fiction" } },
+    { "id": "person:teodor-vasko", "type": "person", "name": "Teodor Vasko", "age": 27, "role": "Web developer at a block startup", "place": "place:park", "cents": 41075, "energy": 55,
+      "provenance": { "kind": "fiction" } },
+    { "id": "person:rufus-penhallow", "type": "person", "name": "Rufus Penhallow", "age": 61, "role": "Retired printer", "place": "place:rufus-flat", "cents": 9900, "energy": 60,
+      "provenance": { "kind": "fiction" } }
+  ],
+  "organisations": [
+    { "id": "org:oval-park-cafe", "type": "organisation", "name": "Oval Park Café", "kind": "business", "place": "place:cafe", "cents": 52000,
+      "signatories": ["person:marla-quint"], "provenance": { "kind": "fiction" } },
+    { "id": "org:police-southern", "type": "organisation", "name": "City Police, Southern District (stand-in)", "kind": "police", "cents": 0,
+      "signatories": [], "provenance": { "kind": "fiction", "note": "Stand-in institution so reports have somewhere to go; not a claim about the real police" } }
+  ],
+  "holdings": [
+    { "id": "item:cafe-tv", "type": "holding", "kind": "item", "name": "the café's television", "owner": "org:oval-park-cafe", "holder": "org:oval-park-cafe", "valueCents": 24900,
+      "provenance": { "kind": "fiction" } },
+    { "id": "item:teodor-laptop", "type": "holding", "kind": "item", "name": "Teodor's laptop", "owner": "person:teodor-vasko", "holder": "person:teodor-vasko", "valueCents": 189900,
+      "provenance": { "kind": "fiction" } },
+    { "id": "item:rufus-radio", "type": "holding", "kind": "item", "name": "Rufus's transistor radio", "owner": "person:rufus-penhallow", "holder": "person:rufus-penhallow", "valueCents": 2500,
+      "provenance": { "kind": "fiction" } }
+  ],
+  "contracts": [
+    { "id": "contract:dot-at-cafe", "type": "contract", "kind": "employment", "parties": ["org:oval-park-cafe", "person:dot-okafor-lind"],
+      "terms": "Dot works the counter at the Oval Park Café, weekday afternoons.", "payCents": 575, "every": "hour",
+      "provenance": { "kind": "fiction", "note": "Wage is a plausible figure, not checked" } }
+  ],
+  "relationships": [
+    { "id": "rel:dot-okafor-lind--marla-quint", "type": "relationship", "a": "person:dot-okafor-lind", "b": "person:marla-quint", "tie": 4,
+      "provenance": { "kind": "fiction" } }
+  ],
+  "knowledge": [
+    { "id": "kn:cafe-hiring", "type": "knowledge", "subject": "org:oval-park-cafe", "claim": "The Oval Park Café needs a weekend barista.",
+      "knownBy": ["person:dot-okafor-lind", "person:marla-quint"], "provenance": { "kind": "fiction" } },
+    { "id": "kn:titans-beat-colts", "type": "knowledge", "claim": "The Tennessee Titans beat the Indianapolis Colts in the AFC divisional playoff.",
+      "knownBy": [], "shareable": true, "provenance": { "kind": "verified", "source": "src:todo-nfl-divisional-2000" } }
+  ],
+  "goals": [
+    { "id": "goal:ines-steady-work", "type": "goal", "owner": "person:ines-calder", "want": "Find steady work on the block.", "status": "open", "priority": 7,
+      "provenance": { "kind": "fiction" } }
+  ],
+  "laws": [
+    { "id": "law:theft", "type": "law", "name": "Theft (stand-in)", "verb": "take", "breachedWhen": "withoutConsent", "offence": "theft",
+      "jurisdiction": "California (stand-in)", "inForce": true,
+      "provenance": { "kind": "fiction", "note": "Stand-in for California theft law (Penal Code 484); check wording and source before marking verified" } }
+  ],
+  "history": [
+    { "id": "hist:2000-01-16-titans-colts", "type": "scheduled", "title": "The café shows the AFC divisional playoff, Titans at Colts, on its television",
+      "when": "2000-01-16T10:00", "at": 22200, "place": "place:cafe",
+      "preconditions": [ { "op": "heldBy", "item": "item:cafe-tv", "holder": "org:oval-park-cafe" } ],
+      "effects": [ { "op": "learn", "knowledge": "kn:titans-beat-colts", "place": "place:cafe" } ],
+      "provenance": { "kind": "verified", "source": "src:todo-nfl-divisional-2000", "note": "The game is the verified anchor (source TODO); the café screening is the local consequence. Kick-off time is a placeholder." } }
+  ]
+}

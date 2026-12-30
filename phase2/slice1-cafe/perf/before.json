@@ -1,0 +1,76 @@
+{
+  "label": "before",
+  "when": "2026-12-29T21:09:14.161Z",
+  "commit": "35d1eae",
+  "dirty": true,
+  "buildMs": 549,
+  "sampleMs": 8000,
+  "viewport": "1280x720",
+  "backends": {
+    "webgl2": {
+      "loadMs": 46457,
+      "backend": "webgl2",
+      "texGpuMB": 63.3,
+      "scenes": {
+        "street": {
+          "note": "eye level on the north sidewalk of South Park St (the spawn point)",
+          "frames": 4,
+          "medianMs": 2133.3,
+          "p90Ms": 2633.3,
+          "calls": 267,
+          "triangles": 896213,
+          "geometries": 203,
+          "textures": 101,
+          "heapMB": 110.2,
+          "texMB": 176.3,
+          "geoMB": 33.9,
+          "rts": 23,
+          "interiors": null
+        },
+        "cafe-windows": {
+          "note": "across the sidewalk from the café, looking at its windows",
+          "frames": 5,
+          "medianMs": 1949.9,
+          "p90Ms": 2099.9,
+          "calls": 256,
+          "triangles": 712322,
+          "geometries": 206,
+          "textures": 101,
+          "heapMB": 110.1,
+          "texMB": 176.3,
+          "geoMB": 33.9,
+          "rts": 23,
+          "interiors": null
+        },
+        "in-cafe": {
+          "skipped": "no interiors in this build"
+        },
+        "in-flat": {
+          "skipped": "no interiors in this build"
+        },
+        "in-office": {
+          "skipped": "no interiors in this build"
+        }
+      },
+      "errors": []
+    }
+  },
+  "life": {
+    "node": "v22.24.0",
+    "shipped": {
+      "ticks": 576,
+      "totalMs": 159.3,
+      "msPerTick": 0.277,
+      "worstTickMs": 2.21,
+      "events": 643
+    },
+    "withoutInteriors": {
+      "ticks": 576,
+      "totalMs": 153.2,
+      "msPerTick": 0.266,
+      "worstTickMs": 2.12,
+      "events": 643
+    },
+    "sites": 0
+  }
+}

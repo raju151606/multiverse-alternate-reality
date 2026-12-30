@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "rule.schema.json",
+  "title": "Rule",
+  "description": "How an action verb works: the checks it must pass in order, its costs and the outcome function that settles it.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "verb",
+    "requires",
+    "costs",
+    "outcome"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^rule:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "rule"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "verb": {
+      "type": "string",
+      "pattern": "^[a-z]+$"
+    },
+    "requires": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "object",
+            "required": [
+              "check"
+            ],
+            "properties": {
+              "check": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "costs": {
+      "type": "object",
+      "required": [
+        "minutes"
+      ],
+      "properties": {
+        "minutes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "enum": [
+                "param:minutes",
+                "travel"
+              ]
+            }
+          ]
+        },
+        "energy": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "type": "string"
+    },
+    "params": {
+      "type": "object"
+    },
+    "repealed": {
+      "type": "boolean"
+    }
+  },
+  "additionalProperties": false
+}

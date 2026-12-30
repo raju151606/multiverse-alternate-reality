@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "event.schema.json",
+  "title": "Event",
+  "description": "One entry in the append-only history log. Input events (an action or a clock advance) carry what replay needs; all others are derived.",
+  "type": "object",
+  "required": [
+    "id",
+    "seq",
+    "t",
+    "type",
+    "ok",
+    "causes",
+    "provenance"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^ev:[a-z0-9][a-z0-9._-]*$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "t": {
+      "$ref": "common.schema.json#/$defs/minutes"
+    },
+    "type": {
+      "enum": [
+        "action",
+        "refusal",
+        "advance",
+        "report",
+        "history",
+        "history-broken"
+      ]
+    },
+    "input": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "action"
+          ],
+          "properties": {
+            "action": {
+              "$ref": "action.schema.json"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "advance"
+          ],
+          "properties": {
+            "advance": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "verb": {
+      "type": "string"
+    },
+    "actor": {
+      "type": "string"
+    },
+    "rule": {
+      "type": "string",
+      "pattern": "^rule:[a-z0-9][a-z0-9._-]*$"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "minutes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "refusal": {
+      "type": "object",
+      "required": [
+        "code",
+        "reason"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rule": {
+          "type": "string",
+          "pattern": "^rule:[a-z0-9][a-z0-9._-]*$"
+        },
+        "check": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "outcome": {
+      "type": "object"
+    },
+    "legality": {
+      "type": "object",
+      "required": [
+        "lawful",
+        "breaches"
+      ],
+      "properties": {
+        "lawful": {
+          "type": "boolean"
+        },
+        "breaches": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^law:[a-z0-9][a-z0-9._-]*$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "causes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^ev:[a-z0-9][a-z0-9._-]*$"
+      }
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    }
+  },
+  "additionalProperties": false
+}

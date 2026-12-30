@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "goal.schema.json",
+  "title": "Goal",
+  "description": "Something a person wants.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "provenance",
+    "owner",
+    "want",
+    "status"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^goal:[a-z0-9][a-z0-9._-]*$"
+    },
+    "type": {
+      "const": "goal"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "owner": {
+      "type": "string",
+      "pattern": "^person:[a-z0-9][a-z0-9._-]*$"
+    },
+    "want": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "enum": [
+        "open",
+        "met",
+        "dropped"
+      ]
+    },
+    "priority": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    }
+  },
+  "additionalProperties": false
+}

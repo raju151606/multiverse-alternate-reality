@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "description": "Lets `node --test life/test/` work: Node resolves the folder argument through this file's main.",
+  "main": "../run-tests.cjs"
+}

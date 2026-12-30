@@ -1,0 +1,6 @@
+.godot/
+export/*
+!export/.gdignore
+*.tmp
+shots/
+.prof/

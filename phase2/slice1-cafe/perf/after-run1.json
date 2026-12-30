@@ -1,0 +1,1013 @@
+{
+  "label": "after",
+  "when": "2026-12-29T20:26:33.226Z",
+  "commit": "35d1eae",
+  "dirty": true,
+  "buildMs": 496,
+  "sampleMs": 8000,
+  "viewport": "1280x720",
+  "backends": {
+    "webgl2": {
+      "loadMs": 44611,
+      "backend": "webgl2",
+      "texGpuMB": 65.1,
+      "scenes": {
+        "street": {
+          "note": "eye level on the north sidewalk of South Park St (the spawn point)",
+          "frames": 5,
+          "medianMs": 1783.3,
+          "p90Ms": 1849.9,
+          "calls": 267,
+          "triangles": 896216,
+          "geometries": 207,
+          "textures": 102,
+          "heapMB": 189.8,
+          "texMB": 180.3,
+          "geoMB": 35,
+          "rts": 23,
+          "interiors": {
+            "live": [],
+            "slots": 3,
+            "tris": 0,
+            "verts": 0,
+            "colliders": 0,
+            "boxes": 0,
+            "leaves": 0,
+            "lastBuildMs": 0,
+            "builds": 0,
+            "drops": 0,
+            "navCache": 0,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.35/1",
+              "0.35/1",
+              "0.35/1"
+            ]
+          }
+        },
+        "cafe-windows": {
+          "note": "across the sidewalk from the café, looking at its windows",
+          "frames": 5,
+          "medianMs": 1716.5,
+          "p90Ms": 2433.3,
+          "calls": 260,
+          "triangles": 744049,
+          "geometries": 212,
+          "textures": 105,
+          "heapMB": 189.8,
+          "texMB": 180.3,
+          "geoMB": 35,
+          "rts": 23,
+          "interiors": {
+            "live": [
+              "sp-n-7"
+            ],
+            "slots": 3,
+            "tris": 2160,
+            "verts": 4320,
+            "colliders": 104,
+            "boxes": 888,
+            "leaves": 8,
+            "lastBuildMs": 20.7,
+            "builds": 1,
+            "drops": 0,
+            "navCache": 1,
+            "indoorPeople": 5,
+            "lamps": [
+              "0.32/1",
+              "0.35/1",
+              "0.35/1"
+            ]
+          }
+        },
+        "in-cafe": {
+          "note": "inside the café, by the counter",
+          "frames": 4,
+          "medianMs": 2166.7,
+          "p90Ms": 2749.9,
+          "calls": 243,
+          "triangles": 641205,
+          "geometries": 212,
+          "textures": 105,
+          "heapMB": 189.8,
+          "texMB": 180.3,
+          "geoMB": 35,
+          "rts": 23,
+          "interiors": {
+            "live": [
+              "sp-n-7"
+            ],
+            "slots": 3,
+            "tris": 2160,
+            "verts": 4320,
+            "colliders": 104,
+            "boxes": 888,
+            "leaves": 8,
+            "lastBuildMs": 20.7,
+            "builds": 1,
+            "drops": 0,
+            "navCache": 1,
+            "indoorPeople": 5,
+            "lamps": [
+              "0.32/1",
+              "0.35/1",
+              "0.35/1"
+            ]
+          }
+        },
+        "in-flat": {
+          "note": "inside the Delgados' flat",
+          "frames": 4,
+          "medianMs": 2266.6,
+          "p90Ms": 2383.2,
+          "calls": 286,
+          "triangles": 910160,
+          "geometries": 232,
+          "textures": 105,
+          "heapMB": 189.8,
+          "texMB": 181.8,
+          "geoMB": 42.7,
+          "rts": 23,
+          "interiors": {
+            "live": [
+              "sp-s-1"
+            ],
+            "slots": 3,
+            "tris": 3846,
+            "verts": 7692,
+            "colliders": 127,
+            "boxes": 448,
+            "leaves": 13,
+            "lastBuildMs": 14.6,
+            "builds": 2,
+            "drops": 1,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        "in-office": {
+          "note": "inside the Halloran Properties office",
+          "frames": 4,
+          "medianMs": 2366.6,
+          "p90Ms": 2399.9,
+          "calls": 296,
+          "triangles": 920147,
+          "geometries": 237,
+          "textures": 105,
+          "heapMB": 189.8,
+          "texMB": 181.8,
+          "geoMB": 42.7,
+          "rts": 23,
+          "interiors": {
+            "live": [
+              "sp-s-5"
+            ],
+            "slots": 3,
+            "tris": 1494,
+            "verts": 2988,
+            "colliders": 85,
+            "boxes": 426,
+            "leaves": 8,
+            "lastBuildMs": 7.9,
+            "builds": 3,
+            "drops": 2,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        }
+      },
+      "errors": [],
+      "stream": [
+        {
+          "site": "place:cafe",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 239,
+          "calls": 243,
+          "interiors": {
+            "live": [
+              "sp-s-5",
+              "sp-n-7"
+            ],
+            "slots": 3,
+            "tris": 3654,
+            "verts": 7308,
+            "colliders": 189,
+            "boxes": 1314,
+            "leaves": 16,
+            "lastBuildMs": 6.6,
+            "builds": 4,
+            "drops": 2,
+            "navCache": 1,
+            "indoorPeople": 5,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "place:delgado-flat",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 239,
+          "calls": 288,
+          "interiors": {
+            "live": [
+              "sp-n-7",
+              "sp-s-1"
+            ],
+            "slots": 3,
+            "tris": 6006,
+            "verts": 12012,
+            "colliders": 231,
+            "boxes": 1336,
+            "leaves": 21,
+            "lastBuildMs": 11.5,
+            "builds": 5,
+            "drops": 3,
+            "navCache": 1,
+            "indoorPeople": 5,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "place:eleanor-flat",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 237,
+          "calls": 194,
+          "interiors": {
+            "live": [
+              "wedge-nw-1"
+            ],
+            "slots": 3,
+            "tris": 3846,
+            "verts": 7692,
+            "colliders": 127,
+            "boxes": 450,
+            "leaves": 13,
+            "lastBuildMs": 13.9,
+            "builds": 6,
+            "drops": 5,
+            "navCache": 1,
+            "indoorPeople": 1,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "place:errandly",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 239,
+          "calls": 306,
+          "interiors": {
+            "live": [
+              "wedge-nw-1",
+              "ctx-bryant-6"
+            ],
+            "slots": 3,
+            "tris": 7500,
+            "verts": 15000,
+            "colliders": 407,
+            "boxes": 2553,
+            "leaves": 29,
+            "lastBuildMs": 14.1,
+            "builds": 7,
+            "drops": 5,
+            "navCache": 1,
+            "indoorPeople": 1,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "place:halloran-office",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 237,
+          "calls": 296,
+          "interiors": {
+            "live": [
+              "sp-s-5"
+            ],
+            "slots": 3,
+            "tris": 1494,
+            "verts": 2988,
+            "colliders": 85,
+            "boxes": 426,
+            "leaves": 8,
+            "lastBuildMs": 4.7,
+            "builds": 8,
+            "drops": 7,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "place:pixelvault",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 237,
+          "calls": 230,
+          "interiors": {
+            "live": [
+              "sp-n-1"
+            ],
+            "slots": 3,
+            "tris": 3724,
+            "verts": 7448,
+            "colliders": 329,
+            "boxes": 2997,
+            "leaves": 16,
+            "lastBuildMs": 12.3,
+            "builds": 9,
+            "drops": 8,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-1",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 239,
+          "calls": 182,
+          "interiors": {
+            "live": [
+              "sp-n-1",
+              "brannan-1"
+            ],
+            "slots": 3,
+            "tris": 9082,
+            "verts": 18164,
+            "colliders": 746,
+            "boxes": 5688,
+            "leaves": 42,
+            "lastBuildMs": 29,
+            "builds": 10,
+            "drops": 8,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-2",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 239,
+          "calls": 184,
+          "interiors": {
+            "live": [
+              "brannan-1",
+              "brannan-2"
+            ],
+            "slots": 3,
+            "tris": 7502,
+            "verts": 15004,
+            "colliders": 519,
+            "boxes": 3622,
+            "leaves": 34,
+            "lastBuildMs": 7.7,
+            "builds": 11,
+            "drops": 9,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-3",
+          "heapMB": 189.8,
+          "geoMB": 42.7,
+          "geometries": 241,
+          "calls": 188,
+          "interiors": {
+            "live": [
+              "brannan-1",
+              "brannan-2",
+              "brannan-3"
+            ],
+            "slots": 3,
+            "tris": 11122,
+            "verts": 22244,
+            "colliders": 736,
+            "boxes": 4482,
+            "leaves": 47,
+            "lastBuildMs": 7.3,
+            "builds": 12,
+            "drops": 9,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-4",
+          "heapMB": 189.8,
+          "geoMB": 43.6,
+          "geometries": 241,
+          "calls": 207,
+          "interiors": {
+            "live": [
+              "brannan-2",
+              "brannan-3",
+              "brannan-4"
+            ],
+            "slots": 3,
+            "tris": 6378,
+            "verts": 12756,
+            "colliders": 346,
+            "boxes": 1918,
+            "leaves": 23,
+            "lastBuildMs": 3.1,
+            "builds": 13,
+            "drops": 10,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-5",
+          "heapMB": 189.8,
+          "geoMB": 43.6,
+          "geometries": 239,
+          "calls": 217,
+          "interiors": {
+            "live": [
+              "brannan-4",
+              "brannan-5"
+            ],
+            "slots": 3,
+            "tris": 2046,
+            "verts": 4092,
+            "colliders": 109,
+            "boxes": 1334,
+            "leaves": 7,
+            "lastBuildMs": 7.8,
+            "builds": 14,
+            "drops": 12,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-6",
+          "heapMB": 189.8,
+          "geoMB": 43.6,
+          "geometries": 241,
+          "calls": 224,
+          "interiors": {
+            "live": [
+              "brannan-4",
+              "brannan-5",
+              "brannan-6"
+            ],
+            "slots": 3,
+            "tris": 2682,
+            "verts": 5364,
+            "colliders": 160,
+            "boxes": 1507,
+            "leaves": 14,
+            "lastBuildMs": 3.6,
+            "builds": 15,
+            "drops": 12,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "street (after)",
+          "heapMB": 189.8,
+          "geoMB": 43.6,
+          "geometries": 235,
+          "calls": 206,
+          "interiors": {
+            "live": [],
+            "slots": 3,
+            "tris": 0,
+            "verts": 0,
+            "colliders": 0,
+            "boxes": 0,
+            "leaves": 0,
+            "lastBuildMs": 3.6,
+            "builds": 15,
+            "drops": 15,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        }
+      ]
+    },
+    "webgpu": {
+      "loadMs": 3935,
+      "backend": "webgpu",
+      "texGpuMB": 65.1,
+      "scenes": {
+        "street": {
+          "note": "eye level on the north sidewalk of South Park St (the spawn point)",
+          "invalid": "blank frame (0 draw calls): not measurable on this backend headless",
+          "errors": [
+            "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+            "Instance dropped in popErrorScope",
+            "Instance dropped in popErrorScope"
+          ]
+        },
+        "cafe-windows": {
+          "note": "across the sidewalk from the café, looking at its windows",
+          "invalid": "blank frame (0 draw calls): not measurable on this backend headless",
+          "errors": [
+            "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+            "Instance dropped in popErrorScope",
+            "Instance dropped in popErrorScope"
+          ]
+        },
+        "in-cafe": {
+          "note": "inside the café, by the counter",
+          "invalid": "blank frame (0 draw calls): not measurable on this backend headless",
+          "errors": [
+            "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+            "Instance dropped in popErrorScope",
+            "Instance dropped in popErrorScope"
+          ]
+        },
+        "in-flat": {
+          "note": "inside the Delgados' flat",
+          "invalid": "blank frame (0 draw calls): not measurable on this backend headless",
+          "errors": [
+            "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+            "Instance dropped in popErrorScope",
+            "Instance dropped in popErrorScope"
+          ]
+        },
+        "in-office": {
+          "note": "inside the Halloran Properties office",
+          "invalid": "blank frame (0 draw calls): not measurable on this backend headless",
+          "errors": [
+            "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+            "Instance dropped in popErrorScope",
+            "Instance dropped in popErrorScope"
+          ]
+        }
+      },
+      "errors": [
+        "THREE.THREE.WebGPURenderer: WebGPU Device Lost:\n\nMessage: A valid external Instance reference no longer exists.\nReason: unknown",
+        "Instance dropped in popErrorScope"
+      ],
+      "stream": [
+        {
+          "site": "place:cafe",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "sp-n-7"
+            ],
+            "slots": 3,
+            "tris": 2160,
+            "verts": 4320,
+            "colliders": 104,
+            "boxes": 888,
+            "leaves": 8,
+            "lastBuildMs": 5,
+            "builds": 4,
+            "drops": 3,
+            "navCache": 1,
+            "indoorPeople": 4,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "place:delgado-flat",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "sp-s-1"
+            ],
+            "slots": 3,
+            "tris": 3846,
+            "verts": 7692,
+            "colliders": 127,
+            "boxes": 448,
+            "leaves": 13,
+            "lastBuildMs": 5.6,
+            "builds": 5,
+            "drops": 4,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "place:eleanor-flat",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "wedge-nw-1"
+            ],
+            "slots": 3,
+            "tris": 3846,
+            "verts": 7692,
+            "colliders": 127,
+            "boxes": 450,
+            "leaves": 13,
+            "lastBuildMs": 8.2,
+            "builds": 6,
+            "drops": 5,
+            "navCache": 1,
+            "indoorPeople": 1,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "place:errandly",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "ctx-bryant-6"
+            ],
+            "slots": 3,
+            "tris": 3654,
+            "verts": 7308,
+            "colliders": 280,
+            "boxes": 2103,
+            "leaves": 16,
+            "lastBuildMs": 12.7,
+            "builds": 7,
+            "drops": 6,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "place:halloran-office",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "sp-s-5"
+            ],
+            "slots": 3,
+            "tris": 1494,
+            "verts": 2988,
+            "colliders": 85,
+            "boxes": 426,
+            "leaves": 8,
+            "lastBuildMs": 2.8,
+            "builds": 8,
+            "drops": 7,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "place:pixelvault",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "sp-n-1"
+            ],
+            "slots": 3,
+            "tris": 3724,
+            "verts": 7448,
+            "colliders": 329,
+            "boxes": 2997,
+            "leaves": 16,
+            "lastBuildMs": 11.1,
+            "builds": 9,
+            "drops": 8,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-1",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "brannan-1"
+            ],
+            "slots": 3,
+            "tris": 5358,
+            "verts": 10716,
+            "colliders": 417,
+            "boxes": 2691,
+            "leaves": 26,
+            "lastBuildMs": 29.4,
+            "builds": 10,
+            "drops": 9,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-2",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "brannan-1",
+              "brannan-2"
+            ],
+            "slots": 3,
+            "tris": 7502,
+            "verts": 15004,
+            "colliders": 519,
+            "boxes": 3622,
+            "leaves": 34,
+            "lastBuildMs": 5.7,
+            "builds": 11,
+            "drops": 9,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.35/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-3",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "brannan-1",
+              "brannan-2",
+              "brannan-3"
+            ],
+            "slots": 3,
+            "tris": 11122,
+            "verts": 22244,
+            "colliders": 736,
+            "boxes": 4482,
+            "leaves": 47,
+            "lastBuildMs": 7.4,
+            "builds": 12,
+            "drops": 9,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-4",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "brannan-3",
+              "brannan-4"
+            ],
+            "slots": 3,
+            "tris": 4234,
+            "verts": 8468,
+            "colliders": 244,
+            "boxes": 987,
+            "leaves": 15,
+            "lastBuildMs": 3,
+            "builds": 13,
+            "drops": 11,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-5",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "brannan-4",
+              "brannan-5"
+            ],
+            "slots": 3,
+            "tris": 2046,
+            "verts": 4092,
+            "colliders": 109,
+            "boxes": 1334,
+            "leaves": 7,
+            "lastBuildMs": 7.4,
+            "builds": 14,
+            "drops": 12,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "lot:brannan-6",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [
+              "brannan-4",
+              "brannan-5",
+              "brannan-6"
+            ],
+            "slots": 3,
+            "tris": 2682,
+            "verts": 5364,
+            "colliders": 160,
+            "boxes": 1507,
+            "leaves": 14,
+            "lastBuildMs": 3.3,
+            "builds": 15,
+            "drops": 12,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        },
+        {
+          "site": "street (after)",
+          "heapMB": 189.8,
+          "geoMB": 35,
+          "geometries": 207,
+          "calls": 0,
+          "interiors": {
+            "live": [],
+            "slots": 3,
+            "tris": 0,
+            "verts": 0,
+            "colliders": 0,
+            "boxes": 0,
+            "leaves": 0,
+            "lastBuildMs": 3.3,
+            "builds": 15,
+            "drops": 15,
+            "navCache": 1,
+            "indoorPeople": 0,
+            "lamps": [
+              "0.32/1",
+              "0.32/1",
+              "0.32/1"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "life": {
+    "node": "v22.24.0",
+    "shipped": {
+      "ticks": 576,
+      "totalMs": 172.2,
+      "msPerTick": 0.299,
+      "worstTickMs": 2.46,
+      "events": 643
+    },
+    "withoutInteriors": {
+      "ticks": 576,
+      "totalMs": 167.3,
+      "msPerTick": 0.29,
+      "worstTickMs": 2.38,
+      "events": 643
+    },
+    "sites": 6
+  }
+}

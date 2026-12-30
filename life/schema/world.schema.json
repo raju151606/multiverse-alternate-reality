@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "world.schema.json",
+  "title": "World (initial data)",
+  "description": "The authored starting world a timeline begins from.",
+  "type": "object",
+  "required": [
+    "schema",
+    "version",
+    "id",
+    "title",
+    "start",
+    "provenance",
+    "places",
+    "people"
+  ],
+  "properties": {
+    "schema": {
+      "const": "life-world"
+    },
+    "version": {
+      "$ref": "common.schema.json#/$defs/version"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^world:[a-z0-9][a-z0-9._-]*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "note": {
+      "type": "string"
+    },
+    "start": {
+      "anyOf": [
+        {
+          "$ref": "common.schema.json#/$defs/minutes"
+        },
+        {
+          "$ref": "common.schema.json#/$defs/localTime"
+        }
+      ]
+    },
+    "player": {
+      "type": "string",
+      "pattern": "^person:[a-z0-9][a-z0-9._-]*$"
+    },
+    "provenance": {
+      "$ref": "common.schema.json#/$defs/provenance"
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "source.schema.json"
+      }
+    },
+    "places": {
+      "type": "array",
+      "items": {
+        "$ref": "place.schema.json"
+      }
+    },
+    "people": {
+      "type": "array",
+      "items": {
+        "$ref": "person.schema.json"
+      }
+    },
+    "organisations": {
+      "type": "array",
+      "items": {
+        "$ref": "organisation.schema.json"
+      }
+    },
+    "holdings": {
+      "type": "array",
+      "items": {
+        "$ref": "holding.schema.json"
+      }
+    },
+    "contracts": {
+      "type": "array",
+      "items": {
+        "$ref": "contract.schema.json"
+      }
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "$ref": "relationship.schema.json"
+      }
+    },
+    "knowledge": {
+      "type": "array",
+      "items": {
+        "$ref": "knowledge.schema.json"
+      }
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "$ref": "goal.schema.json"
+      }
+    },
+    "offers": {
+      "type": "array",
+      "items": {
+        "$ref": "offer.schema.json"
+      }
+    },
+    "laws": {
+      "type": "array",
+      "items": {
+        "$ref": "law.schema.json"
+      }
+    },
+    "rules": {
+      "type": "array",
+      "items": {
+        "$ref": "rule.schema.json"
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "$ref": "scheduled.schema.json"
+      }
+    }
+  },
+  "additionalProperties": false
+}
